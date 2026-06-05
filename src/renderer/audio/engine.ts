@@ -1,9 +1,8 @@
 import * as Tone from 'tone';
-import type { Pattern, Role } from '../../shared/schema';
+import type { Pattern } from '../../shared/schema';
+import { ROLES } from '../../shared/schema';
 import { createVoice, type Voice } from './voices';
 import { stepEvents } from './scheduling';
-
-const ROLES: Role[] = ['kick', 'clap', 'hat', 'bass'];
 
 export class AudioEngine {
   private voices: Voice[] = [];
@@ -17,6 +16,7 @@ export class AudioEngine {
   private duck!: Tone.Gain;
   private master!: Tone.Gain;
   private seq: Tone.Sequence<number> | null = null;
+  private seqLength = 0;
   private pattern: Pattern | null = null;
   private onStep?: (i: number) => void;
   private built = false;
@@ -28,9 +28,11 @@ export class AudioEngine {
   private build() {
     if (this.built) return;
     this.master = new Tone.Gain(0.78).connect(Tone.getDestination());
-    this.reverb = new Tone.Reverb({ decay: 2.1, wet: 1 }).connect(this.master);
-    this.delay = new Tone.PingPongDelay({ delayTime: '8n.', feedback: 0.45, wet: 1 }).connect(this.master);
     this.duck = new Tone.Gain(1).connect(this.master);
+    // FX returns route through duck so reverb/delay tails pump with the sidechain.
+    // Trade-off: any kick send would also duck, but kick sends are 0 in all factory patterns.
+    this.reverb = new Tone.Reverb({ decay: 2.1, wet: 1 }).connect(this.duck);
+    this.delay = new Tone.PingPongDelay({ delayTime: '8n.', feedback: 0.45, wet: 1 }).connect(this.duck);
 
     ROLES.forEach((role, i) => {
       const voice = createVoice(role);
@@ -108,23 +110,30 @@ export class AudioEngine {
     this.delay.wet.value = pattern.master.delayBus.mix;
     this.master.gain.value = pattern.master.level;
 
-    // Rebuild Sequence
-    this.seq?.stop().dispose();
-    const indices = Array.from({ length: pattern.numSteps }, (_, i) => i);
-    this.seq = new Tone.Sequence<number>(
-      (time, step) => {
-        const events = stepEvents(pattern, step);
-        for (const e of events) {
-          this.voices[e.trackIndex].trigger(time, e.velocity);
-          if (e.role === 'kick') {
-            this.applyDuck(time, pattern.master.sidechainAmount, pattern.master.sidechainRelease);
+    // Only (re)create the Sequence when it doesn't exist yet or when numSteps changed.
+    // The callback reads this.pattern (the instance field set above) so step toggles,
+    // velocity, param, and sidechain changes are reflected WITHOUT recreating the sequence —
+    // the playhead never resets on knob turns or step toggles.
+    if (!this.seq || this.seqLength !== pattern.numSteps) {
+      this.seq?.stop().dispose();
+      this.seqLength = pattern.numSteps;
+      const indices = Array.from({ length: pattern.numSteps }, (_, i) => i);
+      this.seq = new Tone.Sequence<number>(
+        (time, step) => {
+          const p = this.pattern!;
+          const events = stepEvents(p, step);
+          for (const e of events) {
+            this.voices[e.trackIndex].trigger(time, e.velocity);
+            if (e.role === 'kick') {
+              this.applyDuck(time, p.master.sidechainAmount, p.master.sidechainRelease);
+            }
           }
-        }
-        this.onStep?.(step);
-      },
-      indices,
-      '16n',
-    ).start(0);
+          this.onStep?.(step);
+        },
+        indices,
+        '16n',
+      ).start(0);
+    }
   }
 
   /**
