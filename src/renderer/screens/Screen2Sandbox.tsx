@@ -1,4 +1,4 @@
-// ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b).
+// ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
 import React from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconPlay, IconStop, IconChevron, IconBolt } from '../components/icons';
@@ -6,6 +6,7 @@ import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/prim
 import { usePatternStore } from '../store/pattern-store';
 import { SYNTH_PARAM_KEYS } from '../../shared/schema';
 import type { Role } from '../../shared/schema';
+import { useAudioEngine } from '../audio/useAudioEngine';
 
 /* ---- Maps rôle → affichage ---- */
 const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = {
@@ -31,13 +32,17 @@ const SYNTH_LABELS: Record<string, string> = {
 };
 
 /* ============ TRANSPORT ============ */
-function Transport() {
+interface TransportProps {
+  onPlay: () => void;
+  onStop: () => void;
+}
+
+function Transport({ onPlay, onStop }: TransportProps) {
   const isPlaying = usePatternStore((s) => s.isPlaying);
   const bpm = usePatternStore((s) => s.pattern.bpm);
   const swing = usePatternStore((s) => s.pattern.swing);
   const numSteps = usePatternStore((s) => s.pattern.numSteps);
   const subGenre = usePatternStore((s) => s.pattern.subGenre);
-  const setPlaying = usePatternStore((s) => s.setPlaying);
   const setBpm = usePatternStore((s) => s.setBpm);
   const setSwing = usePatternStore((s) => s.setSwing);
   const setNumSteps = usePatternStore((s) => s.setNumSteps);
@@ -88,14 +93,14 @@ function Transport() {
           className="w-14 h-14 rounded-xl grid place-items-center bg-acid text-deep hover:brightness-110 transition"
           style={{ boxShadow: '0 0 22px #00ff9d44' }}
           title="Lecture"
-          onClick={() => setPlaying(!isPlaying)}
+          onClick={isPlaying ? onStop : onPlay}
         >
           <IconPlay s={28} />
         </button>
         <button
           className="w-12 h-12 rounded-xl grid place-items-center text-muted bg-deep border border-edge hover:text-txt hover:border-edge/80 transition"
           title="Stop"
-          onClick={() => setPlaying(false)}
+          onClick={onStop}
         >
           <IconStop s={20} />
         </button>
@@ -473,6 +478,8 @@ export default function Screen2Sandbox() {
   const tracks = usePatternStore((s) => s.pattern.tracks);
   const numSteps = usePatternStore((s) => s.pattern.numSteps);
   const bpm = usePatternStore((s) => s.pattern.bpm);
+  // ONE engine instance for the entire screen lifetime; disposes on unmount.
+  const { play, stop } = useAudioEngine();
 
   return (
     <div className="h-full overflow-y-auto dotgrid">
@@ -489,7 +496,7 @@ export default function Screen2Sandbox() {
           </span>
         </div>
 
-        <Transport />
+        <Transport onPlay={play} onStop={stop} />
         <StepGrid />
         <div className="flex gap-5 items-stretch">
           {tracks.map((t, i) => (
