@@ -10,8 +10,9 @@ export interface KnobProps {
   display: string;
   color?: string;
   size?: number;
+  onChange?: (v: number) => void;
 }
-export function Knob({ value = 0.5, label, display, color = ACID, size = 46 }: KnobProps) {
+export function Knob({ value = 0.5, label, display, color = ACID, size = 46, onChange }: KnobProps) {
   const A0 = -135;
   const A1 = 135;
   const ang = A0 + (A1 - A0) * value;
@@ -33,9 +34,25 @@ export function Knob({ value = 0.5, label, display, color = ACID, size = 46 }: K
     const rr = r * 0.32;
     return [c + rr * Math.sin(t), c - rr * Math.cos(t)];
   })();
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!onChange) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const startV = value;
+    const move = (ev: PointerEvent) => {
+      const dv = (startY - ev.clientY) / 150;
+      onChange(Math.max(0, Math.min(1, startV + dv)));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   return (
     <div className="group flex flex-col items-center gap-1.5 select-none">
-      <div className="relative cursor-ns-resize" style={{ width: size, height: size }}>
+      <div className="relative cursor-ns-resize" style={{ width: size, height: size }} onPointerDown={onPointerDown}>
         <svg width={size} height={size}>
           <circle cx={c} cy={c} r={r + 3} fill="#15151f" stroke="#2a2a3a" strokeWidth="1" />
           <path d={arc(A0, A1)} stroke="#2a2a3a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
@@ -73,11 +90,28 @@ export interface FaderProps {
   label: string;
   color?: string;
   height?: number;
+  onChange?: (v: number) => void;
 }
-export function Fader({ value = 0.6, label, color = ACID, height = 64 }: FaderProps) {
+export function Fader({ value = 0.6, label, color = ACID, height = 64, onChange }: FaderProps) {
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (!onChange) return;
+    e.preventDefault();
+    const startY = e.clientY;
+    const startV = value;
+    const move = (ev: PointerEvent) => {
+      const dv = (startY - ev.clientY) / height;
+      onChange(Math.max(0, Math.min(1, startV + dv)));
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
   return (
     <div className="group flex flex-col items-center gap-1.5">
-      <div className="relative rounded-full bg-[#101019] border border-edge" style={{ width: 6, height }}>
+      <div className="relative rounded-full bg-[#101019] border border-edge cursor-ns-resize" style={{ width: 6, height }} onPointerDown={onPointerDown}>
         <div
           className="absolute bottom-0 left-0 right-0 rounded-full"
           style={{ height: `${value * 100}%`, background: color, boxShadow: `0 0 6px ${color}66` }}
@@ -99,8 +133,9 @@ export interface StepCellProps {
   color?: string;
   playhead?: boolean;
   dim?: boolean;
+  onClick?: () => void;
 }
-export function StepCell({ active, accent, color = ACID, playhead, dim }: StepCellProps) {
+export function StepCell({ active, accent, color = ACID, playhead, dim, onClick }: StepCellProps) {
   let cls = 'border-edge bg-[#16161f] hover:bg-[#20202c] hover:border-[#3a3a52]';
   let style: React.CSSProperties = {};
   if (active) {
@@ -115,6 +150,7 @@ export function StepCell({ active, accent, color = ACID, playhead, dim }: StepCe
     <div
       className="relative flex-1 aspect-square rounded-[3px] border transition-all duration-75 cursor-pointer min-w-0"
       style={style}
+      onClick={onClick}
     >
       <div className={'absolute inset-0 rounded-[3px] ' + (active ? '' : cls)} />
       {playhead && (
