@@ -1,0 +1,153 @@
+import * as Tone from 'tone';
+import type { Pattern, Role } from '../../shared/schema';
+import { createVoice, type Voice } from './voices';
+import { stepEvents } from './scheduling';
+
+const ROLES: Role[] = ['kick', 'clap', 'hat', 'bass'];
+
+export class AudioEngine {
+  private voices: Voice[] = [];
+  private filters: Tone.Filter[] = [];
+  private trackGains: Tone.Gain[] = [];
+  private sendReverb: Tone.Gain[] = [];
+  private sendDelay: Tone.Gain[] = [];
+  private reverb!: Tone.Reverb;
+  private delay!: Tone.PingPongDelay;
+  /** Sidechain gain node: ducked on kick triggers, ramps back to 1. Applied to all non-kick tracks. */
+  private duck!: Tone.Gain;
+  private master!: Tone.Gain;
+  private seq: Tone.Sequence<number> | null = null;
+  private pattern: Pattern | null = null;
+  private onStep?: (i: number) => void;
+  private built = false;
+
+  setOnStep(cb: (i: number) => void) {
+    this.onStep = cb;
+  }
+
+  private build() {
+    if (this.built) return;
+    this.master = new Tone.Gain(0.78).connect(Tone.getDestination());
+    this.reverb = new Tone.Reverb({ decay: 2.1, wet: 1 }).connect(this.master);
+    this.delay = new Tone.PingPongDelay({ delayTime: '8n.', feedback: 0.45, wet: 1 }).connect(this.master);
+    this.duck = new Tone.Gain(1).connect(this.master);
+
+    ROLES.forEach((role, i) => {
+      const voice = createVoice(role);
+      // Per-track filter and gain
+      const filter = new Tone.Filter(20000, 'lowpass');
+      const gain = new Tone.Gain(0.8);
+      voice.out.connect(filter);
+      filter.connect(gain);
+      // Dry path: kick -> master direct; all others -> duck (sidechain Gain node)
+      gain.connect(role === 'kick' ? this.master : this.duck);
+      // Parallel send gains to FX buses
+      const sr = new Tone.Gain(0).connect(this.reverb);
+      const sd = new Tone.Gain(0).connect(this.delay);
+      gain.connect(sr);
+      gain.connect(sd);
+      this.voices[i] = voice;
+      this.filters[i] = filter;
+      this.trackGains[i] = gain;
+      this.sendReverb[i] = sr;
+      this.sendDelay[i] = sd;
+    });
+
+    this.built = true;
+  }
+
+  /** Must be called on a user interaction (first Play click) — initialises AudioContext. */
+  async start() {
+    await Tone.start();
+    this.build();
+    if (this.pattern) this.applyPattern(this.pattern);
+    Tone.getTransport().start();
+  }
+
+  stop() {
+    Tone.getTransport().stop();
+  }
+
+  /**
+   * Applies pattern state to the transport and audio graph.
+   * Safe to call before `start()` — the pattern is stored and applied once the graph is built.
+   * After `start()`, rebuilds the Sequence and updates all voice/filter/FX params.
+   */
+  applyPattern(pattern: Pattern) {
+    this.pattern = pattern;
+    const transport = Tone.getTransport();
+    transport.bpm.value = pattern.bpm;
+    transport.swing = pattern.swing;
+    transport.swingSubdivision = '16n';
+
+    // Graph not yet built (before first Play) — store pattern and return.
+    if (!this.built) return;
+
+    pattern.tracks.forEach((t, i) => {
+      // Apply synth params
+      Object.entries(t.synthParams).forEach(([k, v]) => this.voices[i].setParam(k, v));
+      // Track level
+      this.trackGains[i].gain.value = t.level;
+      // Send levels
+      this.sendReverb[i].gain.value = t.sends.reverb;
+      this.sendDelay[i].gain.value = t.sends.delay;
+      // Per-track filter
+      const f = this.filters[i];
+      if (t.filter.type === 'off') {
+        f.frequency.value = 20000;
+      } else {
+        f.type = t.filter.type === 'hp' ? 'highpass' : 'lowpass';
+        f.frequency.value = t.filter.cutoff;
+        f.Q.value = t.filter.resonance * 12;
+      }
+    });
+
+    // Bus FX params
+    this.reverb.wet.value = pattern.master.reverbBus.mix;
+    this.delay.feedback.value = pattern.master.delayBus.feedback;
+    this.delay.wet.value = pattern.master.delayBus.mix;
+    this.master.gain.value = pattern.master.level;
+
+    // Rebuild Sequence
+    this.seq?.stop().dispose();
+    const indices = Array.from({ length: pattern.numSteps }, (_, i) => i);
+    this.seq = new Tone.Sequence<number>(
+      (time, step) => {
+        const events = stepEvents(pattern, step);
+        for (const e of events) {
+          this.voices[e.trackIndex].trigger(time, e.velocity);
+          if (e.role === 'kick') {
+            this.applyDuck(time, pattern.master.sidechainAmount, pattern.master.sidechainRelease);
+          }
+        }
+        this.onStep?.(step);
+      },
+      indices,
+      '16n',
+    ).start(0);
+  }
+
+  /**
+   * Sidechain ducking: drop the duck Gain node to `1 - amount` immediately,
+   * then linear-ramp back to 1 over `releaseMs` milliseconds.
+   */
+  private applyDuck(time: number, amount: number, releaseMs: number) {
+    const g = this.duck.gain;
+    g.cancelScheduledValues(time);
+    g.setValueAtTime(1 - amount, time);
+    g.linearRampToValueAtTime(1, time + releaseMs / 1000);
+  }
+
+  dispose() {
+    this.seq?.dispose();
+    this.voices.forEach((v) => v.dispose());
+    this.filters.forEach((f) => f.dispose());
+    this.trackGains.forEach((g) => g.dispose());
+    this.sendReverb.forEach((g) => g.dispose());
+    this.sendDelay.forEach((g) => g.dispose());
+    this.reverb?.dispose();
+    this.delay?.dispose();
+    this.duck?.dispose();
+    this.master?.dispose();
+  }
+}
