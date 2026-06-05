@@ -1,0 +1,56 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Styles globaux repris des prototypes de design. */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: #0a0a0f;
+}
+
+/* Scrollbars sombres */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2a3a;
+  border-radius: 6px;
+  border: 2px solid #0a0a0f;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a3a52;
+}
+
+/* Fond pointillé de la sandbox */
+.dotgrid {
+  background-image: radial-gradient(#ffffff0a 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Halo acide (onboarding) */
+.glow-acid {
+  box-shadow: 0 0 0 1px #00ff9d33, 0 0 28px #00ff9d14;
+}
+
+/* Curseur / points de frappe (chat tutor) */
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.25;
+  }
+}
+.typing-dot {
+  animation: blink 1.2s infinite;
+}

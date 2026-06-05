@@ -1,0 +1,124 @@
+# sideseek — App d'apprentissage musique électronique
+
+App **desktop Electron** mono-utilisateur qui aide un débutant (Fabrice, sur FL Studio)
+à apprendre la production de musique électronique (techno, hardcore/rave, psy, trance, dnb).
+Deux surfaces **couplées** :
+
+1. **Tuteur IA** — chat avec un LLM spécialisé prod électronique. Connaît FL Studio et
+   17 sous-genres. Peut charger patterns/presets dans la sandbox via tool use.
+2. **Sandbox** — step sequencer 4 pistes × 16 ou 32 pas, synthés, FX, presets par sous-genre.
+
+Couplage : le tuteur pilote la sandbox (tool use) ET reçoit en contexte un snapshot du
+pattern courant à chaque message → il « voit » toujours le morceau en cours.
+
+> Source de vérité du design : `docs/superpowers/specs/2026-06-05-techno-learning-app-design.md`
+> (spec complète) et `docs/superpowers/design-briefs/2026-06-05-techno-app-design-brief.md` (UI).
+> En cas de doute sur le scope ou l'architecture, ces fichiers priment.
+
+## État du dépôt (UI)
+
+Les **6 écrans du design** (claude.ai/design, bundle « perso-music-design ») sont implémentés
+en React + Vite + TS + Tailwind, fidèles aux prototypes :
+
+- `src/renderer/theme.ts` — constantes `ACID`/`MAGENTA` (valeurs SVG/box-shadow calculées en JS).
+- `src/renderer/components/icons.tsx` — glyphes UI.
+- `src/renderer/components/primitives.tsx` — primitives VST (`Knob`, `Fader`, `StepCell`,
+  `WaveMini`, `GridMini`, `VuMeter`, `PresetSelect`), portées 1:1 du `components.jsx` du bundle.
+- `src/renderer/screens/Screen{1..6}*.tsx` — Layout · Sandbox · ChatTutor · PresetBrowser · Settings · Onboarding.
+- `src/App.tsx` — shell de dev avec un sélecteur d'écran (outil de revue, hors design).
+
+C'est du **JSX statique** (mockups visuels) : aucune logique, store, audio ni IPC encore câblés.
+L'écran 1 deviendra le shell réel ; les composants migreront vers `sandbox/`, `chat/`, `presets/`.
+
+Commandes : `npm run dev` · `npm run build` · `npm run typecheck`.
+
+> ⚠️ **Toolchain (WSL) :** le projet vit sur le FS WSL et **doit** utiliser le node de WSL
+> (nvm, v24.x). **npm/node Windows échouent** (`RangeError: Maximum call stack size exceeded`
+> dans arborist `realpath` sur le chemin UNC `\\wsl.localhost\…`).
+> - **Depuis WSL** (cas normal de l'utilisateur, shell **zsh**) : `cd ~/dev/sideseek && npm <cmd>`.
+>   nvm est chargé via `~/.zshrc` (et non `.bashrc`, que zsh ne lit pas) → `which npm` doit pointer
+>   vers `~/.nvm/.../bin/npm`, pas `/mnt/c/Program Files/nodejs`.
+> - **Depuis un process côté Windows** (ex. agent Claude Code en win32) : passer par WSL —
+>   `wsl -e bash -lic 'cd ~/dev/sideseek && npm <cmd>'`.
+>
+> `vite` est lancé avec `server.host: true` → le dev server est joignable depuis un navigateur
+> Windows sur `http://localhost:5173`.
+
+## Stack
+
+- **Electron** (Windows prioritaire, Mac/Linux best-effort) — `electron-builder` pour le packaging.
+- **React + Vite + TypeScript** — renderer.
+- **Tone.js** — Web Audio (séquenceur, synthés, FX). 100% synthétisé, **pas de samples**, marche offline.
+- **Zustand** — store du PatternBridge.
+- **Zod** — validation runtime (tools, patterns, presets) ; types auto-dérivés.
+- **Tailwind CSS** — styling brut, **pas** de shadcn/MUI ni autre lib de composants.
+- SDK LLM selon provider : `@anthropic-ai/sdk`, `ollama`, `openai`.
+
+## Architecture Electron (main / renderer, IPC)
+
+- **Main process** (Node) : appels LLM + filesystem. **Renderer** (React) : UI + audio.
+- Sécurité obligatoire : `contextIsolation: true`, `nodeIntegration: false`,
+  IPC explicite via `contextBridge`. **Aucun appel réseau depuis le renderer** — tout passe par le main.
+
+### Composants (emplacements cibles)
+
+| Composant | Fichier | Process | Rôle |
+|---|---|---|---|
+| PatternBridge | `src/renderer/store/pattern-store.ts` | Renderer | Source unique de l'état du track (Zustand). |
+| AudioEngine | `src/renderer/audio/engine.ts` | Renderer | Joue le PatternBridge (synthés + filtres + bus reverb/delay + sidechain). **Pas d'UI.** |
+| Sandbox UI | `src/renderer/components/sandbox/*` | Renderer | Grille, panneaux synthé, knobs FX, transport. **N'émet pas de son.** |
+| PresetBrowser UI | `src/renderer/components/presets/*` | Renderer | Filtres par sous-genre/catégorie, double-clic pour charger. |
+| ChatTutor UI | `src/renderer/components/chat/*` | Renderer | Thread, input, cards « ▶ Charger ». |
+| TutorClient | `src/renderer/tutor/client.ts` | Renderer | IPC `chat:send`, streaming + applique les `tool_use` **localement** sur le store. |
+| ChatHandler | `src/main/ipc/chat-handler.ts` | Main | Endpoint IPC, délègue au LLMProvider, injecte system prompt + tools, streame. |
+| LLMProvider + adapters | `src/main/llm/providers/*.ts` | Main | Interface `chat(...)` + Anthropic / Ollama / OpenAI. |
+| SystemPrompt + Tools | `src/main/llm/system-prompt.ts` | Main | Persona, 17 sous-genres + FL Studio. Tools : `load_pattern`, `load_preset`, `list_presets`, `get_current_state`. |
+| PresetLoader | `src/main/presets/loader.ts` | Main | Scanne `resources/presets/` (shippé) + `userData/presets/` (user), merge. |
+| Storage | `src/main/storage/storage.ts` | Main | Patterns sauvés + historique chat dans `app.getPath('userData')`. |
+
+### Invariants (à respecter absolument)
+
+- Le **schéma Pattern/Preset (Zod)** est défini une seule fois dans `src/shared/schema.ts`
+  et partagé renderer + main.
+- **AudioEngine sans UI** et **Sandbox UI sans son** → testables séparément.
+- Les `tool_use` sont appliqués **dans le renderer** (TutorClient) ; le main ne touche jamais au store.
+- Le TutorClient **ne connaît pas le provider** — il fait juste `chat:send`. Le choix du provider est dans les settings.
+- Persistance = **fichiers JSON dans `userData/`**. Pas de DB, pas d'auth.
+
+## Sous-genres
+
+17 dans la connaissance du tuteur. **Tier 1** (presets shippés) : hard techno, frenchcore,
+forest, trance, drum'n'bass. Les 12 autres (Tier 2) ont des fiches tuteur, presets ajoutés
+progressivement. La **DnB family** utilise 32 pas ; les autres 16. BPM jusqu'à 250 (frenchcore).
+
+## Design / UI
+
+- **Thème sombre obligatoire**, esthétique club/industrielle/underground rave (cf. Resident Advisor, Bleep, plugin VST modulaire).
+- **Un seul accent néon** (vert acide `#00ff9d` OU rose magenta `#ff2e6e`, pas les deux décoratifs).
+- Palette de référence dans le design brief (`--bg-deep #0a0a0f`, etc.).
+- Typo technique (Inter / IBM Plex Sans / JetBrains Mono pour les valeurs numériques).
+- Knobs/faders visuellement crédibles (pas de slider HTML par défaut). Grille : cases carrées, séparation tous les 4 pas.
+- **Pas d'emoji décoratif** dans l'UI finale. Pas de glassmorphism/neumorphism/pastel/Material générique.
+- Layout principal : 3 colonnes — PresetBrowser (~280px) · Sandbox (flex-1) · ChatTutor (~400px), TopBar en haut.
+
+## Gestion d'erreurs (principes)
+
+- Erreurs **visibles**, pas de retry silencieux.
+- Zod valide avant le PatternBridge → protège des hallucinations LLM (échec = renvoyer `tool_result` d'erreur pour autocorrection).
+- Provider par défaut **Ollama** (local, gratuit) ; bascule Anthropic via settings. Clé API chiffrée via `safeStorage` d'Electron.
+- Si provider = Anthropic, activer le **prompt caching** sur le system prompt (gros).
+- AudioContext initialisé au premier Play (jamais d'auto-play avant interaction user).
+
+## Tests
+
+- **Unit (Vitest)** : PatternBridge, schéma Zod, AudioEngine (Tone mocké), TutorClient (IPC mockée),
+  PresetLoader, et un **contract test** unique réappliqué à chaque adapter LLMProvider.
+- **Intégration (Playwright Electron)** : 3-5 scénarios e2e avec LLM mocké.
+- **Manuel** : patterns de référence par sous-genre Tier 1 (à l'oreille) + golden conversations par famille de genres.
+- **Hors scope** : couverture de code, benchmarks perf audio, régression visuelle.
+
+## Hors scope MVP
+
+Samples audio · EQ paramétrique / compresseurs / disto par piste · export audio/MIDI ·
+import/export `.flp` · upload+analyse WAV · sync multi-device / comptes / partage public ·
+cursus structuré type Duolingo · presets des 12 sous-genres Tier 2.
