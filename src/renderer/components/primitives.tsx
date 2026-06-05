@@ -1,5 +1,6 @@
 // Primitives VST partagées (knobs, faders, steps, visualizers, VU, preset select).
 // Portées 1:1 depuis le components.jsx du bundle de design.
+import React from 'react';
 import { ACID } from '../theme';
 import { IconChevron } from './icons';
 
@@ -34,25 +35,26 @@ export function Knob({ value = 0.5, label, display, color = ACID, size = 46, onC
     const rr = r * 0.32;
     return [c + rr * Math.sin(t), c - rr * Math.cos(t)];
   })();
+  const draggingRef = React.useRef<{ startY: number; startV: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (!onChange) return;
     e.preventDefault();
-    const startY = e.clientY;
-    const startV = value;
-    const move = (ev: PointerEvent) => {
-      const dv = (startY - ev.clientY) / 150;
-      onChange(Math.max(0, Math.min(1, startV + dv)));
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingRef.current = { startY: e.clientY, startV: value };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = draggingRef.current;
+    if (!d) return;
+    const dv = (d.startY - e.clientY) / 150;
+    onChange!(Math.max(0, Math.min(1, d.startV + dv)));
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    draggingRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   return (
     <div className="group flex flex-col items-center gap-1.5 select-none">
-      <div className="relative cursor-ns-resize" style={{ width: size, height: size }} onPointerDown={onPointerDown}>
+      <div className="relative cursor-ns-resize" style={{ width: size, height: size }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
         <svg width={size} height={size}>
           <circle cx={c} cy={c} r={r + 3} fill="#15151f" stroke="#2a2a3a" strokeWidth="1" />
           <path d={arc(A0, A1)} stroke="#2a2a3a" strokeWidth="2.5" fill="none" strokeLinecap="round" />
@@ -93,25 +95,26 @@ export interface FaderProps {
   onChange?: (v: number) => void;
 }
 export function Fader({ value = 0.6, label, color = ACID, height = 64, onChange }: FaderProps) {
+  const draggingRef = React.useRef<{ startY: number; startV: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (!onChange) return;
     e.preventDefault();
-    const startY = e.clientY;
-    const startV = value;
-    const move = (ev: PointerEvent) => {
-      const dv = (startY - ev.clientY) / height;
-      onChange(Math.max(0, Math.min(1, startV + dv)));
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingRef.current = { startY: e.clientY, startV: value };
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    const d = draggingRef.current;
+    if (!d) return;
+    const dv = (d.startY - e.clientY) / height;
+    onChange!(Math.max(0, Math.min(1, d.startV + dv)));
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    draggingRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   return (
     <div className="group flex flex-col items-center gap-1.5">
-      <div className="relative rounded-full bg-[#101019] border border-edge cursor-ns-resize" style={{ width: 6, height }} onPointerDown={onPointerDown}>
+      <div className="relative rounded-full bg-[#101019] border border-edge cursor-ns-resize" style={{ width: 6, height }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
         <div
           className="absolute bottom-0 left-0 right-0 rounded-full"
           style={{ height: `${value * 100}%`, background: color, boxShadow: `0 0 6px ${color}66` }}

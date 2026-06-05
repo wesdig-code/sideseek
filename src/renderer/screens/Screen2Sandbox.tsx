@@ -1,4 +1,5 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b).
+import React from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconPlay, IconStop, IconChevron, IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
@@ -31,42 +32,50 @@ const SYNTH_LABELS: Record<string, string> = {
 
 /* ============ TRANSPORT ============ */
 function Transport() {
-  const { pattern, isPlaying, setPlaying, setBpm, setSwing, setNumSteps } = usePatternStore();
-  const { bpm, swing, numSteps, subGenre } = pattern;
+  const isPlaying = usePatternStore((s) => s.isPlaying);
+  const bpm = usePatternStore((s) => s.pattern.bpm);
+  const swing = usePatternStore((s) => s.pattern.swing);
+  const numSteps = usePatternStore((s) => s.pattern.numSteps);
+  const subGenre = usePatternStore((s) => s.pattern.subGenre);
+  const setPlaying = usePatternStore((s) => s.setPlaying);
+  const setBpm = usePatternStore((s) => s.setBpm);
+  const setSwing = usePatternStore((s) => s.setSwing);
+  const setNumSteps = usePatternStore((s) => s.setNumSteps);
 
+  const bpmDragRef = React.useRef<{ startY: number; startBpm: number } | null>(null);
   const onBpmPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
-    const startY = e.clientY;
-    const startBpm = bpm;
-    const move = (ev: PointerEvent) => {
-      // 1px = 1 BPM, full drag range ~190px covers full 60-250 range
-      const delta = Math.round((startY - ev.clientY) * 1);
-      setBpm(startBpm + delta);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    bpmDragRef.current = { startY: e.clientY, startBpm: bpm };
+  };
+  const onBpmPointerMove = (e: React.PointerEvent) => {
+    const d = bpmDragRef.current;
+    if (!d) return;
+    // 1px = 1 BPM, full drag range ~190px covers full 60-250 range
+    const delta = Math.round(d.startY - e.clientY);
+    setBpm(d.startBpm + delta);
+  };
+  const onBpmPointerUp = (e: React.PointerEvent) => {
+    bpmDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
+  const swingDragRef = React.useRef<{ startX: number; startSwing: number; trackWidth: number } | null>(null);
   const onSwingPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
-    const startX = e.clientX;
-    const startSwing = swing;
-    const trackWidth = rect.width;
-    const move = (ev: PointerEvent) => {
-      const dx = (ev.clientX - startX) / trackWidth;
-      setSwing(Math.max(0, Math.min(1, startSwing + dx)));
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
+    swingDragRef.current = { startX: e.clientX, startSwing: swing, trackWidth: rect.width };
+  };
+  const onSwingPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = swingDragRef.current;
+    if (!d) return;
+    const dx = (e.clientX - d.startX) / d.trackWidth;
+    setSwing(Math.max(0, Math.min(1, d.startSwing + dx)));
+  };
+  const onSwingPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    swingDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
   const swingPct = Math.round(swing * 100);
@@ -100,6 +109,8 @@ function Transport() {
         <div
           className="group flex items-baseline gap-2 cursor-ns-resize select-none"
           onPointerDown={onBpmPointerDown}
+          onPointerMove={onBpmPointerMove}
+          onPointerUp={onBpmPointerUp}
         >
           <span className="font-mono text-5xl font-bold tabular-nums leading-none text-txt group-hover:text-acid transition-colors">
             {bpm}
@@ -118,6 +129,8 @@ function Transport() {
           <div
             className="w-32 h-1.5 rounded-full bg-deep border border-edge relative cursor-grab"
             onPointerDown={onSwingPointerDown}
+            onPointerMove={onSwingPointerMove}
+            onPointerUp={onSwingPointerUp}
           >
             <div
               className="absolute left-0 top-0 bottom-0 rounded-full bg-acid"
@@ -248,10 +261,12 @@ function StepGrid() {
 
 /* ============ PANNEAU PAR PISTE ============ */
 function TrackPanel({ trackIndex }: { trackIndex: number }) {
-  const { pattern, setSynthParam, setSend, setLevel } = usePatternStore();
-  const track = pattern.tracks[trackIndex];
+  const track = usePatternStore((s) => s.pattern.tracks[trackIndex]);
+  const setSynthParam = usePatternStore((s) => s.setSynthParam);
+  const setSend = usePatternStore((s) => s.setSend);
+  const setLevel = usePatternStore((s) => s.setLevel);
   const meta = ROLE_META[track.role];
-  const synthKeys = SYNTH_PARAM_KEYS[track.role as Role] as readonly string[];
+  const synthKeys = SYNTH_PARAM_KEYS[track.role] as readonly string[];
 
   return (
     <div className="flex-1 min-w-0 rounded-2xl bg-surface border border-edge hover:border-edge/80 transition-colors p-4 flex flex-col gap-3">
@@ -272,7 +287,7 @@ function TrackPanel({ trackIndex }: { trackIndex: number }) {
       </div>
 
       {/* mini-preset selector */}
-      <PresetSelect value={ROLE_PRESETS[track.role as Role]} color={meta.color} />
+      <PresetSelect value={ROLE_PRESETS[track.role]} color={meta.color} />
 
       {/* knobs synthé 2x2 */}
       <div className="grid grid-cols-2 gap-y-3 gap-x-1 py-1.5 px-1 rounded-xl bg-deep/50 border border-edge/50">
@@ -330,8 +345,9 @@ function TrackPanel({ trackIndex }: { trackIndex: number }) {
 
 /* ============ MASTER RACK ============ */
 function MasterRack() {
-  const { pattern, setSidechain, setMaster } = usePatternStore();
-  const { master } = pattern;
+  const master = usePatternStore((s) => s.pattern.master);
+  const setSidechain = usePatternStore((s) => s.setSidechain);
+  const setMaster = usePatternStore((s) => s.setMaster);
 
   return (
     <div className="rounded-2xl bg-surface border border-edge p-5">
@@ -405,7 +421,7 @@ function MasterRack() {
         {/* delay */}
         <div className="flex items-center gap-4">
           <Knob
-            value={master.delayBus.feedback}
+            value={0.5}
             label="Time"
             display={master.delayBus.time}
             size={56}
@@ -454,7 +470,9 @@ function MasterRack() {
 
 /* ============ ÉCRAN ============ */
 export default function Screen2Sandbox() {
-  const { pattern } = usePatternStore();
+  const tracks = usePatternStore((s) => s.pattern.tracks);
+  const numSteps = usePatternStore((s) => s.pattern.numSteps);
+  const bpm = usePatternStore((s) => s.pattern.bpm);
 
   return (
     <div className="h-full overflow-y-auto dotgrid">
@@ -467,15 +485,15 @@ export default function Screen2Sandbox() {
             <span className="text-txt">Sandbox</span>
           </div>
           <span className="font-mono text-[11px] text-muted">
-            {pattern.tracks.length} pistes · {pattern.numSteps} pas · {pattern.bpm} BPM
+            {tracks.length} pistes · {numSteps} pas · {bpm} BPM
           </span>
         </div>
 
         <Transport />
         <StepGrid />
         <div className="flex gap-5 items-stretch">
-          {pattern.tracks.map((_, i) => (
-            <TrackPanel key={i} trackIndex={i} />
+          {tracks.map((t, i) => (
+            <TrackPanel key={t.role} trackIndex={i} />
           ))}
         </div>
         <MasterRack />
