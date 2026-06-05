@@ -1,0 +1,40 @@
+import { useEffect, useRef } from 'react';
+import { AudioEngine } from './engine';
+import { usePatternStore } from '../store/pattern-store';
+
+export function useAudioEngine() {
+  const engineRef = useRef<AudioEngine | null>(null);
+
+  useEffect(() => {
+    const engine = new AudioEngine();
+    engine.setOnStep((i) => usePatternStore.getState().setCurrentStep(i));
+    engineRef.current = engine;
+
+    let lastPattern = usePatternStore.getState().pattern;
+    engine.applyPattern(lastPattern);
+    const unsub = usePatternStore.subscribe((s) => {
+      if (s.pattern !== lastPattern) {
+        lastPattern = s.pattern;
+        engine.applyPattern(s.pattern);
+      }
+    });
+
+    return () => {
+      unsub();
+      engine.dispose();
+      engineRef.current = null;
+    };
+  }, []);
+
+  const play = async () => {
+    await engineRef.current?.start();
+    usePatternStore.getState().setPlaying(true);
+  };
+
+  const stop = () => {
+    engineRef.current?.stop();
+    usePatternStore.getState().setPlaying(false);
+  };
+
+  return { play, stop };
+}

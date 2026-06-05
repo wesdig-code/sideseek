@@ -1,12 +1,90 @@
-// ÉCRAN 2 — Sandbox en détail. Zoom sur la zone centrale (cœur de l'app).
+// ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
+import React from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconPlay, IconStop, IconChevron, IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
+import { usePatternStore } from '../store/pattern-store';
+import { SYNTH_PARAM_KEYS } from '../../shared/schema';
+import type { Role } from '../../shared/schema';
+import { useAudioEngine } from '../audio/useAudioEngine';
 
-const PLAYHEAD = 6;
+/* ---- Maps rôle → affichage ---- */
+const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = {
+  kick: { name: 'KICK', color: MAGENTA, synth: '909 dist' },
+  clap: { name: 'CLAP', color: ACID, synth: 'analog' },
+  hat:  { name: 'HAT',  color: ACID, synth: 'closed' },
+  bass: { name: 'BASS', color: ACID, synth: 'acid 303' },
+};
+
+const ROLE_PRESETS: Record<Role, string> = {
+  kick: 'Industrial 909',
+  clap: 'Analog Clap',
+  hat:  'Closed Tin',
+  bass: 'Acid 303',
+};
+
+/* ---- Pretty knob labels ---- */
+const SYNTH_LABELS: Record<string, string> = {
+  tune: 'Tune', decay: 'Decay', punch: 'Punch', drive: 'Drive',
+  tone: 'Tone', spread: 'Spread', body: 'Body',
+  hpf: 'HPF', pan: 'Pan',
+  cutoff: 'Cutoff', reso: 'Reso', glide: 'Glide', env: 'Env',
+};
 
 /* ============ TRANSPORT ============ */
-function Transport() {
+interface TransportProps {
+  onPlay: () => void;
+  onStop: () => void;
+}
+
+function Transport({ onPlay, onStop }: TransportProps) {
+  const isPlaying = usePatternStore((s) => s.isPlaying);
+  const bpm = usePatternStore((s) => s.pattern.bpm);
+  const swing = usePatternStore((s) => s.pattern.swing);
+  const numSteps = usePatternStore((s) => s.pattern.numSteps);
+  const subGenre = usePatternStore((s) => s.pattern.subGenre);
+  const setBpm = usePatternStore((s) => s.setBpm);
+  const setSwing = usePatternStore((s) => s.setSwing);
+  const setNumSteps = usePatternStore((s) => s.setNumSteps);
+
+  const bpmDragRef = React.useRef<{ startY: number; startBpm: number } | null>(null);
+  const onBpmPointerDown = (e: React.PointerEvent) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    bpmDragRef.current = { startY: e.clientY, startBpm: bpm };
+  };
+  const onBpmPointerMove = (e: React.PointerEvent) => {
+    const d = bpmDragRef.current;
+    if (!d) return;
+    // 1px = 1 BPM, full drag range ~190px covers full 60-250 range
+    const delta = Math.round(d.startY - e.clientY);
+    setBpm(d.startBpm + delta);
+  };
+  const onBpmPointerUp = (e: React.PointerEvent) => {
+    bpmDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
+  const swingDragRef = React.useRef<{ startX: number; startSwing: number; trackWidth: number } | null>(null);
+  const onSwingPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const rect = e.currentTarget.getBoundingClientRect();
+    swingDragRef.current = { startX: e.clientX, startSwing: swing, trackWidth: rect.width };
+  };
+  const onSwingPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = swingDragRef.current;
+    if (!d) return;
+    const dx = (e.clientX - d.startX) / d.trackWidth;
+    setSwing(Math.max(0, Math.min(1, d.startSwing + dx)));
+  };
+  const onSwingPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    swingDragRef.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+
+  const swingPct = Math.round(swing * 100);
+
   return (
     <div className="flex items-center gap-5 px-6 h-20 rounded-2xl bg-surface border border-edge">
       {/* play / stop gros */}
@@ -15,12 +93,14 @@ function Transport() {
           className="w-14 h-14 rounded-xl grid place-items-center bg-acid text-deep hover:brightness-110 transition"
           style={{ boxShadow: '0 0 22px #00ff9d44' }}
           title="Lecture"
+          onClick={isPlaying ? onStop : onPlay}
         >
           <IconPlay s={28} />
         </button>
         <button
           className="w-12 h-12 rounded-xl grid place-items-center text-muted bg-deep border border-edge hover:text-txt hover:border-edge/80 transition"
           title="Stop"
+          onClick={onStop}
         >
           <IconStop s={20} />
         </button>
@@ -28,12 +108,17 @@ function Transport() {
 
       <div className="w-px h-12 bg-edge" />
 
-      {/* BPM grand chiffre éditable */}
+      {/* BPM grand chiffre éditable — drag vertical */}
       <div className="flex flex-col">
         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted mb-0.5">Tempo</span>
-        <div className="group flex items-baseline gap-2 cursor-text">
+        <div
+          className="group flex items-baseline gap-2 cursor-ns-resize select-none"
+          onPointerDown={onBpmPointerDown}
+          onPointerMove={onBpmPointerMove}
+          onPointerUp={onBpmPointerUp}
+        >
           <span className="font-mono text-5xl font-bold tabular-nums leading-none text-txt group-hover:text-acid transition-colors">
-            150
+            {bpm}
           </span>
           <span className="font-mono text-sm text-muted">bpm</span>
           <span className="w-px h-9 bg-acid/0 group-hover:bg-acid animate-pulse ml-0.5" />
@@ -46,17 +131,22 @@ function Transport() {
       <div className="flex flex-col gap-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Swing</span>
         <div className="flex items-center gap-2.5">
-          <div className="w-32 h-1.5 rounded-full bg-deep border border-edge relative">
+          <div
+            className="w-32 h-1.5 rounded-full bg-deep border border-edge relative cursor-grab"
+            onPointerDown={onSwingPointerDown}
+            onPointerMove={onSwingPointerMove}
+            onPointerUp={onSwingPointerUp}
+          >
             <div
-              className="absolute left-0 top-0 bottom-0 w-[26%] rounded-full bg-acid"
-              style={{ boxShadow: '0 0 6px #00ff9d66' }}
+              className="absolute left-0 top-0 bottom-0 rounded-full bg-acid"
+              style={{ width: `${swingPct}%`, boxShadow: '0 0 6px #00ff9d66' }}
             />
             <div
               className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-txt border-2 border-deep hover:scale-110 transition cursor-grab"
-              style={{ left: 'calc(26% - 7px)' }}
+              style={{ left: `calc(${swingPct}% - 7px)` }}
             />
           </div>
-          <span className="font-mono text-[13px] text-txt tabular-nums w-10">26%</span>
+          <span className="font-mono text-[13px] text-txt tabular-nums w-10">{swingPct}%</span>
         </div>
       </div>
 
@@ -65,16 +155,26 @@ function Transport() {
       {/* sub-genre tag */}
       <button className="flex items-center gap-2 px-3 h-9 rounded-lg bg-acid/10 border border-acid/30 hover:bg-acid/20 transition">
         <span className="w-1.5 h-1.5 rounded-full bg-acid" />
-        <span className="font-mono text-[12px] text-acid">hard techno</span>
+        <span className="font-mono text-[12px] text-acid">{subGenre.replace(/-/g, ' ')}</span>
         <IconChevron s={14} className="text-acid/70" />
       </button>
 
-      {/* numSteps dropdown */}
+      {/* numSteps toggle */}
       <div className="flex flex-col gap-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Pas</span>
         <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[13px]">
-          <button className="px-4 h-9 bg-acid text-deep font-bold">16</button>
-          <button className="px-4 h-9 text-muted hover:text-txt hover:bg-elevated transition">32</button>
+          <button
+            className={`px-4 h-9 font-bold transition ${numSteps === 16 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+            onClick={() => setNumSteps(16)}
+          >
+            16
+          </button>
+          <button
+            className={`px-4 h-9 font-bold transition ${numSteps === 32 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+            onClick={() => setNumSteps(32)}
+          >
+            32
+          </button>
         </div>
       </div>
     </div>
@@ -82,36 +182,27 @@ function Transport() {
 }
 
 /* ============ GRILLE ============ */
-interface Lane {
-  name: string;
-  synth: string;
-  color: string;
-  steps: number[];
-  acc: number[];
-  dim?: boolean;
-}
-const LANES: Lane[] = [
-  { name: 'KICK', synth: '909 dist', color: MAGENTA, steps: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0], acc: [0, 4, 8, 12] },
-  { name: 'CLAP', synth: 'analog', color: ACID, steps: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0], acc: [4, 12] },
-  { name: 'HAT', synth: 'closed', color: ACID, steps: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], acc: [2, 6, 10, 14], dim: true },
-  { name: 'BASS', synth: 'acid 303', color: ACID, steps: [1, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0], acc: [0, 8] },
-];
-
 function StepGrid() {
+  const { pattern, currentStep, toggleStep } = usePatternStore();
+  const { tracks, numSteps } = pattern;
+
+  // Number of groups of 4
+  const numGroups = numSteps / 4;
+
   return (
     <div className="rounded-2xl bg-surface border border-edge p-5">
       {/* numéros de pas */}
       <div className="flex items-center gap-3 mb-3">
         <div className="w-[108px] shrink-0" />
-        <div className="flex-1 grid grid-cols-4 gap-3">
-          {[0, 1, 2, 3].map((g) => (
+        <div className="flex-1 grid gap-3" style={{ gridTemplateColumns: `repeat(${numGroups}, 1fr)` }}>
+          {Array.from({ length: numGroups }).map((_, g) => (
             <div key={g} className="grid grid-cols-4 gap-2">
               {[1, 2, 3, 4].map((n) => {
                 const idx = g * 4 + (n - 1);
                 return (
                   <div
                     key={n}
-                    className={'text-center font-mono text-[10px] ' + (idx === PLAYHEAD ? 'text-acid font-bold' : 'text-muted/50')}
+                    className={'text-center font-mono text-[10px] ' + (idx === currentStep ? 'text-acid font-bold' : 'text-muted/50')}
                   >
                     {idx + 1}
                   </div>
@@ -123,122 +214,72 @@ function StepGrid() {
       </div>
 
       <div className="flex flex-col gap-3">
-        {LANES.map((lane) => (
-          <div key={lane.name} className="flex items-center gap-3">
-            {/* track label */}
-            <div className="w-[108px] shrink-0 flex items-center gap-2.5">
-              <span
-                className="w-1.5 h-9 rounded-full"
-                style={{ background: lane.color, boxShadow: `0 0 8px ${lane.color}88` }}
-              />
-              <div className="leading-none">
-                <div className="font-mono text-[14px] font-semibold tracking-wide">{lane.name}</div>
-                <div className="text-[10px] text-muted mt-1">{lane.synth}</div>
+        {tracks.map((track, trackIndex) => {
+          const meta = ROLE_META[track.role];
+          return (
+            <div key={track.role} className="flex items-center gap-3">
+              {/* track label */}
+              <div className="w-[108px] shrink-0 flex items-center gap-2.5">
+                <span
+                  className="w-1.5 h-9 rounded-full"
+                  style={{ background: meta.color, boxShadow: `0 0 8px ${meta.color}88` }}
+                />
+                <div className="leading-none">
+                  <div className="font-mono text-[14px] font-semibold tracking-wide">{meta.name}</div>
+                  <div className="text-[10px] text-muted mt-1">{meta.synth}</div>
+                </div>
+              </div>
+              {/* steps */}
+              <div className="flex-1 grid gap-3" style={{ gridTemplateColumns: `repeat(${numGroups}, 1fr)` }}>
+                {Array.from({ length: numGroups }).map((_, g) => (
+                  <div key={g} className="grid grid-cols-4 gap-2">
+                    {[0, 1, 2, 3].map((j) => {
+                      const idx = g * 4 + j;
+                      const isDownbeat = idx % 4 === 0;
+                      const isDim = track.role === 'hat' && !isDownbeat;
+                      return (
+                        <div key={idx} className="relative">
+                          {idx === currentStep && (
+                            <div className="absolute -inset-x-1 -inset-y-[200%] rounded bg-acid/[0.06] pointer-events-none" />
+                          )}
+                          <StepCell
+                            active={!!track.steps[idx]}
+                            accent={isDownbeat}
+                            color={meta.color}
+                            dim={isDim}
+                            playhead={idx === currentStep}
+                            onClick={() => toggleStep(trackIndex, idx)}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             </div>
-            {/* steps */}
-            <div className="flex-1 grid grid-cols-4 gap-3">
-              {[0, 1, 2, 3].map((g) => (
-                <div key={g} className="grid grid-cols-4 gap-2">
-                  {[0, 1, 2, 3].map((j) => {
-                    const idx = g * 4 + j;
-                    return (
-                      <div key={idx} className="relative">
-                        {idx === PLAYHEAD && (
-                          <div className="absolute -inset-x-1 -inset-y-[200%] rounded bg-acid/[0.06] pointer-events-none" />
-                        )}
-                        <StepCell
-                          active={!!lane.steps[idx]}
-                          accent={lane.acc.includes(idx)}
-                          color={lane.color}
-                          dim={lane.dim && !lane.acc.includes(idx)}
-                          playhead={idx === PLAYHEAD}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
 }
 
 /* ============ PANNEAU PAR PISTE ============ */
-interface Track {
-  name: string;
-  preset: string;
-  color: string;
-  level: number;
-  peak: number;
-  knobs: { l: string; d: string; v: number }[];
-}
-const TRACKS: Track[] = [
-  {
-    name: 'KICK',
-    preset: 'Industrial 909',
-    color: MAGENTA,
-    level: 0.82,
-    peak: 0.9,
-    knobs: [
-      { l: 'Tune', d: '52 Hz', v: 0.28 },
-      { l: 'Decay', d: '420ms', v: 0.55 },
-      { l: 'Punch', d: '65%', v: 0.65 },
-      { l: 'Drive', d: '30%', v: 0.3 },
-    ],
-  },
-  {
-    name: 'CLAP',
-    preset: 'Analog Clap',
-    color: ACID,
-    level: 0.6,
-    peak: 0.72,
-    knobs: [
-      { l: 'Tone', d: '6.2k', v: 0.6 },
-      { l: 'Decay', d: '180ms', v: 0.4 },
-      { l: 'Spread', d: '40%', v: 0.4 },
-      { l: 'Body', d: '55%', v: 0.55 },
-    ],
-  },
-  {
-    name: 'HAT',
-    preset: 'Closed Tin',
-    color: ACID,
-    level: 0.48,
-    peak: 0.66,
-    knobs: [
-      { l: 'Decay', d: '60ms', v: 0.2 },
-      { l: 'Tone', d: '+4', v: 0.62 },
-      { l: 'HPF', d: '8.0k', v: 0.7 },
-      { l: 'Pan', d: 'C', v: 0.5 },
-    ],
-  },
-  {
-    name: 'BASS',
-    preset: 'Acid 303',
-    color: ACID,
-    level: 0.74,
-    peak: 0.85,
-    knobs: [
-      { l: 'Cutoff', d: '740Hz', v: 0.5 },
-      { l: 'Reso', d: '62%', v: 0.62 },
-      { l: 'Glide', d: '25ms', v: 0.25 },
-      { l: 'Env', d: '70%', v: 0.7 },
-    ],
-  },
-];
+function TrackPanel({ trackIndex }: { trackIndex: number }) {
+  const track = usePatternStore((s) => s.pattern.tracks[trackIndex]);
+  const setSynthParam = usePatternStore((s) => s.setSynthParam);
+  const setSend = usePatternStore((s) => s.setSend);
+  const setLevel = usePatternStore((s) => s.setLevel);
+  const meta = ROLE_META[track.role];
+  const synthKeys = SYNTH_PARAM_KEYS[track.role] as readonly string[];
 
-function TrackPanel({ t }: { t: Track }) {
   return (
     <div className="flex-1 min-w-0 rounded-2xl bg-surface border border-edge hover:border-edge/80 transition-colors p-4 flex flex-col gap-3">
       {/* header */}
       <div className="flex items-center gap-2.5">
-        <span className="w-1.5 h-7 rounded-full" style={{ background: t.color, boxShadow: `0 0 8px ${t.color}88` }} />
+        <span className="w-1.5 h-7 rounded-full" style={{ background: meta.color, boxShadow: `0 0 8px ${meta.color}88` }} />
         <div className="flex-1 min-w-0">
-          <div className="font-mono text-[14px] font-semibold tracking-wide leading-none">{t.name}</div>
+          <div className="font-mono text-[14px] font-semibold tracking-wide leading-none">{meta.name}</div>
         </div>
         <div className="flex gap-1">
           <button className="w-6 h-6 rounded text-[10px] font-mono grid place-items-center text-muted bg-deep border border-edge hover:text-txt transition">
@@ -251,28 +292,54 @@ function TrackPanel({ t }: { t: Track }) {
       </div>
 
       {/* mini-preset selector */}
-      <PresetSelect value={t.preset} color={t.color} />
+      <PresetSelect value={ROLE_PRESETS[track.role]} color={meta.color} />
 
       {/* knobs synthé 2x2 */}
       <div className="grid grid-cols-2 gap-y-3 gap-x-1 py-1.5 px-1 rounded-xl bg-deep/50 border border-edge/50">
-        {t.knobs.map((k) => (
-          <div key={k.l} className="flex justify-center">
-            <Knob value={k.v} label={k.l} display={k.d} size={50} />
-          </div>
-        ))}
+        {synthKeys.map((key) => {
+          const v = track.synthParams[key] ?? 0.5;
+          return (
+            <div key={key} className="flex justify-center">
+              <Knob
+                value={v}
+                label={SYNTH_LABELS[key] ?? key}
+                display={`${Math.round(v * 100)}%`}
+                size={50}
+                color={meta.color}
+                onChange={(nv) => setSynthParam(trackIndex, key, nv)}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {/* sends + volume + VU */}
       <div className="flex items-stretch justify-between gap-2 pt-1">
         <div className="flex items-end gap-3 pl-1">
-          <Fader value={0.4} label="Rev" height={58} />
-          <Fader value={0.25} label="Dly" height={58} />
+          <Fader
+            value={track.sends.reverb}
+            label="Rev"
+            height={58}
+            onChange={(v) => setSend(trackIndex, 'reverb', v)}
+          />
+          <Fader
+            value={track.sends.delay}
+            label="Dly"
+            height={58}
+            onChange={(v) => setSend(trackIndex, 'delay', v)}
+          />
         </div>
         <div className="w-px bg-edge" />
         <div className="flex items-end gap-3 pr-1">
-          <Knob value={t.level} label="Vol" display={`${Math.round(-12 + t.level * 12)} dB`} size={50} />
+          <Knob
+            value={track.level}
+            label="Vol"
+            display={`${Math.round(-12 + track.level * 12)} dB`}
+            size={50}
+            onChange={(v) => setLevel(trackIndex, v)}
+          />
           <div className="flex flex-col items-center gap-1.5">
-            <VuMeter level={t.level} peak={t.peak} height={58} />
+            <VuMeter level={track.level} peak={Math.min(1, track.level + 0.08)} height={58} />
             <span className="text-[8px] uppercase tracking-wider text-muted">db</span>
           </div>
         </div>
@@ -283,6 +350,10 @@ function TrackPanel({ t }: { t: Track }) {
 
 /* ============ MASTER RACK ============ */
 function MasterRack() {
+  const master = usePatternStore((s) => s.pattern.master);
+  const setSidechain = usePatternStore((s) => s.setSidechain);
+  const setMaster = usePatternStore((s) => s.setMaster);
+
   return (
     <div className="rounded-2xl bg-surface border border-edge p-5">
       <div className="flex items-center gap-2.5 mb-4">
@@ -293,7 +364,14 @@ function MasterRack() {
       <div className="flex items-stretch gap-5">
         {/* sidechain */}
         <div className="flex items-center gap-4 pr-5 border-r border-edge">
-          <Knob value={0.7} label="Amount" display="70%" color={MAGENTA} size={62} />
+          <Knob
+            value={master.sidechainAmount}
+            label="Amount"
+            display={`${Math.round(master.sidechainAmount * 100)}%`}
+            color={MAGENTA}
+            size={62}
+            onChange={(v) => setSidechain(v)}
+          />
           <div className="flex flex-col gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wide text-magenta">Sidechain</span>
             {/* ducking rythmé synchro kick */}
@@ -317,9 +395,27 @@ function MasterRack() {
 
         {/* reverb */}
         <div className="flex items-center gap-4 pr-5 border-r border-edge">
-          <Knob value={0.4} label="Size" display="0.4s" size={56} />
-          <Knob value={0.55} label="Decay" display="2.1s" size={56} />
-          <Knob value={0.28} label="Mix" display="28%" size={56} />
+          <Knob
+            value={master.reverbBus.size}
+            label="Size"
+            display={`${Math.round(master.reverbBus.size * 100)}%`}
+            size={56}
+            onChange={(v) => setMaster({ reverbBus: { ...master.reverbBus, size: v } })}
+          />
+          <Knob
+            value={master.reverbBus.decay / 30}
+            label="Decay"
+            display={`${master.reverbBus.decay.toFixed(1)}s`}
+            size={56}
+            onChange={(v) => setMaster({ reverbBus: { ...master.reverbBus, decay: Math.max(0.1, v * 30) } })}
+          />
+          <Knob
+            value={master.reverbBus.mix}
+            label="Mix"
+            display={`${Math.round(master.reverbBus.mix * 100)}%`}
+            size={56}
+            onChange={(v) => setMaster({ reverbBus: { ...master.reverbBus, mix: v } })}
+          />
           <span className="font-mono text-[11px] uppercase tracking-wide text-muted self-center">
             Reverb
             <br />
@@ -329,9 +425,26 @@ function MasterRack() {
 
         {/* delay */}
         <div className="flex items-center gap-4">
-          <Knob value={0.375} label="Time" display="3/8" size={56} />
-          <Knob value={0.45} label="Fdbk" display="45%" size={56} />
-          <Knob value={0.3} label="Mix" display="30%" size={56} />
+          <Knob
+            value={0.5}
+            label="Time"
+            display={master.delayBus.time}
+            size={56}
+          />
+          <Knob
+            value={master.delayBus.feedback}
+            label="Fdbk"
+            display={`${Math.round(master.delayBus.feedback * 100)}%`}
+            size={56}
+            onChange={(v) => setMaster({ delayBus: { ...master.delayBus, feedback: v } })}
+          />
+          <Knob
+            value={master.delayBus.mix}
+            label="Mix"
+            display={`${Math.round(master.delayBus.mix * 100)}%`}
+            size={56}
+            onChange={(v) => setMaster({ delayBus: { ...master.delayBus, mix: v } })}
+          />
           <span className="font-mono text-[11px] uppercase tracking-wide text-muted self-center">
             Delay
             <br />
@@ -344,10 +457,16 @@ function MasterRack() {
         {/* master out */}
         <div className="flex items-end gap-4 pl-5 border-l border-edge">
           <div className="flex items-end gap-2">
-            <VuMeter level={0.84} peak={0.92} height={72} />
-            <VuMeter level={0.8} peak={0.9} height={72} />
+            <VuMeter level={master.level} peak={Math.min(1, master.level + 0.08)} height={72} />
+            <VuMeter level={master.level * 0.95} peak={Math.min(1, master.level + 0.06)} height={72} />
           </div>
-          <Knob value={0.78} label="Master" display="-3.2 dB" size={62} />
+          <Knob
+            value={master.level}
+            label="Master"
+            display={`${(master.level * 12 - 12).toFixed(1)} dB`}
+            size={62}
+            onChange={(v) => setMaster({ level: v })}
+          />
         </div>
       </div>
     </div>
@@ -356,6 +475,12 @@ function MasterRack() {
 
 /* ============ ÉCRAN ============ */
 export default function Screen2Sandbox() {
+  const tracks = usePatternStore((s) => s.pattern.tracks);
+  const numSteps = usePatternStore((s) => s.pattern.numSteps);
+  const bpm = usePatternStore((s) => s.pattern.bpm);
+  // ONE engine instance for the entire screen lifetime; disposes on unmount.
+  const { play, stop } = useAudioEngine();
+
   return (
     <div className="h-full overflow-y-auto dotgrid">
       <div className="max-w-[1180px] mx-auto px-8 py-8 flex flex-col gap-5">
@@ -366,14 +491,16 @@ export default function Screen2Sandbox() {
             <IconChevron s={12} className="rotate-[-90deg]" />
             <span className="text-txt">Sandbox</span>
           </div>
-          <span className="font-mono text-[11px] text-muted">4 pistes · 16 pas · 150 BPM</span>
+          <span className="font-mono text-[11px] text-muted">
+            {tracks.length} pistes · {numSteps} pas · {bpm} BPM
+          </span>
         </div>
 
-        <Transport />
+        <Transport onPlay={play} onStop={stop} />
         <StepGrid />
         <div className="flex gap-5 items-stretch">
-          {TRACKS.map((t) => (
-            <TrackPanel key={t.name} t={t} />
+          {tracks.map((t, i) => (
+            <TrackPanel key={t.role} trackIndex={i} />
           ))}
         </div>
         <MasterRack />
