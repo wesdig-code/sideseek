@@ -15,7 +15,7 @@ export const TrackSchema = z
     role: z.enum(ROLES),
     steps: z.array(z.boolean()),
     velocities: z.array(z.number().min(0).max(1)),
-    synthParams: z.record(z.number().min(0).max(1)),
+    synthParams: z.record(z.string(), z.number().min(0).max(1)),
     level: z.number().min(0).max(1),
     filter: z.object({
       type: z.enum(['lp', 'hp', 'off']),

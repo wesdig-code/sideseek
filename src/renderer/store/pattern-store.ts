@@ -1,0 +1,119 @@
+import { create } from 'zustand';
+import type { Pattern, Track } from '../../shared/schema';
+import { INITIAL_PATTERN } from './initial-pattern';
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+function resize<T>(arr: T[], len: number, fill: T): T[] {
+  if (arr.length === len) return arr;
+  if (arr.length > len) return arr.slice(0, len);
+  return [...arr, ...Array(len - arr.length).fill(fill)];
+}
+
+interface PatternState {
+  pattern: Pattern;
+  isPlaying: boolean;
+  currentStep: number;
+
+  reset: () => void;
+  toggleStep: (track: number, step: number) => void;
+  setVelocity: (track: number, step: number, v: number) => void;
+  setBpm: (v: number) => void;
+  setSwing: (v: number) => void;
+  setNumSteps: (n: 16 | 32) => void;
+  setSynthParam: (track: number, key: string, v: number) => void;
+  setFilter: (track: number, patch: Partial<Track['filter']>) => void;
+  setSend: (track: number, kind: 'reverb' | 'delay', v: number) => void;
+  setLevel: (track: number, v: number) => void;
+  setSidechain: (amount: number) => void;
+  setMaster: (patch: Partial<Pattern['master']>) => void;
+  setPlaying: (p: boolean) => void;
+  setCurrentStep: (i: number) => void;
+}
+
+const mutTrack = (p: Pattern, track: number, fn: (t: Track) => Track): Pattern => ({
+  ...p,
+  tracks: p.tracks.map((t, i) => (i === track ? fn(t) : t)) as Pattern['tracks'],
+});
+
+export const usePatternStore = create<PatternState>((set) => ({
+  pattern: structuredClone(INITIAL_PATTERN),
+  isPlaying: false,
+  currentStep: 0,
+
+  reset: () => set({ pattern: structuredClone(INITIAL_PATTERN), isPlaying: false, currentStep: 0 }),
+
+  toggleStep: (track, step) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({
+        ...t,
+        steps: t.steps.map((v, i) => (i === step ? !v : v)),
+      })),
+    })),
+
+  setVelocity: (track, step, v) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({
+        ...t,
+        velocities: t.velocities.map((x, i) => (i === step ? clamp(v, 0, 1) : x)),
+      })),
+    })),
+
+  setBpm: (v) => set((s) => ({ pattern: { ...s.pattern, bpm: clamp(v, 60, 250) } })),
+  setSwing: (v) => set((s) => ({ pattern: { ...s.pattern, swing: clamp(v, 0, 1) } })),
+
+  setNumSteps: (n) =>
+    set((s) => ({
+      pattern: {
+        ...s.pattern,
+        numSteps: n,
+        tracks: s.pattern.tracks.map((t) => ({
+          ...t,
+          steps: resize(t.steps, n, false),
+          velocities: resize(t.velocities, n, 0.8),
+        })) as Pattern['tracks'],
+      },
+    })),
+
+  setSynthParam: (track, key, v) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({
+        ...t,
+        synthParams: { ...t.synthParams, [key]: clamp(v, 0, 1) },
+      })),
+    })),
+
+  setFilter: (track, patch) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({ ...t, filter: { ...t.filter, ...patch } })),
+    })),
+
+  setSend: (track, kind, v) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({
+        ...t,
+        sends: { ...t.sends, [kind]: clamp(v, 0, 1) },
+      })),
+    })),
+
+  setLevel: (track, v) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({ ...t, level: clamp(v, 0, 1) })),
+    })),
+
+  setSidechain: (amount) =>
+    set((s) => ({
+      pattern: {
+        ...s.pattern,
+        master: { ...s.pattern.master, sidechainAmount: clamp(amount, 0, 1) },
+      },
+    })),
+
+  setMaster: (patch) =>
+    set((s) => ({
+      pattern: { ...s.pattern, master: { ...s.pattern.master, ...patch } },
+    })),
+
+  setPlaying: (p) => set({ isPlaying: p }),
+  setCurrentStep: (i) => set({ currentStep: i }),
+}));
