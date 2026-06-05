@@ -18,3 +18,6 @@ npm-debug.log*
 
 # design handoff bundle (transient extraction)
 .design-tmp
+
+# TS build artifacts
+*.tsbuildinfo
