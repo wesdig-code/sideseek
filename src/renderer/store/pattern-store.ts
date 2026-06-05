@@ -33,6 +33,7 @@ interface PatternState {
 
 const mutTrack = (p: Pattern, track: number, fn: (t: Track) => Track): Pattern => ({
   ...p,
+  // .map() élargit en Track[] ; la forme tuple (4 pistes) est garantie par le schéma
   tracks: p.tracks.map((t, i) => (i === track ? fn(t) : t)) as Pattern['tracks'],
 });
 

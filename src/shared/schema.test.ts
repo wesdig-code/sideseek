@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PatternSchema, SYNTH_PARAM_KEYS, makeEmptyTrack } from './schema';
+import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack } from './schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validTrack = (role: 'kick' | 'clap' | 'hat' | 'bass') => ({
@@ -55,6 +55,7 @@ describe('PatternSchema', () => {
     const t = makeEmptyTrack('hat', 32);
     expect(t.steps).toHaveLength(32);
     expect(t.role).toBe('hat');
+    expect(TrackSchema.safeParse(t).success).toBe(true);
   });
 });
 

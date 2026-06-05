@@ -43,7 +43,7 @@ export const TrackSchema = z
         });
       }
     }
-    // Also check that all required keys are present
+    // Vérifie aussi que toutes les clés requises du rôle sont présentes
     for (const key of SYNTH_PARAM_KEYS[t.role]) {
       if (!(key in t.synthParams)) {
         ctx.addIssue({
@@ -64,11 +64,7 @@ export const PatternSchema = z
     master: z.object({
       sidechainAmount: z.number().min(0).max(1),
       sidechainRelease: z.number().min(0).max(2000),
-      reverbBus: z.object({
-        size: z.number(),
-        decay: z.number(),
-        mix: z.number().min(0).max(1),
-      }),
+      reverbBus: z.object({ size: z.number().min(0).max(1), decay: z.number().min(0.1).max(30), mix: z.number().min(0).max(1) }),
       delayBus: z.object({
         time: z.string(),
         feedback: z.number().min(0).max(1),
@@ -80,7 +76,7 @@ export const PatternSchema = z
   .refine((p) => p.tracks.every((t) => t.steps.length === p.numSteps), {
     message: 'steps array length must match numSteps',
   })
-  .refine((p) => p.tracks.map((t) => t.role).join() === 'kick,clap,hat,bass', {
+  .refine((p) => p.tracks.map((t) => t.role).join(',') === ROLES.join(','), {
     message: 'tracks must be ordered kick, clap, hat, bass',
   });
 
