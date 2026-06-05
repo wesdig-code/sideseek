@@ -21,6 +21,12 @@ export class AudioEngine {
   private onStep?: (i: number) => void;
   private built = false;
 
+  // Cache sentinels to guard reverb IR regeneration and delay time changes.
+  // Sentinel values (-1 / '') ensure the first applyPattern always sets the real values.
+  private lastReverbDecay = -1;
+  private lastReverbSize = -1;
+  private lastDelayTime = '';
+
   setOnStep(cb: (i: number) => void) {
     this.onStep = cb;
   }
@@ -104,11 +110,37 @@ export class AudioEngine {
       }
     });
 
-    // Bus FX params
+    // Bus FX params — mix/feedback update unconditionally (no expensive side-effects).
     this.reverb.wet.value = pattern.master.reverbBus.mix;
     this.delay.feedback.value = pattern.master.delayBus.feedback;
     this.delay.wet.value = pattern.master.delayBus.mix;
     this.master.gain.value = pattern.master.level;
+
+    // FIX A — reverb decay & size (preDelay).
+    // Tone.Reverb regenerates the impulse response on every set of decay/preDelay,
+    // so we guard these with sentinel caches: only set when the value actually changed.
+    const rb = pattern.master.reverbBus;
+    if (rb.decay !== this.lastReverbDecay) {
+      // decay is a plain writable number property on Tone.Reverb (triggers async IR regen — fire-and-forget).
+      this.reverb.decay = rb.decay;
+      this.lastReverbDecay = rb.decay;
+    }
+    if (rb.size !== this.lastReverbSize) {
+      // "size" -> preDelay (perceived room size); mapped to short seconds (0..0.1 s).
+      // Tone v15: preDelay is a plain writable number on Tone.Reverb (also triggers IR regen).
+      this.reverb.preDelay = rb.size * 0.1;
+      this.lastReverbSize = rb.size;
+    }
+
+    // FIX B — delay time from the store (guarded).
+    // PingPongDelay.delayTime is a Tone Time Param; it accepts musical-notation strings at runtime
+    // even though the TS type is `number`. We cast via `unknown` to satisfy the compiler while
+    // preserving the correct runtime behaviour (Tone resolves notation strings internally).
+    const db = pattern.master.delayBus;
+    if (db.time !== this.lastDelayTime) {
+      this.delay.delayTime.value = db.time as unknown as number;
+      this.lastDelayTime = db.time;
+    }
 
     // Only (re)create the Sequence when it doesn't exist yet or when numSteps changed.
     // The callback reads this.pattern (the instance field set above) so step toggles,

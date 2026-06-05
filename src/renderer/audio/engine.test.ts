@@ -28,10 +28,15 @@ vi.mock('tone', () => {
   class Reverb {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     wet = { value: 0 };
+    // Writable props used by FIX A; Tone.Reverb triggers async IR regen on set (fire-and-forget).
+    decay = 2.1;
+    preDelay = 0;
   }
   class PingPongDelay {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     wet = { value: 0 }; feedback = { value: 0 };
+    // delayTime.value used by FIX B; Tone Time Param accepts notation strings at runtime.
+    delayTime = { value: '' };
   }
   class Distortion {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
