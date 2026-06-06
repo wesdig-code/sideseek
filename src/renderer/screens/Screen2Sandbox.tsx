@@ -47,7 +47,6 @@ function SandboxBar() {
   const setSwing = usePatternStore((s) => s.setSwing);
   const setNumSteps = usePatternStore((s) => s.setNumSteps);
 
-  const swingPct = Math.round(swing * 100);
   // Preset le plus proche de la valeur courante → mis en évidence (repère visuel).
   const activeSwing = SWING_PRESETS.reduce((best, p) =>
     Math.abs(p.value - swing) < Math.abs(best.value - swing) ? p : best,
@@ -55,25 +54,22 @@ function SandboxBar() {
 
   return (
     <div className="flex items-center gap-5 px-6 h-16 rounded-2xl bg-surface border border-edge">
-      {/* swing — presets de groove (les noms se passent de label) */}
-      <div className="flex items-center gap-2.5">
-        <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
-          {SWING_PRESETS.map((p) => {
-            const active = p.name === activeSwing.name;
-            return (
-              <button
-                key={p.name}
-                title={`Swing ${p.name} · ${Math.round(p.value * 100)}% — ${p.hint}`}
-                aria-pressed={active}
-                className={`px-3 h-9 font-semibold transition ${active ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
-                onClick={() => setSwing(p.value)}
-              >
-                {p.name}
-              </button>
-            );
-          })}
-        </div>
-        <span className="font-mono text-[13px] text-txt tabular-nums w-10">{swingPct}%</span>
+      {/* swing — presets de groove (les noms se passent de label ; valeur en tooltip) */}
+      <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
+        {SWING_PRESETS.map((p) => {
+          const active = p.name === activeSwing.name;
+          return (
+            <button
+              key={p.name}
+              title={`Swing ${p.name} · ${Math.round(p.value * 100)}% — ${p.hint}`}
+              aria-pressed={active}
+              className={`px-3 h-9 font-semibold transition ${active ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+              onClick={() => setSwing(p.value)}
+            >
+              {p.name}
+            </button>
+          );
+        })}
       </div>
 
       <div className="flex-1" />
