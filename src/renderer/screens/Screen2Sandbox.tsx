@@ -55,28 +55,25 @@ function SandboxBar() {
 
   return (
     <div className="flex items-center gap-5 px-6 h-16 rounded-2xl bg-surface border border-edge">
-      {/* swing — presets de groove */}
-      <div className="flex flex-col gap-1.5">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Swing</span>
-        <div className="flex items-center gap-2.5">
-          <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
-            {SWING_PRESETS.map((p) => {
-              const active = p.name === activeSwing.name;
-              return (
-                <button
-                  key={p.name}
-                  title={`${p.name} · ${Math.round(p.value * 100)}% — ${p.hint}`}
-                  aria-pressed={active}
-                  className={`px-3 h-9 font-semibold transition ${active ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
-                  onClick={() => setSwing(p.value)}
-                >
-                  {p.name}
-                </button>
-              );
-            })}
-          </div>
-          <span className="font-mono text-[13px] text-txt tabular-nums w-10">{swingPct}%</span>
+      {/* swing — presets de groove (les noms se passent de label) */}
+      <div className="flex items-center gap-2.5">
+        <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
+          {SWING_PRESETS.map((p) => {
+            const active = p.name === activeSwing.name;
+            return (
+              <button
+                key={p.name}
+                title={`Swing ${p.name} · ${Math.round(p.value * 100)}% — ${p.hint}`}
+                aria-pressed={active}
+                className={`px-3 h-9 font-semibold transition ${active ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+                onClick={() => setSwing(p.value)}
+              >
+                {p.name}
+              </button>
+            );
+          })}
         </div>
+        <span className="font-mono text-[13px] text-txt tabular-nums w-10">{swingPct}%</span>
       </div>
 
       <div className="flex-1" />
