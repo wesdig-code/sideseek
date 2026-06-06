@@ -76,4 +76,29 @@ describe('projects actions', () => {
     expect(useProjectStore.getState().currentProject).toEqual({ id: 'a-1', name: 'Alpha' });
     expect(consumeSuppressDirty()).toBe(true);
   });
+
+  it('openProject sur projet introuvable (null) ne change rien et n\'arme pas suppress', async () => {
+    vi.mocked(client.openProject).mockResolvedValue(null);
+    await openProject('absent');
+    expect(useProjectStore.getState().currentProject).toBeNull();
+    expect(consumeSuppressDirty()).toBe(false);
+  });
+
+  it('openProject avale un rejet IPC sans throw', async () => {
+    vi.mocked(client.openProject).mockRejectedValue(new Error('ipc down'));
+    await expect(openProject('x')).resolves.toBeUndefined();
+  });
+
+  it('removeProject en erreur ne vide pas currentProject', async () => {
+    useProjectStore.getState().setSaved({ id: 'b-2', name: 'Beta' });
+    vi.mocked(client.deleteProject).mockResolvedValue({ error: 'fs error' });
+    await removeProject('b-2');
+    expect(useProjectStore.getState().currentProject).toEqual({ id: 'b-2', name: 'Beta' });
+  });
+
+  it('saveProject n\'arme pas suppressDirty', async () => {
+    vi.mocked(client.saveProject).mockResolvedValue({ ok: true, meta: { id: 'b-2', name: 'Beta', savedAt: 't' } });
+    await saveProject('Beta');
+    expect(consumeSuppressDirty()).toBe(false);
+  });
 });

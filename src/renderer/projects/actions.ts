@@ -15,7 +15,13 @@ export function consumeSuppressDirty(): boolean {
 }
 
 export async function openProject(id: string): Promise<void> {
-  const project = await client.openProject(id);
+  let project;
+  try {
+    project = await client.openProject(id);
+  } catch (e) {
+    console.error('openProject', e);
+    return;
+  }
   if (!project) return;
   suppressNext = true;
   usePatternStore.getState().loadPattern(project.pattern);
@@ -49,7 +55,13 @@ export function newProject(): void {
 }
 
 export async function restoreSession(): Promise<void> {
-  const session = await client.loadSession();
+  let session;
+  try {
+    session = await client.loadSession();
+  } catch (e) {
+    console.error('restoreSession', e);
+    return;
+  }
   if (!session) return;
   suppressNext = true;
   usePatternStore.getState().loadPattern(session.pattern);
