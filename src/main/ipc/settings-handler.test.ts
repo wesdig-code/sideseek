@@ -69,13 +69,37 @@ describe('settings:listOllamaModels', () => {
 });
 
 describe('settings:testConnection', () => {
-  it('Ollama joignable → ok + nombre de modèles', async () => {
+  it('Ollama joignable → ok + nombre de modèles (singulier pour 1)', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => ({ ok: true, json: async () => ({ models: [{ name: 'a' }] }) })),
     );
     const r = await call('settings:testConnection', { provider: 'ollama', ollamaUrl: 'http://localhost:11434' });
-    expect(r).toEqual({ ok: true, detail: '1 modèles détectés' });
+    expect(r).toEqual({ ok: true, detail: '1 modèle détecté' });
+  });
+
+  it('Ollama joignable → pluriel pour plusieurs modèles', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ models: [{ name: 'a' }, { name: 'b' }] }) })),
+    );
+    const r = await call('settings:testConnection', { provider: 'ollama', ollamaUrl: 'http://localhost:11434' });
+    expect(r).toEqual({ ok: true, detail: '2 modèles détectés' });
+  });
+
+  it('Ollama répond non-200 → ok false avec le statut', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
+    const r = await call('settings:testConnection', { provider: 'ollama', ollamaUrl: 'http://localhost:11434' });
+    expect(r).toEqual({ ok: false, detail: 'Ollama a répondu 503' });
+  });
+
+  it('Ollama sans URL → ok false (URL manquante), pas de fetch', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const r = (await call('settings:testConnection', { provider: 'ollama' })) as { ok: boolean; detail: string };
+    expect(r.ok).toBe(false);
+    expect(r.detail).toMatch(/URL Ollama manquante/);
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('Anthropic 401 → clé refusée', async () => {

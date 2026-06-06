@@ -57,11 +57,12 @@ export function registerSettingsHandlers(): void {
       payload: { provider: 'ollama' | 'anthropic'; ollamaUrl?: string; anthropicKey?: string },
     ): Promise<{ ok: boolean; detail: string }> => {
       if (payload.provider === 'ollama') {
+        if (!payload.ollamaUrl) return { ok: false, detail: 'URL Ollama manquante' };
         try {
           const r = await fetch(`${payload.ollamaUrl}/api/tags`);
           if (!r.ok) return { ok: false, detail: `Ollama a répondu ${r.status}` };
-          const data = (await r.json()) as { models?: unknown[] };
-          return { ok: true, detail: `${data.models?.length ?? 0} modèles détectés` };
+          const n = ((await r.json()) as { models?: unknown[] }).models?.length ?? 0;
+          return { ok: true, detail: `${n} modèle${n > 1 ? 's' : ''} détecté${n > 1 ? 's' : ''}` };
         } catch {
           return { ok: false, detail: 'Ollama injoignable' };
         }
