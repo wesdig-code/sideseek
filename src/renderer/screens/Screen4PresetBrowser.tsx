@@ -142,8 +142,7 @@ export default function Screen4PresetBrowser() {
   const userCount = scan?.presets.filter((p) => p.source === 'user').length ?? 0;
 
   return (
-    <div className="h-full dotgrid grid place-items-center p-6">
-      <div className="w-full max-w-[380px] h-full max-h-[920px] flex flex-col bg-surface border border-edge rounded-2xl overflow-hidden">
+    <div className="h-full flex flex-col bg-surface overflow-hidden">
         {/* header */}
         <div className="shrink-0 flex items-center justify-between px-4 h-14 border-b border-edge">
           <h2 className="text-[14px] font-semibold uppercase tracking-[0.16em] text-txt/90">Presets</h2>
@@ -231,7 +230,6 @@ export default function Screen4PresetBrowser() {
             <span className="font-mono text-[10px]">shipped</span>
           </div>
         </div>
-      </div>
     </div>
   );
 }
