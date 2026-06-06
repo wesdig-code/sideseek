@@ -1,6 +1,7 @@
 import React from 'react';
 import { usePatternStore } from '../store/pattern-store';
 import { IconPlay, IconStop, IconPanelL, IconPanelR, IconGear } from './icons';
+import { ProjectMenu } from './ProjectMenu';
 
 interface TransportControlsProps {
   play: () => void;
@@ -102,9 +103,9 @@ export function TopBar({
 
       <div className="w-px h-6 bg-edge" />
 
-      {/* label projet : sous-genre courant (pas de pastille "non sauvegardé" — persistance = M5) */}
+      {/* menu projet (nom + pastille non-sauvegardé) + sous-genre courant */}
       <div className="flex items-center gap-2 text-sm text-muted">
-        <span className="text-txt/90">Sandbox</span>
+        <ProjectMenu />
         <span className="font-mono text-[11px] text-acid">· {subGenre.replace(/-/g, ' ')}</span>
       </div>
 
