@@ -1,0 +1,98 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const handlers = new Map<string, (...a: unknown[]) => unknown>();
+const listMock = vi.fn();
+
+vi.mock('electron', () => ({
+  ipcMain: { handle: (ch: string, fn: (...a: unknown[]) => unknown) => handlers.set(ch, fn) },
+  app: { getPath: () => '/tmp/sideseek-test' },
+}));
+vi.mock('../settings/store', () => ({
+  readSettings: vi.fn(() => ({
+    provider: 'ollama',
+    ollamaUrl: 'http://localhost:11434',
+    ollamaModel: 'llama3.1:8b',
+    anthropicModel: 'claude-opus-4-8',
+  })),
+  writeSettings: vi.fn(),
+}));
+vi.mock('../settings/secrets', () => ({
+  setAnthropicKey: vi.fn(),
+  getAnthropicKey: vi.fn(() => undefined),
+  hasAnthropicKey: vi.fn(() => false),
+}));
+vi.mock('@anthropic-ai/sdk', () => ({
+  default: class {
+    models = { list: listMock };
+  },
+}));
+
+import { registerSettingsHandlers } from './settings-handler';
+
+// invoque un handler comme ipcMain.handle le ferait (event en 1er arg, ignoré)
+const call = (ch: string, payload?: unknown) => handlers.get(ch)!({}, payload);
+
+beforeEach(() => {
+  handlers.clear();
+  listMock.mockReset();
+  vi.restoreAllMocks();
+  registerSettingsHandlers();
+});
+
+describe('settings:get', () => {
+  it('renvoie les réglages sans aucune clé', async () => {
+    const s = (await call('settings:get')) as Record<string, unknown>;
+    expect(s.provider).toBe('ollama');
+    expect('anthropicApiKey' in s).toBe(false);
+    expect('key' in s).toBe(false);
+  });
+});
+
+describe('settings:listOllamaModels', () => {
+  it('liste les noms de modèles depuis /api/tags', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ models: [{ name: 'a' }, { name: 'b' }] }) })),
+    );
+    const r = await call('settings:listOllamaModels', { ollamaUrl: 'http://localhost:11434' });
+    expect(r).toEqual({ models: ['a', 'b'] });
+  });
+
+  it('renvoie une erreur si Ollama est injoignable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
+    const r = (await call('settings:listOllamaModels', { ollamaUrl: 'http://localhost:11434' })) as {
+      error: string;
+    };
+    expect(r.error).toMatch(/injoignable/i);
+  });
+});
+
+describe('settings:testConnection', () => {
+  it('Ollama joignable → ok + nombre de modèles', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ models: [{ name: 'a' }] }) })),
+    );
+    const r = await call('settings:testConnection', { provider: 'ollama', ollamaUrl: 'http://localhost:11434' });
+    expect(r).toEqual({ ok: true, detail: '1 modèles détectés' });
+  });
+
+  it('Anthropic 401 → clé refusée', async () => {
+    listMock.mockRejectedValue(Object.assign(new Error('Unauthorized'), { status: 401 }));
+    const r = await call('settings:testConnection', { provider: 'anthropic', anthropicKey: 'sk-bad' });
+    expect(r).toEqual({ ok: false, detail: 'Clé refusée (401)' });
+  });
+
+  it('Anthropic ok → clé valide', async () => {
+    listMock.mockResolvedValue({ data: [] });
+    const r = await call('settings:testConnection', { provider: 'anthropic', anthropicKey: 'sk-ok' });
+    expect(r).toEqual({ ok: true, detail: 'Clé valide' });
+  });
+});
+
+describe('settings:setAnthropicKey', () => {
+  it('renvoie { ok: true } en cas de succès', async () => {
+    const r = await call('settings:setAnthropicKey', { key: 'sk-ant' });
+    expect(r).toEqual({ ok: true });
+  });
+});

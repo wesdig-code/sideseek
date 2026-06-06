@@ -2,6 +2,7 @@ import { app, BrowserWindow, shell } from 'electron';
 import { join } from 'node:path';
 import { registerPresetHandlers } from './ipc/preset-handler';
 import { registerChatHandlers } from './ipc/chat-handler';
+import { registerSettingsHandlers } from './ipc/settings-handler';
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -38,6 +39,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   registerPresetHandlers();
   registerChatHandlers();
+  registerSettingsHandlers();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
