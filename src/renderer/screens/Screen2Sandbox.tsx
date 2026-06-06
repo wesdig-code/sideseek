@@ -1,10 +1,14 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
+import { useMemo, useState } from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
 import { usePatternStore } from '../store/pattern-store';
 import { SYNTH_PARAM_KEYS } from '../../shared/schema';
 import type { Role } from '../../shared/schema';
+import type { LoadedPreset } from '../../shared/preset-schema';
+import { useVoiceCatalog } from '../presets/useVoiceCatalog';
+import { voiceOptionsForRole } from '../presets/voiceOptions';
 
 /* ---- Maps rôle → affichage ---- */
 const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = {
@@ -209,14 +213,27 @@ function StepGrid({ audition }: { audition?: (trackIndex: number) => void }) {
 }
 
 /* ============ PANNEAU PAR PISTE ============ */
-function TrackPanel({ trackIndex }: { trackIndex: number }) {
+function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: LoadedPreset[] | null }) {
   const track = usePatternStore((s) => s.pattern.tracks[trackIndex]);
   const setSynthParam = usePatternStore((s) => s.setSynthParam);
   const setSend = usePatternStore((s) => s.setSend);
   const setLevel = usePatternStore((s) => s.setLevel);
   const toggleMute = usePatternStore((s) => s.toggleMute);
+  const applyVoiceSound = usePatternStore((s) => s.applyVoiceSound);
   const meta = ROLE_META[track.role];
   const synthKeys = SYNTH_PARAM_KEYS[track.role] as readonly string[];
+
+  // Sons disponibles pour cette piste (kits pour kick/clap/hat, presets bass pour bass).
+  const options = useMemo(() => voiceOptionsForRole(presets ?? [], track.role), [presets, track.role]);
+  // La piste ne stocke que des paramètres (pas la référence du preset) → on mémorise
+  // localement le dernier son choisi pour l'afficher (défaut : libellé indicatif).
+  const [selected, setSelected] = useState<string>(ROLE_PRESETS[track.role]);
+  const onSelectVoice = (id: string) => {
+    const opt = options.find((o) => o.id === id);
+    if (!opt) return;
+    applyVoiceSound(track.role, opt.voice);
+    setSelected(opt.name);
+  };
 
   return (
     <div className="flex-1 min-w-0 rounded-2xl bg-surface border border-edge hover:border-edge/80 transition-colors p-4 flex flex-col gap-3">
@@ -247,8 +264,13 @@ function TrackPanel({ trackIndex }: { trackIndex: number }) {
         </div>
       </div>
 
-      {/* mini-preset selector */}
-      <PresetSelect value={ROLE_PRESETS[track.role]} color={meta.color} />
+      {/* sélecteur de son (kits / bass) */}
+      <PresetSelect
+        value={selected}
+        color={meta.color}
+        options={options.map((o) => ({ id: o.id, name: o.name }))}
+        onSelect={onSelectVoice}
+      />
 
       {/* knobs synthé 2x2 */}
       <div className="grid grid-cols-2 gap-y-3 gap-x-1 py-1.5 px-1 rounded-xl bg-deep/50 border border-edge/50">
@@ -432,6 +454,7 @@ function MasterRack() {
 /* ============ ÉCRAN ============ */
 export default function Screen2Sandbox({ audition }: { audition?: (trackIndex: number) => void } = {}) {
   const tracks = usePatternStore((s) => s.pattern.tracks);
+  const presets = useVoiceCatalog();
 
   return (
     <div className="h-full overflow-y-auto dotgrid">
@@ -440,7 +463,7 @@ export default function Screen2Sandbox({ audition }: { audition?: (trackIndex: n
         <StepGrid audition={audition} />
         <div className="flex gap-5 items-stretch">
           {tracks.map((t, i) => (
-            <TrackPanel key={t.role} trackIndex={i} />
+            <TrackPanel key={t.role} trackIndex={i} presets={presets} />
           ))}
         </div>
         <MasterRack />

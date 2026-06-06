@@ -247,17 +247,70 @@ export function VuMeter({ level = 0.7, peak = 0.85, height = 64, segs = 14 }: Vu
   );
 }
 
-/* ---------- Mini-sélecteur de preset (faux dropdown) ---------- */
+/* ---------- Mini-sélecteur de preset ---------- */
+export interface PresetOption {
+  id: string;
+  name: string;
+}
 export interface PresetSelectProps {
   value: string;
   color?: string;
+  /** Si fourni (avec onSelect), le sélecteur devient un vrai dropdown cliquable. */
+  options?: PresetOption[];
+  onSelect?: (id: string) => void;
 }
-export function PresetSelect({ value, color = ACID }: PresetSelectProps) {
+export function PresetSelect({ value, color = ACID, options, onSelect }: PresetSelectProps) {
+  const [open, setOpen] = React.useState(false);
+  const interactive = !!(options && onSelect);
   return (
-    <button className="group/ps flex items-center gap-2 w-full h-7 px-2 rounded-md bg-deep border border-edge hover:border-edge/80 transition text-left">
-      <span className="w-1.5 h-1.5 rounded-sm shrink-0" style={{ background: color }} />
-      <span className="flex-1 text-[11px] text-txt/90 truncate">{value}</span>
-      <IconChevron s={13} className="text-muted group-hover/ps:text-txt transition" />
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        aria-haspopup={interactive ? 'listbox' : undefined}
+        aria-expanded={interactive ? open : undefined}
+        onClick={interactive ? () => setOpen((o) => !o) : undefined}
+        className={
+          'group/ps flex items-center gap-2 w-full h-7 px-2 rounded-md bg-deep border transition text-left ' +
+          (open ? 'border-acid/50' : 'border-edge hover:border-edge/80')
+        }
+      >
+        <span className="w-1.5 h-1.5 rounded-sm shrink-0" style={{ background: color }} />
+        <span className="flex-1 text-[11px] text-txt/90 truncate">{value}</span>
+        <IconChevron s={13} className="text-muted group-hover/ps:text-txt transition" />
+      </button>
+      {interactive && open && (
+        <>
+          {/* clic extérieur → ferme */}
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div
+            role="listbox"
+            className="absolute left-0 right-0 top-full mt-1 z-50 rounded-md bg-elevated border border-edge shadow-xl py-1 max-h-56 overflow-y-auto"
+          >
+            {options!.length === 0 ? (
+              <div className="px-2.5 py-1.5 text-[11px] text-muted">Aucun preset</div>
+            ) : (
+              options!.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="option"
+                  aria-selected={o.name === value}
+                  onClick={() => {
+                    onSelect!(o.id);
+                    setOpen(false);
+                  }}
+                  className={
+                    'flex items-center gap-2 w-full px-2.5 py-1.5 text-left text-[11px] transition ' +
+                    (o.name === value ? 'text-acid bg-acid/10' : 'text-txt/90 hover:bg-deep')
+                  }
+                >
+                  <span className="flex-1 truncate">{o.name}</span>
+                </button>
+              ))
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
