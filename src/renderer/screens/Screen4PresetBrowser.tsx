@@ -16,7 +16,7 @@ const FAMILY_BY_SUBGENRE: Record<string, string> = {
   'drum-and-bass': 'DnB',
 };
 const FAMILIES = ['Techno', 'Hardcore', 'Psy', 'Trance', 'DnB'] as const;
-const CATEGORIES = ['Tous', 'Kit', 'Bass', 'Pattern'] as const;
+const CATEGORIES = ['Kit', 'Bass', 'Pattern'] as const;
 const CAT_LABEL: Record<Preset['category'], string> = { kit: 'Kit', bass: 'Bass', pattern: 'Pattern' };
 
 // Seed visuel déterministe (0–9) à partir des paramètres numériques d'une voix.
@@ -115,7 +115,7 @@ export default function Screen4PresetBrowser() {
   const [scan, setScan] = useState<PresetScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [family, setFamily] = useState<string | null>(null);
-  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('Tous');
+  const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('Kit');
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -133,7 +133,7 @@ export default function Screen4PresetBrowser() {
     const q = query.trim().toLowerCase();
     return scan.presets.filter(({ preset }) => {
       if (family && FAMILY_BY_SUBGENRE[preset.subGenre] !== family) return false;
-      if (category !== 'Tous' && CAT_LABEL[preset.category] !== category) return false;
+      if (CAT_LABEL[preset.category] !== category) return false;
       if (q && !preset.name.toLowerCase().includes(q)) return false;
       return true;
     });
