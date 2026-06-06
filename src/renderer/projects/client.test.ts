@@ -48,4 +48,9 @@ describe('projects client', () => {
     (globalThis as unknown as { window: unknown }).window = {};
     await expect(listProjects()).rejects.toThrow(/bridge projects indisponible/);
   });
+
+  it('lève si le bridge session est absent (hors Electron)', async () => {
+    (globalThis as unknown as { window: unknown }).window = { sideseek: { projects } }; // session absent
+    await expect(loadSession()).rejects.toThrow(/bridge session indisponible/);
+  });
 });
