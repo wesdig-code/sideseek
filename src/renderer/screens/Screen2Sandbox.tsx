@@ -92,23 +92,20 @@ function SandboxBar() {
         <IconChevron s={14} className="text-acid/70" />
       </button>
 
-      {/* numSteps toggle */}
-      <div className="flex flex-col gap-1.5">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Pas</span>
-        <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[13px]">
-          <button
-            className={`px-4 h-8 font-bold transition ${numSteps === 16 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
-            onClick={() => setNumSteps(16)}
-          >
-            16
-          </button>
-          <button
-            className={`px-4 h-8 font-bold transition ${numSteps === 32 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
-            onClick={() => setNumSteps(32)}
-          >
-            32
-          </button>
-        </div>
+      {/* numSteps toggle (label « Pas » superflu : 16/32 se comprend d'emblée) */}
+      <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[13px]">
+        <button
+          className={`px-4 h-9 font-bold transition ${numSteps === 16 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+          onClick={() => setNumSteps(16)}
+        >
+          16
+        </button>
+        <button
+          className={`px-4 h-9 font-bold transition ${numSteps === 32 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+          onClick={() => setNumSteps(32)}
+        >
+          32
+        </button>
       </div>
     </div>
   );
