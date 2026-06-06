@@ -1,0 +1,249 @@
+{
+  "id": "frenchcore-pattern",
+  "name": "Hardcore Pattern",
+  "subGenre": "frenchcore",
+  "category": "pattern",
+  "pattern": {
+    "bpm": 200,
+    "swing": 0.1,
+    "numSteps": 16,
+    "subGenre": "frenchcore",
+    "tracks": [
+      {
+        "role": "kick",
+        "steps": [
+          true,
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          true,
+          true,
+          false,
+          false,
+          true
+        ],
+        "velocities": [
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9,
+          0.9
+        ],
+        "synthParams": {
+          "tune": 0.22,
+          "decay": 0.7,
+          "punch": 0.85,
+          "drive": 0.9
+        },
+        "level": 0.9,
+        "filter": {
+          "type": "off",
+          "cutoff": 1000,
+          "resonance": 0.2
+        },
+        "sends": {
+          "reverb": 0,
+          "delay": 0
+        }
+      },
+      {
+        "role": "clap",
+        "steps": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false,
+          false
+        ],
+        "velocities": [
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8,
+          0.8
+        ],
+        "synthParams": {
+          "tone": 0.7,
+          "decay": 0.35,
+          "spread": 0.5,
+          "body": 0.5
+        },
+        "level": 0.55,
+        "filter": {
+          "type": "off",
+          "cutoff": 1000,
+          "resonance": 0.2
+        },
+        "sends": {
+          "reverb": 0.3,
+          "delay": 0.15
+        }
+      },
+      {
+        "role": "hat",
+        "steps": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ],
+        "velocities": [
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6,
+          0.6
+        ],
+        "synthParams": {
+          "decay": 0.18,
+          "tone": 0.7,
+          "hpf": 0.75,
+          "pan": 0.5
+        },
+        "level": 0.45,
+        "filter": {
+          "type": "off",
+          "cutoff": 1000,
+          "resonance": 0.2
+        },
+        "sends": {
+          "reverb": 0.05,
+          "delay": 0
+        }
+      },
+      {
+        "role": "bass",
+        "steps": [
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true,
+          false
+        ],
+        "velocities": [
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85,
+          0.85
+        ],
+        "synthParams": {
+          "cutoff": 0.6,
+          "reso": 0.5,
+          "glide": 0.15,
+          "env": 0.6
+        },
+        "level": 0.7,
+        "filter": {
+          "type": "lp",
+          "cutoff": 900,
+          "resonance": 0.5
+        },
+        "sends": {
+          "reverb": 0,
+          "delay": 0.1
+        }
+      }
+    ],
+    "master": {
+      "sidechainAmount": 0.8,
+      "sidechainRelease": 120,
+      "reverbBus": {
+        "size": 0.3,
+        "decay": 1.6,
+        "mix": 0.2
+      },
+      "delayBus": {
+        "time": "3/8",
+        "feedback": 0.4,
+        "mix": 0.25
+      },
+      "level": 0.8
+    }
+  }
+}

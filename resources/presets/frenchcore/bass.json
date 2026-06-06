@@ -1,0 +1,25 @@
+{
+  "id": "frenchcore-bass",
+  "name": "Hardcore Bass",
+  "subGenre": "frenchcore",
+  "category": "bass",
+  "voice": {
+    "role": "bass",
+    "synthParams": {
+      "cutoff": 0.6,
+      "reso": 0.5,
+      "glide": 0.15,
+      "env": 0.6
+    },
+    "level": 0.7,
+    "filter": {
+      "type": "lp",
+      "cutoff": 900,
+      "resonance": 0.5
+    },
+    "sends": {
+      "reverb": 0,
+      "delay": 0.1
+    }
+  }
+}

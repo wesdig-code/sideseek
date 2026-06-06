@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { usePatternStore } from './pattern-store';
 import { PatternSchema } from '../../shared/schema';
+import type { VoiceSound } from '../../shared/preset-schema';
+import { INITIAL_PATTERN } from './initial-pattern';
 
 const reset = () => usePatternStore.getState().reset();
 
@@ -57,5 +59,57 @@ describe('patternStore', () => {
     usePatternStore.getState().setCurrentStep(5);
     expect(usePatternStore.getState().currentStep).toBe(5);
     expect(PatternSchema.safeParse(usePatternStore.getState().pattern).success).toBe(true);
+  });
+
+  it('loadPattern remplace le pattern et remet currentStep à 0', () => {
+    usePatternStore.getState().setCurrentStep(7);
+    const next = structuredClone(INITIAL_PATTERN);
+    next.bpm = 174;
+    next.numSteps = 32;
+    next.tracks.forEach((t) => {
+      t.steps = Array(32).fill(false);
+      t.velocities = Array(32).fill(0.8);
+    });
+    usePatternStore.getState().loadPattern(next);
+    const s = usePatternStore.getState();
+    expect(s.pattern.bpm).toBe(174);
+    expect(s.pattern.numSteps).toBe(32);
+    expect(s.currentStep).toBe(0);
+    expect(PatternSchema.safeParse(s.pattern).success).toBe(true);
+  });
+
+  it('applyVoiceSound met à jour le son et préserve steps/velocities', () => {
+    const before = usePatternStore.getState().pattern.tracks[0];
+    const steps = before.steps;
+    const velocities = before.velocities;
+    const sound: VoiceSound = {
+      role: 'kick',
+      synthParams: { tune: 0.1, decay: 0.2, punch: 0.3, drive: 0.4 },
+      level: 0.55,
+      filter: { type: 'hp', cutoff: 300, resonance: 0.7 },
+      sends: { reverb: 0.6, delay: 0.3 },
+    };
+    usePatternStore.getState().applyVoiceSound('kick', sound);
+    const after = usePatternStore.getState().pattern.tracks[0];
+    expect(after.synthParams).toEqual(sound.synthParams);
+    expect(after.level).toBe(0.55);
+    expect(after.filter).toEqual(sound.filter);
+    expect(after.sends).toEqual(sound.sends);
+    // rythme préservé (mêmes références → non touché)
+    expect(after.steps).toBe(steps);
+    expect(after.velocities).toBe(velocities);
+  });
+
+  it('applyVoiceSound cible la piste du bon rôle', () => {
+    const sound: VoiceSound = {
+      role: 'bass',
+      synthParams: { cutoff: 0.9, reso: 0.8, glide: 0.1, env: 0.2 },
+      level: 0.5,
+      filter: { type: 'lp', cutoff: 800, resonance: 0.5 },
+      sends: { reverb: 0, delay: 0 },
+    };
+    usePatternStore.getState().applyVoiceSound('bass', sound);
+    const bass = usePatternStore.getState().pattern.tracks.find((t) => t.role === 'bass')!;
+    expect(bass.synthParams.cutoff).toBe(0.9);
   });
 });

@@ -1,0 +1,25 @@
+{
+  "id": "drum-and-bass-bass",
+  "name": "DnB Bass",
+  "subGenre": "drum-and-bass",
+  "category": "bass",
+  "voice": {
+    "role": "bass",
+    "synthParams": {
+      "cutoff": 0.4,
+      "reso": 0.7,
+      "glide": 0.35,
+      "env": 0.75
+    },
+    "level": 0.78,
+    "filter": {
+      "type": "lp",
+      "cutoff": 560,
+      "resonance": 0.7
+    },
+    "sends": {
+      "reverb": 0,
+      "delay": 0.15
+    }
+  }
+}

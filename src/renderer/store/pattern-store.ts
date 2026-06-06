@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { Pattern, Track } from '../../shared/schema';
+import type { Pattern, Role, Track } from '../../shared/schema';
+import type { VoiceSound } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from './initial-pattern';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -29,6 +30,9 @@ interface PatternState {
   setMaster: (patch: Partial<Pattern['master']>) => void;
   setPlaying: (p: boolean) => void;
   setCurrentStep: (i: number) => void;
+
+  loadPattern: (p: Pattern) => void;
+  applyVoiceSound: (role: Role, sound: VoiceSound) => void;
 }
 
 const mutTrack = (p: Pattern, track: number, fn: (t: Track) => Track): Pattern => ({
@@ -117,4 +121,24 @@ export const usePatternStore = create<PatternState>((set) => ({
 
   setPlaying: (p) => set({ isPlaying: p }),
   setCurrentStep: (i) => set({ currentStep: i }),
+
+  // Charge un pattern complet (rythme + son) : remplace tout, remet le playhead à 0.
+  // isPlaying inchangé ; l'AudioEngine reflète via sa subscription au store.
+  loadPattern: (p) => set({ pattern: p, currentStep: 0 }),
+
+  // Échange le sound-design d'une voix, préserve steps/velocities (rythme courant).
+  applyVoiceSound: (role, sound) =>
+    set((s) => {
+      const idx = s.pattern.tracks.findIndex((t) => t.role === role);
+      if (idx === -1) return {};
+      return {
+        pattern: mutTrack(s.pattern, idx, (t) => ({
+          ...t,
+          synthParams: { ...sound.synthParams },
+          level: sound.level,
+          filter: { ...sound.filter },
+          sends: { ...sound.sends },
+        })),
+      };
+    }),
 }));

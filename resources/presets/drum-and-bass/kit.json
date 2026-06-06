@@ -1,0 +1,65 @@
+{
+  "id": "drum-and-bass-kit",
+  "name": "DnB Kit",
+  "subGenre": "drum-and-bass",
+  "category": "kit",
+  "voices": {
+    "kick": {
+      "role": "kick",
+      "synthParams": {
+        "tune": 0.3,
+        "decay": 0.4,
+        "punch": 0.7,
+        "drive": 0.4
+      },
+      "level": 0.82,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0,
+        "delay": 0
+      }
+    },
+    "clap": {
+      "role": "clap",
+      "synthParams": {
+        "tone": 0.6,
+        "decay": 0.4,
+        "spread": 0.45,
+        "body": 0.55
+      },
+      "level": 0.62,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.35,
+        "delay": 0.2
+      }
+    },
+    "hat": {
+      "role": "hat",
+      "synthParams": {
+        "decay": 0.16,
+        "tone": 0.66,
+        "hpf": 0.72,
+        "pan": 0.5
+      },
+      "level": 0.46,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.1,
+        "delay": 0.05
+      }
+    }
+  }
+}

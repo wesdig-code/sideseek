@@ -1,0 +1,25 @@
+{
+  "id": "forest-bass",
+  "name": "Psy Bass",
+  "subGenre": "forest",
+  "category": "bass",
+  "voice": {
+    "role": "bass",
+    "synthParams": {
+      "cutoff": 0.42,
+      "reso": 0.75,
+      "glide": 0.2,
+      "env": 0.8
+    },
+    "level": 0.76,
+    "filter": {
+      "type": "lp",
+      "cutoff": 620,
+      "resonance": 0.75
+    },
+    "sends": {
+      "reverb": 0,
+      "delay": 0.2
+    }
+  }
+}

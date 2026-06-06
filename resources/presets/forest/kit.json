@@ -1,0 +1,65 @@
+{
+  "id": "forest-kit",
+  "name": "Psy Kit",
+  "subGenre": "forest",
+  "category": "kit",
+  "voices": {
+    "kick": {
+      "role": "kick",
+      "synthParams": {
+        "tune": 0.32,
+        "decay": 0.42,
+        "punch": 0.6,
+        "drive": 0.35
+      },
+      "level": 0.82,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0,
+        "delay": 0
+      }
+    },
+    "clap": {
+      "role": "clap",
+      "synthParams": {
+        "tone": 0.5,
+        "decay": 0.3,
+        "spread": 0.6,
+        "body": 0.45
+      },
+      "level": 0.5,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.5,
+        "delay": 0.3
+      }
+    },
+    "hat": {
+      "role": "hat",
+      "synthParams": {
+        "decay": 0.22,
+        "tone": 0.58,
+        "hpf": 0.65,
+        "pan": 0.5
+      },
+      "level": 0.5,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.2,
+        "delay": 0.1
+      }
+    }
+  }
+}

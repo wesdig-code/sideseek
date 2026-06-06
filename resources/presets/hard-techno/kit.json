@@ -1,0 +1,65 @@
+{
+  "id": "hard-techno-kit",
+  "name": "Techno Kit",
+  "subGenre": "hard-techno",
+  "category": "kit",
+  "voices": {
+    "kick": {
+      "role": "kick",
+      "synthParams": {
+        "tune": 0.28,
+        "decay": 0.55,
+        "punch": 0.7,
+        "drive": 0.4
+      },
+      "level": 0.85,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0,
+        "delay": 0
+      }
+    },
+    "clap": {
+      "role": "clap",
+      "synthParams": {
+        "tone": 0.6,
+        "decay": 0.4,
+        "spread": 0.45,
+        "body": 0.55
+      },
+      "level": 0.6,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.4,
+        "delay": 0.2
+      }
+    },
+    "hat": {
+      "role": "hat",
+      "synthParams": {
+        "decay": 0.2,
+        "tone": 0.62,
+        "hpf": 0.7,
+        "pan": 0.5
+      },
+      "level": 0.48,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.1,
+        "delay": 0
+      }
+    }
+  }
+}

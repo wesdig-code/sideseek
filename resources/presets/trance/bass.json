@@ -1,0 +1,25 @@
+{
+  "id": "trance-bass",
+  "name": "Trance Bass",
+  "subGenre": "trance",
+  "category": "bass",
+  "voice": {
+    "role": "bass",
+    "synthParams": {
+      "cutoff": 0.45,
+      "reso": 0.4,
+      "glide": 0.3,
+      "env": 0.55
+    },
+    "level": 0.7,
+    "filter": {
+      "type": "lp",
+      "cutoff": 800,
+      "resonance": 0.4
+    },
+    "sends": {
+      "reverb": 0,
+      "delay": 0.2
+    }
+  }
+}
