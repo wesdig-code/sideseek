@@ -1,0 +1,20 @@
+import type { Pattern } from '../../shared/schema';
+
+const grid = (steps: boolean[]) => steps.map((s) => (s ? 'x' : '.')).join('');
+
+// Texte compact destiné au contexte LLM (pas à l'affichage).
+export function serializeSnapshot(p: Pattern): string {
+  const lines = p.tracks.map((t) => {
+    const params = Object.entries(t.synthParams)
+      .map(([k, v]) => `${k}=${v.toFixed(2)}`)
+      .join(' ');
+    const filt =
+      t.filter.type === 'off' ? 'filtre off' : `filtre ${t.filter.type} ${Math.round(t.filter.cutoff)}Hz`;
+    return `  ${t.role}: ${grid(t.steps)} | ${params} | ${filt} | rev=${t.sends.reverb.toFixed(2)} dly=${t.sends.delay.toFixed(2)} lvl=${t.level.toFixed(2)}`;
+  });
+  return [
+    `${p.subGenre} · ${p.bpm} BPM · swing ${p.swing.toFixed(2)} · ${p.numSteps} pas`,
+    `sidechain ${p.master.sidechainAmount.toFixed(2)}`,
+    ...lines,
+  ].join('\n');
+}
