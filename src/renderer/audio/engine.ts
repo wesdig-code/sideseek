@@ -20,6 +20,8 @@ export class AudioEngine {
   private pattern: Pattern | null = null;
   private onStep?: (i: number) => void;
   private built = false;
+  /** True entre start() et stop(). Tant que false, le master reste coupé (0) même si applyPattern est rappelé (ex. réglage d'un knob à l'arrêt). */
+  private playing = false;
 
   // Cache sentinels to guard reverb IR regeneration and delay time changes.
   // Sentinel values (-1 / '') ensure the first applyPattern always sets the real values.
@@ -68,12 +70,24 @@ export class AudioEngine {
   async start() {
     await Tone.start();
     this.build();
+    this.playing = true;
+    // applyPattern rétablit le master (via this.playing) en annulant la coupure d'un stop précédent.
     if (this.pattern) this.applyPattern(this.pattern);
     Tone.getTransport().start();
   }
 
   stop() {
+    this.playing = false;
     Tone.getTransport().stop();
+    if (!this.built) return;
+    // Stop = silence immédiat. Arrêter le transport ne fait que cesser les triggers ;
+    // les bus reverb/delay gardent leurs queues en mémoire (l'écho du delay continue de
+    // sonner). On coupe donc le master pour tuer ces queues d'un coup.
+    const now = Tone.now();
+    const g = this.master.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + 0.03);
   }
 
   /**
@@ -94,8 +108,8 @@ export class AudioEngine {
     pattern.tracks.forEach((t, i) => {
       // Apply synth params
       Object.entries(t.synthParams).forEach(([k, v]) => this.voices[i].setParam(k, v));
-      // Track level
-      this.trackGains[i].gain.value = t.level;
+      // Track level — coupé à 0 si la piste est mutée (dry + sends éteints).
+      this.trackGains[i].gain.value = t.muted ? 0 : t.level;
       // Send levels
       this.sendReverb[i].gain.value = t.sends.reverb;
       this.sendDelay[i].gain.value = t.sends.delay;
@@ -114,7 +128,13 @@ export class AudioEngine {
     this.reverb.wet.value = pattern.master.reverbBus.mix;
     this.delay.feedback.value = pattern.master.delayBus.feedback;
     this.delay.wet.value = pattern.master.delayBus.mix;
-    this.master.gain.value = pattern.master.level;
+    // Master : à l'arrêt on garde 0 (sinon régler un knob rallumerait les queues FX) ;
+    // en lecture on applique le niveau et on annule toute coupure programmée par stop().
+    {
+      const now = Tone.now();
+      this.master.gain.cancelScheduledValues(now);
+      this.master.gain.setValueAtTime(this.playing ? pattern.master.level : 0, now);
+    }
 
     // FIX A — reverb decay & size (preDelay).
     // Tone.Reverb regenerates the impulse response on every set of decay/preDelay,

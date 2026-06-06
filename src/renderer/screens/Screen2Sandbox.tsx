@@ -116,14 +116,16 @@ function SandboxBar() {
 
 /* ============ GRILLE ============ */
 function StepGrid() {
-  const { pattern, currentStep, toggleStep } = usePatternStore();
+  const { pattern, currentStep, toggleStep, toggleMute } = usePatternStore();
   const { tracks, numSteps } = pattern;
 
   // Number of groups of 4
   const numGroups = numSteps / 4;
 
+  // overflow-hidden : la bande verticale de playhead (-inset-y-[200%]) et la pastille
+  // de tête de lecture sont rognées au bord du panneau au lieu de le déborder.
   return (
-    <div className="rounded-2xl bg-surface border border-edge p-5">
+    <div className="rounded-2xl bg-surface border border-edge p-5 overflow-hidden">
       {/* numéros de pas */}
       <div className="flex items-center gap-3 mb-3">
         <div className="w-[108px] shrink-0" />
@@ -149,21 +151,45 @@ function StepGrid() {
       <div className="flex flex-col gap-3">
         {tracks.map((track, trackIndex) => {
           const meta = ROLE_META[track.role];
+          const muted = track.muted;
           return (
             <div key={track.role} className="flex items-center gap-3">
-              {/* track label */}
-              <div className="w-[108px] shrink-0 flex items-center gap-2.5">
+              {/* track label = bouton mute (1 clic) */}
+              <button
+                type="button"
+                onClick={() => toggleMute(trackIndex)}
+                title={muted ? `Réactiver ${meta.name}` : `Couper ${meta.name}`}
+                aria-label={muted ? `Réactiver la piste ${meta.name}` : `Couper la piste ${meta.name}`}
+                aria-pressed={muted}
+                className="w-[108px] shrink-0 flex items-center gap-2.5 text-left rounded-md -ml-1 pl-1 py-1 hover:bg-elevated/60 transition"
+              >
                 <span
-                  className="w-1.5 h-9 rounded-full"
-                  style={{ background: meta.color, boxShadow: `0 0 8px ${meta.color}88` }}
+                  className="w-1.5 h-9 rounded-full transition"
+                  style={
+                    muted
+                      ? { background: '#33334a' }
+                      : { background: meta.color, boxShadow: `0 0 8px ${meta.color}88` }
+                  }
                 />
                 <div className="leading-none">
-                  <div className="font-mono text-[14px] font-semibold tracking-wide">{meta.name}</div>
-                  <div className="text-[10px] text-muted mt-1">{meta.synth}</div>
+                  <div
+                    className={
+                      'font-mono text-[14px] font-semibold tracking-wide ' +
+                      (muted ? 'text-muted line-through' : '')
+                    }
+                  >
+                    {meta.name}
+                  </div>
+                  <div className={'text-[10px] mt-1 ' + (muted ? 'text-magenta' : 'text-muted')}>
+                    {muted ? 'muet' : meta.synth}
+                  </div>
                 </div>
-              </div>
+              </button>
               {/* steps */}
-              <div className="flex-1 grid gap-3" style={{ gridTemplateColumns: `repeat(${numGroups}, 1fr)` }}>
+              <div
+                className={'flex-1 grid gap-3 transition-opacity ' + (muted ? 'opacity-40' : '')}
+                style={{ gridTemplateColumns: `repeat(${numGroups}, 1fr)` }}
+              >
                 {Array.from({ length: numGroups }).map((_, g) => (
                   <div key={g} className="grid grid-cols-4 gap-2">
                     {[0, 1, 2, 3].map((j) => {
@@ -203,6 +229,7 @@ function TrackPanel({ trackIndex }: { trackIndex: number }) {
   const setSynthParam = usePatternStore((s) => s.setSynthParam);
   const setSend = usePatternStore((s) => s.setSend);
   const setLevel = usePatternStore((s) => s.setLevel);
+  const toggleMute = usePatternStore((s) => s.toggleMute);
   const meta = ROLE_META[track.role];
   const synthKeys = SYNTH_PARAM_KEYS[track.role] as readonly string[];
 
@@ -215,7 +242,18 @@ function TrackPanel({ trackIndex }: { trackIndex: number }) {
           <div className="font-mono text-[14px] font-semibold tracking-wide leading-none">{meta.name}</div>
         </div>
         <div className="flex gap-1">
-          <button className="w-6 h-6 rounded text-[10px] font-mono grid place-items-center text-muted bg-deep border border-edge hover:text-txt transition">
+          <button
+            onClick={() => toggleMute(trackIndex)}
+            title={track.muted ? `Réactiver ${meta.name}` : `Couper ${meta.name}`}
+            aria-label={track.muted ? `Réactiver ${meta.name}` : `Couper ${meta.name}`}
+            aria-pressed={track.muted}
+            className={
+              'w-6 h-6 rounded text-[10px] font-mono grid place-items-center border transition ' +
+              (track.muted
+                ? 'bg-magenta/20 border-magenta/50 text-magenta'
+                : 'bg-deep border-edge text-muted hover:text-txt')
+            }
+          >
             M
           </button>
           <button className="w-6 h-6 rounded text-[10px] font-mono grid place-items-center text-muted bg-deep border border-edge hover:text-acid transition">

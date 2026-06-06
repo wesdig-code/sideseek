@@ -55,21 +55,19 @@ describe('TopBar', () => {
     expect(onToggleRight).toHaveBeenCalledOnce();
   });
 
-  it('le bouton stop dédié appelle stop', () => {
-    const { stop } = setup();
-    fireEvent.click(screen.getByLabelText('Stop'));
-    expect(stop).toHaveBeenCalledOnce();
+  it("n'a plus de bouton stop dédié (le bouton principal fait play/pause)", () => {
+    setup();
+    expect(screen.queryByLabelText('Stop')).toBeNull();
   });
 
-  it('un drag vertical vers le haut augmente le BPM', () => {
+  it('les boutons +/- ajustent le BPM par pas de 1/2/4', () => {
     setup();
-    const initialBpm = usePatternStore.getState().pattern.bpm;
-    const bpmDiv = screen
-      .getByText(String(initialBpm))
-      .closest('div[class*="cursor-ns-resize"]') as HTMLElement;
-    fireEvent.pointerDown(bpmDiv, { clientY: 100, pointerId: 1 });
-    fireEvent.pointerMove(bpmDiv, { clientY: 90, pointerId: 1 }); // 10px vers le haut = +10 BPM
-    fireEvent.pointerUp(bpmDiv, { clientY: 90, pointerId: 1 });
-    expect(usePatternStore.getState().pattern.bpm).toBe(initialBpm + 10);
+    const initial = usePatternStore.getState().pattern.bpm;
+    fireEvent.click(screen.getByLabelText('BPM +4'));
+    expect(usePatternStore.getState().pattern.bpm).toBe(initial + 4);
+    fireEvent.click(screen.getByLabelText('BPM -1'));
+    expect(usePatternStore.getState().pattern.bpm).toBe(initial + 3);
+    fireEvent.click(screen.getByLabelText('BPM -2'));
+    expect(usePatternStore.getState().pattern.bpm).toBe(initial + 1);
   });
 });

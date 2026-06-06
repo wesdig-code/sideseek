@@ -10,7 +10,8 @@ export function serializeSnapshot(p: Pattern): string {
       .join(' ');
     const filt =
       t.filter.type === 'off' ? 'filtre off' : `filtre ${t.filter.type} ${Math.round(t.filter.cutoff)}Hz`;
-    return `  ${t.role}: ${grid(t.steps)} | ${params} | ${filt} | rev=${t.sends.reverb.toFixed(2)} dly=${t.sends.delay.toFixed(2)} lvl=${t.level.toFixed(2)}`;
+    const mute = t.muted ? ' [MUET]' : '';
+    return `  ${t.role}${mute}: ${grid(t.steps)} | ${params} | ${filt} | rev=${t.sends.reverb.toFixed(2)} dly=${t.sends.delay.toFixed(2)} lvl=${t.level.toFixed(2)}`;
   });
   return [
     `${p.subGenre} · ${p.bpm} BPM · swing ${p.swing.toFixed(2)} · ${p.numSteps} pas`,

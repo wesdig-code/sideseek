@@ -9,6 +9,7 @@ const kick: Track = {
   velocities: vel(16, 0.9),
   synthParams: { tune: 0.28, decay: 0.55, punch: 0.65, drive: 0.3 },
   level: 0.82,
+  muted: false,
   filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
   sends: { reverb: 0, delay: 0 },
 };
@@ -19,6 +20,7 @@ const clap: Track = {
   velocities: vel(16, 0.8),
   synthParams: { tone: 0.6, decay: 0.4, spread: 0.4, body: 0.55 },
   level: 0.6,
+  muted: false,
   filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
   sends: { reverb: 0.4, delay: 0.25 },
 };
@@ -29,6 +31,7 @@ const hat: Track = {
   velocities: vel(16, 0.6),
   synthParams: { decay: 0.2, tone: 0.62, hpf: 0.7, pan: 0.5 },
   level: 0.48,
+  muted: false,
   filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
   sends: { reverb: 0.1, delay: 0 },
 };
@@ -39,6 +42,7 @@ const bass: Track = {
   velocities: vel(16, 0.85),
   synthParams: { cutoff: 0.5, reso: 0.62, glide: 0.25, env: 0.7 },
   level: 0.74,
+  muted: false,
   filter: { type: 'lp', cutoff: 740, resonance: 0.62 },
   sends: { reverb: 0, delay: 0.15 },
 };

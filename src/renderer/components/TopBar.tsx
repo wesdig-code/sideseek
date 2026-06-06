@@ -1,4 +1,3 @@
-import React from 'react';
 import { usePatternStore } from '../store/pattern-store';
 import { IconPlay, IconStop, IconPanelL, IconPanelR, IconGear } from './icons';
 import { ProjectMenu } from './ProjectMenu';
@@ -8,33 +7,27 @@ interface TransportControlsProps {
   stop: () => void;
 }
 
-// Play/Stop + BPM éditable (drag vertical). Logique de drag reprise telle quelle de
-// l'ancien composant Transport de Screen2Sandbox (pointer capture, 1px = 1 BPM).
+// Petit bouton d'incrément BPM (±1/±2/±4).
+function BpmStep({ delta, onClick }: { delta: number; onClick: () => void }) {
+  const label = delta > 0 ? `+${delta}` : `${delta}`;
+  return (
+    <button
+      className="w-7 h-[18px] rounded grid place-items-center font-mono text-[10px] leading-none text-muted bg-surface border border-edge hover:text-acid hover:border-acid/40 active:bg-elevated transition tabular-nums"
+      title={`BPM ${label}`}
+      aria-label={`BPM ${label}`}
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  );
+}
+
+// Play/Pause (toggle) + BPM réglable par boutons +1/+2/+4 et -1/-2/-4.
 function TransportControls({ play, stop }: TransportControlsProps) {
   const isPlaying = usePatternStore((s) => s.isPlaying);
   const bpm = usePatternStore((s) => s.pattern.bpm);
   const setBpm = usePatternStore((s) => s.setBpm);
-
-  const dragRef = React.useRef<{ startY: number; startBpm: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    dragRef.current = { startY: e.clientY, startBpm: bpm };
-  };
-  const onPointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    if (!d) return;
-    const delta = Math.round(d.startY - e.clientY);
-    setBpm(d.startBpm + delta);
-  };
-  const onPointerUp = (e: React.PointerEvent) => {
-    dragRef.current = null;
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  };
-  const onPointerCancel = (e: React.PointerEvent) => {
-    dragRef.current = null;
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  };
+  const nudge = (d: number) => setBpm(bpm + d);
 
   return (
     <div className="flex items-center gap-3 px-3 py-1.5 rounded-lg bg-deep border border-edge">
@@ -46,26 +39,23 @@ function TransportControls({ play, stop }: TransportControlsProps) {
       >
         {isPlaying ? <IconStop s={18} /> : <IconPlay s={20} />}
       </button>
-      <button
-        className="w-9 h-9 rounded-md grid place-items-center text-muted hover:text-txt hover:bg-elevated transition"
-        title="Stop"
-        aria-label="Stop"
-        onClick={stop}
-      >
-        <IconStop s={16} />
-      </button>
       <div className="w-px h-7 bg-edge mx-0.5" />
-      <div
-        className="group flex items-baseline gap-1.5 pr-1 cursor-ns-resize select-none"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-      >
-        <span className="font-mono text-2xl font-bold tabular-nums leading-none group-hover:text-acid transition-colors">
-          {bpm}
-        </span>
+      {/* décréments */}
+      <div className="flex flex-col gap-0.5">
+        <BpmStep delta={-1} onClick={() => nudge(-1)} />
+        <BpmStep delta={-2} onClick={() => nudge(-2)} />
+      </div>
+      <BpmStep delta={-4} onClick={() => nudge(-4)} />
+      {/* valeur */}
+      <div className="flex items-baseline gap-1.5 px-1 select-none">
+        <span className="font-mono text-2xl font-bold tabular-nums leading-none">{bpm}</span>
         <span className="font-mono text-[10px] uppercase tracking-widest text-muted">bpm</span>
+      </div>
+      {/* incréments */}
+      <BpmStep delta={4} onClick={() => nudge(4)} />
+      <div className="flex flex-col gap-0.5">
+        <BpmStep delta={1} onClick={() => nudge(1)} />
+        <BpmStep delta={2} onClick={() => nudge(2)} />
       </div>
     </div>
   );

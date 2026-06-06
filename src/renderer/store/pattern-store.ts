@@ -26,6 +26,7 @@ interface PatternState {
   setFilter: (track: number, patch: Partial<Track['filter']>) => void;
   setSend: (track: number, kind: 'reverb' | 'delay', v: number) => void;
   setLevel: (track: number, v: number) => void;
+  toggleMute: (track: number) => void;
   setSidechain: (amount: number) => void;
   setMaster: (patch: Partial<Pattern['master']>) => void;
   setPlaying: (p: boolean) => void;
@@ -104,6 +105,11 @@ export const usePatternStore = create<PatternState>((set) => ({
   setLevel: (track, v) =>
     set((s) => ({
       pattern: mutTrack(s.pattern, track, (t) => ({ ...t, level: clamp(v, 0, 1) })),
+    })),
+
+  toggleMute: (track) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({ ...t, muted: !t.muted })),
     })),
 
   setSidechain: (amount) =>

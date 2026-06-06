@@ -18,6 +18,16 @@ describe('Screen2Sandbox / SandboxBar', () => {
     expect(screen.queryByTitle('Lecture')).toBeNull();
   });
 
+  it('cliquer le label de ligne coupe la piste (mute en 1 clic)', () => {
+    render(<Screen2Sandbox />);
+    expect(usePatternStore.getState().pattern.tracks[0].muted).toBe(false);
+    fireEvent.click(screen.getByLabelText('Couper la piste KICK'));
+    expect(usePatternStore.getState().pattern.tracks[0].muted).toBe(true);
+    // le label devient un bouton de réactivation
+    fireEvent.click(screen.getByLabelText('Réactiver la piste KICK'));
+    expect(usePatternStore.getState().pattern.tracks[0].muted).toBe(false);
+  });
+
   it('un drag horizontal sur le slider swing met à jour le store', () => {
     render(<Screen2Sandbox />);
     const initial = usePatternStore.getState().pattern.swing;

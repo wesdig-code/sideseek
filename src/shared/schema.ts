@@ -17,6 +17,9 @@ export const TrackSchema = z
     velocities: z.array(z.number().min(0).max(1)),
     synthParams: z.record(z.string(), z.number().min(0).max(1)),
     level: z.number().min(0).max(1),
+    // État mixer : piste coupée (gain forcé à 0). Optionnel en entrée (défaut false)
+    // → rétro-compatible avec les patterns/presets existants et les tool_use du tuteur.
+    muted: z.boolean().default(false),
     filter: z.object({
       type: z.enum(['lp', 'hp', 'off']),
       cutoff: z.number().min(20).max(20000),
@@ -90,6 +93,7 @@ export function makeEmptyTrack(role: Role, numSteps: 16 | 32): Track {
     velocities: Array(numSteps).fill(0.8) as number[],
     synthParams: Object.fromEntries(SYNTH_PARAM_KEYS[role].map((k) => [k, 0.5])),
     level: 0.8,
+    muted: false,
     filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
     sends: { reverb: 0, delay: 0 },
   };

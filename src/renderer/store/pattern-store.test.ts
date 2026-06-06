@@ -17,6 +17,14 @@ describe('patternStore', () => {
     usePatternStore.getState().toggleStep(0, 1);
     expect(usePatternStore.getState().pattern.tracks[0].steps[1]).toBe(!before);
   });
+  it('toggleMute inverse muted sur la piste ciblée uniquement', () => {
+    expect(usePatternStore.getState().pattern.tracks[1].muted).toBe(false);
+    usePatternStore.getState().toggleMute(1);
+    expect(usePatternStore.getState().pattern.tracks[1].muted).toBe(true);
+    expect(usePatternStore.getState().pattern.tracks[0].muted).toBe(false);
+    usePatternStore.getState().toggleMute(1);
+    expect(usePatternStore.getState().pattern.tracks[1].muted).toBe(false);
+  });
   it('setBpm clampe dans [60,250]', () => {
     usePatternStore.getState().setBpm(999);
     expect(usePatternStore.getState().pattern.bpm).toBe(250);
