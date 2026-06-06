@@ -142,7 +142,13 @@ export default function Screen5Settings({ onClose }: { onClose: () => void }) {
     setBanner({ kind: 'ok', text: 'Réglages enregistrés. La prochaine requête les utilisera.' });
   }
 
+  function selectProvider(id: Settings['provider']) {
+    setForm((f) => ({ ...f, provider: id }));
+    setTest(null); // un test concerne un provider : on l'efface au changement
+  }
+
   const isOllama = form.provider === 'ollama';
+  const isAnthropic = form.provider === 'anthropic';
 
   return (
     <div className="h-full dotgrid grid place-items-center p-6 relative">
@@ -178,7 +184,7 @@ export default function Screen5Settings({ onClose }: { onClose: () => void }) {
                   <button
                     key={p.id}
                     disabled={p.disabled}
-                    onClick={() => !p.disabled && setForm((f) => ({ ...f, provider: p.id as Settings['provider'] }))}
+                    onClick={() => !p.disabled && selectProvider(p.id as Settings['provider'])}
                     className={
                       'relative text-left rounded-xl border p-3.5 transition-colors ' +
                       (p.disabled
@@ -269,7 +275,7 @@ export default function Screen5Settings({ onClose }: { onClose: () => void }) {
           )}
 
           {/* ANTHROPIC */}
-          {form.provider === 'anthropic' && (
+          {isAnthropic && (
             <section className="rounded-xl border border-edge bg-deep/40 p-4 flex flex-col gap-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-[13px] font-semibold">
