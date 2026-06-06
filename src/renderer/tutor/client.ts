@@ -20,24 +20,23 @@ export async function dispatchTool(name: string, input: unknown): Promise<ToolOu
       const r = LoadPresetInput.safeParse(input);
       if (!r.success) return { content: 'Argument presetId manquant.', isError: true };
       const { presets } = await listPresets();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const preset = (presets as any[]).find((p) => p.id === r.data.presetId);
-      if (!preset) return { content: `Preset "${r.data.presetId}" introuvable.`, isError: true };
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      applyPreset(preset as any);
-      return { content: `Preset "${preset.name}" chargé.`, isError: false };
+      const found = presets.find((lp) => lp.preset.id === r.data.presetId);
+      if (!found) return { content: `Preset "${r.data.presetId}" introuvable.`, isError: true };
+      applyPreset(found.preset);
+      return { content: `Preset "${found.preset.name}" chargé.`, isError: false };
     }
     case 'list_presets': {
       const r = ListPresetsInput.safeParse(input);
       if (!r.success) return { content: 'Filtres invalides.', isError: true };
       const { presets } = await listPresets();
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const filtered = (presets as any[]).filter(
-        (p) =>
-          (!r.data.subGenre || p.subGenre === r.data.subGenre) &&
-          (!r.data.category || p.category === r.data.category),
+      const filtered = presets.filter(
+        ({ preset }) =>
+          (!r.data.subGenre || preset.subGenre === r.data.subGenre) &&
+          (!r.data.category || preset.category === r.data.category),
       );
-      const list = filtered.map((p) => `${p.id} (${p.subGenre}/${p.category}) — ${p.name}`).join('\n');
+      const list = filtered
+        .map(({ preset }) => `${preset.id} (${preset.subGenre}/${preset.category}) — ${preset.name}`)
+        .join('\n');
       return { content: list || 'Aucun preset.', isError: false };
     }
     case 'get_current_state':

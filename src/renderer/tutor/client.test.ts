@@ -5,8 +5,18 @@ import { INITIAL_PATTERN } from '../store/initial-pattern';
 
 vi.mock('../presets/client', () => ({
   listPresets: vi.fn(async () => ({
-    presets: [{ id: 'forest-bass', name: 'Forest Bass', subGenre: 'forest', category: 'bass',
-      voice: INITIAL_PATTERN.tracks[3] }],
+    presets: [
+      {
+        source: 'shipped',
+        preset: {
+          id: 'forest-bass',
+          name: 'Forest Bass',
+          subGenre: 'forest',
+          category: 'bass',
+          voice: INITIAL_PATTERN.tracks[3],
+        },
+      },
+    ],
     invalid: [],
   })),
 }));
