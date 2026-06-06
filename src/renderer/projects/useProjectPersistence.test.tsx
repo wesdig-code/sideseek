@@ -10,6 +10,7 @@ import { loadSession, saveSession } from './client';
 import { useProjectPersistence } from './useProjectPersistence';
 import { usePatternStore } from '../store/pattern-store';
 import { useProjectStore } from '../store/project-store';
+import { consumeSuppressDirty, newProject } from './actions';
 
 function Harness() {
   useProjectPersistence();
@@ -22,6 +23,7 @@ beforeEach(() => {
   vi.mocked(saveSession).mockClear();
   usePatternStore.getState().reset();
   useProjectStore.getState().newProject();
+  consumeSuppressDirty();
 });
 afterEach(() => {
   cleanup();
@@ -41,5 +43,21 @@ describe('useProjectPersistence', () => {
     expect(saveSession).not.toHaveBeenCalled();
     vi.advanceTimersByTime(500);
     expect(saveSession).toHaveBeenCalledOnce();
+  });
+
+  it('démontage avant le délai annule le save', () => {
+    const { unmount } = render(<Harness />);
+    usePatternStore.getState().setBpm(140);
+    unmount();
+    vi.advanceTimersByTime(500);
+    expect(saveSession).not.toHaveBeenCalled();
+  });
+
+  it("un changement de pattern issu d'un open/new ne marque pas dirty", () => {
+    render(<Harness />);
+    newProject(); // arme suppressNext puis reset() => le pattern change mais ne doit PAS marquer dirty
+    expect(useProjectStore.getState().isDirty).toBe(false);
+    vi.advanceTimersByTime(500);
+    expect(saveSession).not.toHaveBeenCalled();
   });
 });
