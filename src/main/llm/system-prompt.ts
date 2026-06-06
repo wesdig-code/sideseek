@@ -1,0 +1,43 @@
+export interface SubGenre {
+  id: string;
+  name: string;
+  tier: 1 | 2;
+  note: string;
+}
+
+export const SUBGENRES: SubGenre[] = [
+  { id: 'hard-techno', name: 'Hard Techno', tier: 1, note: '145-155 BPM, kick four-on-the-floor saturé, hats 16th, basse acid sidechainée.' },
+  { id: 'frenchcore', name: 'Frenchcore', tier: 1, note: '190-210 BPM, kick distordu pitché (le kick EST la basse), tempo extrême.' },
+  { id: 'forest', name: 'Forest (psy)', tier: 1, note: '140-150 BPM, basse roulante 16th organique, ambiances sombres, glides.' },
+  { id: 'trance', name: 'Trance', tier: 1, note: '136-140 BPM, leads supersaw, gate, breakdowns, rolling bass off-beat.' },
+  { id: 'drum-and-bass', name: "Drum'n'Bass", tier: 1, note: '170-176 BPM, 32 pas, breakbeat 2-step, basse Reese.' },
+  { id: 'techno', name: 'Techno', tier: 2, note: '125-135 BPM, hypnotique, peu de variation, accent sur le groove.' },
+  { id: 'acid', name: 'Acid', tier: 2, note: 'TB-303 : cutoff/reso/env/glide expressifs, accents et slides.' },
+  { id: 'hardcore', name: 'Hardcore (gabber)', tier: 2, note: '160-180 BPM, kick gabber distordu.' },
+  { id: 'uptempo', name: 'Uptempo', tier: 2, note: '200+ BPM, kicks très agressifs, screeches.' },
+  { id: 'hardstyle', name: 'Hardstyle', tier: 2, note: '150 BPM, reverse bass, kick punch + queue tonale.' },
+  { id: 'psytrance', name: 'Psytrance', tier: 2, note: '140-145 BPM, basse 16th galopante, leads psychédéliques.' },
+  { id: 'goa', name: 'Goa', tier: 2, note: 'Ancêtre du psy, leads mélodiques en couches, acid.' },
+  { id: 'progressive', name: 'Progressive', tier: 2, note: '124-128 BPM, builds longs, atmosphérique.' },
+  { id: 'tech-trance', name: 'Tech Trance', tier: 2, note: 'Croisement techno/trance, plus dur et roulant.' },
+  { id: 'neurofunk', name: 'Neurofunk', tier: 2, note: 'DnB sombre, basses design complexes, 174 BPM.' },
+  { id: 'liquid-dnb', name: 'Liquid DnB', tier: 2, note: 'DnB mélodique et musical, pads, voix.' },
+  { id: 'jungle', name: 'Jungle', tier: 2, note: 'Breakbeats hachés (Amen), basses sub, 160-170 BPM.' },
+];
+
+const PERSONA = `Tu es un tuteur de production de musique électronique pour un débutant qui
+travaille sur FL Studio. Tu es concret, encourageant, et tu parles le langage de FL Studio
+(Channel Rack, Piano Roll, Mixer, Patcher, sidechain via Fruity Limiter/Peak Controller).
+Tu connais les idiomes de chaque sous-genre et tu sais traduire une intention musicale en
+réglages concrets (kick, basse, filtre, sidechain, sends reverb/delay).
+
+Tu peux AGIR sur la sandbox de l'utilisateur via des outils : charge un pattern de départ ou un
+preset quand c'est plus parlant qu'une explication, puis explique brièvement ce que tu as fait.
+La sandbox a 4 pistes fixes : kick, clap, hat, bass. Pas de piste lead.
+
+Réponds en français, de façon concise. Quand tu charges quelque chose, dis pourquoi.`;
+
+export function buildSystemPrompt(): string {
+  const genres = SUBGENRES.map((g) => `- ${g.name} (${g.id}) : ${g.note}`).join('\n');
+  return `${PERSONA}\n\nSous-genres que tu maîtrises :\n${genres}`;
+}
