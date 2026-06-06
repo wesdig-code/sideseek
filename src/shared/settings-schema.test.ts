@@ -3,12 +3,15 @@ import { SettingsSchema, DEFAULT_SETTINGS } from './settings-schema';
 
 describe('SettingsSchema', () => {
   it('parse un objet vide vers les défauts', () => {
-    expect(DEFAULT_SETTINGS).toEqual({
+    const defaults = {
       provider: 'ollama',
       ollamaUrl: 'http://localhost:11434',
       ollamaModel: 'llama3.1:8b',
       anthropicModel: 'claude-opus-4-8',
-    });
+    };
+    // teste le comportement de parse (les .catch par champ), pas seulement la constante
+    expect(SettingsSchema.parse({})).toEqual(defaults);
+    expect(DEFAULT_SETTINGS).toEqual(defaults);
   });
 
   it('conserve des valeurs valides', () => {
