@@ -28,6 +28,8 @@ export function getAnthropicKey(): string | undefined {
   }
 }
 
+// Vérification optimiste : présence du fichier ≠ déchiffrable. Un .enc corrompu
+// (écriture interrompue) renvoie true ici mais undefined via getAnthropicKey.
 export function hasAnthropicKey(): boolean {
   return existsSync(keyPath());
 }
