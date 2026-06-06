@@ -1,0 +1,25 @@
+import { describe, it, expect } from 'vitest';
+import { ProjectSchema, SessionSchema, ProjectMetaSchema } from './project-schema';
+import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
+
+describe('project-schema', () => {
+  it('ProjectSchema accepte un projet avec un pattern valide', () => {
+    const r = ProjectSchema.safeParse({ id: 'a-1', name: 'Test', savedAt: '2026-06-06T00:00:00.000Z', pattern: INITIAL_PATTERN });
+    expect(r.success).toBe(true);
+  });
+
+  it('ProjectSchema rejette un pattern invalide', () => {
+    const r = ProjectSchema.safeParse({ id: 'a-1', name: 'Test', savedAt: 'x', pattern: {} });
+    expect(r.success).toBe(false);
+  });
+
+  it('ProjectMetaSchema exige id/name/savedAt', () => {
+    expect(ProjectMetaSchema.safeParse({ id: 'a', name: 'b', savedAt: 'c' }).success).toBe(true);
+    expect(ProjectMetaSchema.safeParse({ id: 'a' }).success).toBe(false);
+  });
+
+  it('SessionSchema accepte currentProject null', () => {
+    const r = SessionSchema.safeParse({ pattern: INITIAL_PATTERN, currentProject: null });
+    expect(r.success).toBe(true);
+  });
+});
