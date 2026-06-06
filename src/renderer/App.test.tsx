@@ -5,6 +5,9 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 vi.mock('./audio/useAudioEngine', () => ({
   useAudioEngine: () => ({ play: vi.fn(), stop: vi.fn() }),
 }));
+vi.mock('./projects/useProjectPersistence', () => ({
+  useProjectPersistence: () => {},
+}));
 
 import App from './App';
 import { usePatternStore } from './store/pattern-store';

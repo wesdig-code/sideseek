@@ -8,9 +8,11 @@ import Screen3ChatTutor from './screens/Screen3ChatTutor';
 import Screen4PresetBrowser from './screens/Screen4PresetBrowser';
 import Screen5Settings from './screens/Screen5Settings';
 import { useAudioEngine } from './audio/useAudioEngine';
+import { useProjectPersistence } from './projects/useProjectPersistence';
 
 export default function App() {
   const { play, stop } = useAudioEngine();
+  useProjectPersistence();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
