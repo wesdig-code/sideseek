@@ -62,7 +62,11 @@ export class AnthropicProvider implements LLMProvider {
       const stream = this.client.messages.stream({
         model: this.model,
         max_tokens: 4096,
-        thinking: { type: 'adaptive' } satisfies Anthropic.ThinkingConfigAdaptive,
+        // Thinking désactivé en M4 : avec tool use, l'API exige que les blocs de
+        // thinking (+ signature) soient renvoyés dans l'historique. Notre type Message
+        // provider-agnostique ne transporte pas ces blocs, donc les renvoyer briserait
+        // le 2e tour d'une boucle agentique. Le passthrough thinking est reporté.
+        thinking: { type: 'disabled' },
         system: [
           {
             type: 'text',

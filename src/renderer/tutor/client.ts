@@ -48,10 +48,28 @@ export async function dispatchTool(name: string, input: unknown): Promise<ToolOu
 
 export class TutorClient {
   private requestId = 0;
+  private running = false; // garde : une seule boucle agentique à la fois
 
   async send(userText: string): Promise<void> {
+    if (this.running) return;
     useChatStore.getState().appendUser(userText);
-    await this.runLoop();
+    await this.drive();
+  }
+
+  // Rejoue depuis l'état courant : le dernier message user est déjà dans le thread
+  // (ne pas le ré-ajouter, sinon l'historique envoyé au modèle est corrompu).
+  async retry(): Promise<void> {
+    if (this.running) return;
+    await this.drive();
+  }
+
+  private async drive(): Promise<void> {
+    this.running = true;
+    try {
+      await this.runLoop();
+    } finally {
+      this.running = false;
+    }
   }
 
   // Boucle : envoie l'historique, accumule un tour, exécute les tools, recommence si besoin.
@@ -69,6 +87,8 @@ export class TutorClient {
       }
       useChatStore.getState().appendMessage({ role: 'user', content: results });
     }
+    // Garde-fou atteint : on le signale plutôt que de rester silencieux.
+    useChatStore.getState().setError("Le tuteur a enchaîné trop d'actions sans conclure. Reformule ou réessaie.");
   }
 
   // Un appel provider : stream → blocs assistant. Retourne null sur erreur.

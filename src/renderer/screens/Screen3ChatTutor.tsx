@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useChatStore } from '../store/chat-store';
 import { usePatternStore } from '../store/pattern-store';
 import { TutorClient } from '../tutor/client';
@@ -31,18 +31,17 @@ export default function Screen3ChatTutor() {
   const pattern = usePatternStore((s) => s.pattern);
   const client = useMemo(() => new TutorClient(), []);
   const [input, setInput] = useState('');
-  const lastUser = useRef('');
 
   const submit = () => {
     const text = input.trim();
     if (!text || isStreaming) return;
-    lastUser.current = text;
     setInput('');
     void client.send(text);
   };
 
+  // Rejoue depuis l'état courant (le message user est déjà dans le thread) — pas de ré-ajout.
   const retry = () => {
-    if (lastUser.current) void client.send(lastUser.current);
+    void client.retry();
   };
 
   return (
