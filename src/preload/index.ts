@@ -2,6 +2,8 @@ import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { PresetScanResult } from '../shared/preset-schema';
 import type { ChatChunk, Message } from '../shared/chat-schema';
 import type { Settings } from '../shared/settings-schema';
+import type { Project, ProjectMeta, Session } from '../shared/project-schema';
+import type { Pattern } from '../shared/schema';
 
 const api = {
   versions: {
@@ -37,6 +39,18 @@ const api = {
     }): Promise<{ ok: boolean; detail: string }> => ipcRenderer.invoke('settings:testConnection', p),
     listOllamaModels: (p: { ollamaUrl: string }): Promise<{ models: string[] } | { error: string }> =>
       ipcRenderer.invoke('settings:listOllamaModels', p),
+  },
+  projects: {
+    list: (): Promise<ProjectMeta[]> => ipcRenderer.invoke('projects:list'),
+    open: (id: string): Promise<Project | null> => ipcRenderer.invoke('projects:open', id),
+    save: (
+      payload: { name: string; pattern: Pattern; id?: string },
+    ): Promise<{ ok: true; meta: ProjectMeta } | { error: string }> => ipcRenderer.invoke('projects:save', payload),
+    delete: (id: string): Promise<{ ok: true } | { error: string }> => ipcRenderer.invoke('projects:delete', id),
+  },
+  session: {
+    load: (): Promise<Session | null> => ipcRenderer.invoke('session:load'),
+    save: (session: Session): Promise<void> => ipcRenderer.invoke('session:save', session),
   },
 } as const;
 
