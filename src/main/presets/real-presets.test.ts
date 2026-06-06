@@ -2,14 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { join } from 'node:path';
 import { loadPresetsFromDirs } from './loader';
 
-const SUBGENRES = ['hard-techno', 'frenchcore', 'forest', 'trance', 'drum-and-bass'];
+const SUBGENRES = ['hard-techno', 'schranz', 'frenchcore', 'forest', 'trance', 'drum-and-bass'];
 
 describe('presets Tier-1 shippés (resources/presets)', () => {
-  it('charge les 15 presets sans aucun invalide', async () => {
+  it('charge les 18 presets sans aucun invalide', async () => {
     const dir = join(process.cwd(), 'resources', 'presets');
     const res = await loadPresetsFromDirs([{ dir, source: 'shipped' }]);
     expect(res.invalid).toEqual([]);
-    expect(res.presets).toHaveLength(15);
+    expect(res.presets).toHaveLength(18);
   });
 
   it('chaque sous-genre Tier-1 a un kit, un bass et un pattern', async () => {

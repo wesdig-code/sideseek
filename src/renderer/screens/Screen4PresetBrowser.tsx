@@ -10,6 +10,7 @@ import type { LoadedPreset, Preset, PresetScanResult, VoiceSound } from '../../s
 // subGenre → famille (les 5 Tier-1). Inconnu → undefined (ne matche aucun filtre famille).
 const FAMILY_BY_SUBGENRE: Record<string, string> = {
   'hard-techno': 'Techno',
+  schranz: 'Techno',
   frenchcore: 'Hardcore',
   forest: 'Psy',
   trance: 'Trance',

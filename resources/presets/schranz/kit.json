@@ -1,0 +1,65 @@
+{
+  "id": "schranz-kit",
+  "name": "Schranz Kit",
+  "subGenre": "schranz",
+  "category": "kit",
+  "voices": {
+    "kick": {
+      "role": "kick",
+      "synthParams": {
+        "tune": 0.3,
+        "decay": 0.5,
+        "punch": 0.85,
+        "drive": 0.72
+      },
+      "level": 0.88,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0,
+        "delay": 0
+      }
+    },
+    "clap": {
+      "role": "clap",
+      "synthParams": {
+        "tone": 0.62,
+        "decay": 0.45,
+        "spread": 0.5,
+        "body": 0.6
+      },
+      "level": 0.62,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.35,
+        "delay": 0.18
+      }
+    },
+    "hat": {
+      "role": "hat",
+      "synthParams": {
+        "decay": 0.22,
+        "tone": 0.7,
+        "hpf": 0.78,
+        "pan": 0.5
+      },
+      "level": 0.5,
+      "filter": {
+        "type": "off",
+        "cutoff": 1000,
+        "resonance": 0.2
+      },
+      "sends": {
+        "reverb": 0.08,
+        "delay": 0
+      }
+    }
+  }
+}
