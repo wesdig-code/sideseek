@@ -38,5 +38,13 @@ export function useAudioEngine() {
     usePatternStore.getState().setPlaying(false);
   };
 
-  return { play, stop };
+  // Audition d'une piste (preview au clic sur un pad). Async côté moteur (init AudioContext) ;
+  // on avale l'erreur ici pour ne pas casser le clic UI.
+  const audition = (trackIndex: number) => {
+    engineRef.current
+      ?.audition(trackIndex)
+      .catch((err) => console.error('AudioEngine: échec audition', err));
+  };
+
+  return { play, stop, audition };
 }

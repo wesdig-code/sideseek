@@ -20,8 +20,6 @@ export class AudioEngine {
   private pattern: Pattern | null = null;
   private onStep?: (i: number) => void;
   private built = false;
-  /** True entre start() et stop(). Tant que false, le master reste coupé (0) même si applyPattern est rappelé (ex. réglage d'un knob à l'arrêt). */
-  private playing = false;
 
   // Cache sentinels to guard reverb IR regeneration and delay time changes.
   // Sentinel values (-1 / '') ensure the first applyPattern always sets the real values.
@@ -67,27 +65,46 @@ export class AudioEngine {
   }
 
   /** Must be called on a user interaction (first Play click) — initialises AudioContext. */
-  async start() {
+  /**
+   * Garantit que l'AudioContext tourne et que le graphe existe — SANS lancer le transport.
+   * Utilisé par start() ET audition() (l'audition d'un pad ne doit pas démarrer la lecture).
+   */
+  private async ensureGraph() {
     await Tone.start();
+    const justBuilt = !this.built;
     this.build();
-    this.playing = true;
-    // applyPattern rétablit le master (via this.playing) en annulant la coupure d'un stop précédent.
+    // À la première construction, pousse le sound-design courant dans les voix/FX
+    // (avant le 1er build, applyPattern ne fait que mémoriser le pattern).
+    if (justBuilt && this.pattern) this.applyPattern(this.pattern);
+  }
+
+  /** Démarre la lecture (à appeler sur une interaction utilisateur — init AudioContext). */
+  async start() {
+    await this.ensureGraph();
+    // Réapplique : restaure le wet FX coupé par un stop précédent + resynchronise la Sequence.
     if (this.pattern) this.applyPattern(this.pattern);
     Tone.getTransport().start();
   }
 
   stop() {
-    this.playing = false;
     Tone.getTransport().stop();
     if (!this.built) return;
-    // Stop = silence immédiat. Arrêter le transport ne fait que cesser les triggers ;
-    // les bus reverb/delay gardent leurs queues en mémoire (l'écho du delay continue de
-    // sonner). On coupe donc le master pour tuer ces queues d'un coup.
-    const now = Tone.now();
-    const g = this.master.gain;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0, now + 0.03);
+    // Stop = pas d'écho qui traîne. Le transport ne fait que cesser les triggers ; les bus
+    // reverb/delay gardent leurs queues. On coupe leur retour (wet) + le feedback du delay
+    // pour les faire taire net. Le chemin « dry » reste ouvert → l'audition d'un pad à
+    // l'arrêt produit toujours du son (le dernier coup déclenché s'éteint seul, c'est normal).
+    this.reverb.wet.value = 0;
+    this.delay.wet.value = 0;
+    this.delay.feedback.value = 0;
+  }
+
+  /**
+   * Joue une fois la voix d'une piste (preview/audition), sans toucher au transport ni au pattern.
+   * Permet d'entendre l'instrument en cliquant un pad hors lecture.
+   */
+  async audition(trackIndex: number, velocity = 0.9) {
+    await this.ensureGraph();
+    this.voices[trackIndex]?.trigger(Tone.now(), velocity);
   }
 
   /**
@@ -128,13 +145,7 @@ export class AudioEngine {
     this.reverb.wet.value = pattern.master.reverbBus.mix;
     this.delay.feedback.value = pattern.master.delayBus.feedback;
     this.delay.wet.value = pattern.master.delayBus.mix;
-    // Master : à l'arrêt on garde 0 (sinon régler un knob rallumerait les queues FX) ;
-    // en lecture on applique le niveau et on annule toute coupure programmée par stop().
-    {
-      const now = Tone.now();
-      this.master.gain.cancelScheduledValues(now);
-      this.master.gain.setValueAtTime(this.playing ? pattern.master.level : 0, now);
-    }
+    this.master.gain.value = pattern.master.level;
 
     // FIX A — reverb decay & size (preDelay).
     // Tone.Reverb regenerates the impulse response on every set of decay/preDelay,

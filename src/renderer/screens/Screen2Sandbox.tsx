@@ -93,9 +93,16 @@ function SandboxBar() {
 }
 
 /* ============ GRILLE ============ */
-function StepGrid() {
-  const { pattern, currentStep, toggleStep, toggleMute } = usePatternStore();
+function StepGrid({ audition }: { audition?: (trackIndex: number) => void }) {
+  const { pattern, currentStep, toggleStep, toggleMute, isPlaying } = usePatternStore();
   const { tracks, numSteps } = pattern;
+
+  // Clic sur un pad : (dé)active le pas et, hors lecture, auditionne l'instrument quand on
+  // l'active (placement → on entend ce qu'on pose ; effacer un pas reste silencieux).
+  const onCellClick = (trackIndex: number, stepIndex: number, wasActive: boolean) => {
+    toggleStep(trackIndex, stepIndex);
+    if (!isPlaying && !wasActive) audition?.(trackIndex);
+  };
 
   // Number of groups of 4
   const numGroups = numSteps / 4;
@@ -185,7 +192,7 @@ function StepGrid() {
                             color={meta.color}
                             dim={isDim}
                             playhead={idx === currentStep}
-                            onClick={() => toggleStep(trackIndex, idx)}
+                            onClick={() => onCellClick(trackIndex, idx, !!track.steps[idx])}
                           />
                         </div>
                       );
@@ -423,14 +430,14 @@ function MasterRack() {
 }
 
 /* ============ ÉCRAN ============ */
-export default function Screen2Sandbox() {
+export default function Screen2Sandbox({ audition }: { audition?: (trackIndex: number) => void } = {}) {
   const tracks = usePatternStore((s) => s.pattern.tracks);
 
   return (
     <div className="h-full overflow-y-auto dotgrid">
       <div className="max-w-[1180px] mx-auto px-8 py-6 flex flex-col gap-5">
         <SandboxBar />
-        <StepGrid />
+        <StepGrid audition={audition} />
         <div className="flex gap-5 items-stretch">
           {tracks.map((t, i) => (
             <TrackPanel key={t.role} trackIndex={i} />

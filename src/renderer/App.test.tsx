@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 
 // Le moteur audio (Tone.js) ne tourne pas en jsdom : on le mocke.
 vi.mock('./audio/useAudioEngine', () => ({
-  useAudioEngine: () => ({ play: vi.fn(), stop: vi.fn() }),
+  useAudioEngine: () => ({ play: vi.fn(), stop: vi.fn(), audition: vi.fn() }),
 }));
 vi.mock('./projects/useProjectPersistence', () => ({
   useProjectPersistence: () => {},
@@ -20,7 +20,7 @@ describe('App shell', () => {
     render(<App />);
     expect(screen.getByText('Sideseek')).toBeTruthy(); // TopBar
     expect(screen.getByText('Presets')).toBeTruthy(); // PresetBrowser (titre)
-    expect(screen.getByText('Swing')).toBeTruthy(); // SandboxBar (centre)
+    expect(screen.getByText('Droit')).toBeTruthy(); // SandboxBar (centre) — preset de swing
     expect(
       screen.getByPlaceholderText('Demande un groove, un preset, un conseil…'),
     ).toBeTruthy(); // ChatTutor (input)
@@ -45,6 +45,6 @@ describe('App shell', () => {
     render(<App />);
     fireEvent.click(screen.getByLabelText('Basculer le panneau presets'));
     fireEvent.click(screen.getByLabelText('Basculer le panneau tuteur'));
-    expect(screen.getByText('Swing')).toBeTruthy(); // Sandbox (centre) toujours montée
+    expect(screen.getByText('Droit')).toBeTruthy(); // Sandbox (centre) toujours montée
   });
 });

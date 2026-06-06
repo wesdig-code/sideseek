@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import Screen2Sandbox from './Screen2Sandbox';
 import { usePatternStore } from '../store/pattern-store';
@@ -16,6 +16,31 @@ describe('Screen2Sandbox / SandboxBar', () => {
   it("n'affiche plus le transport Play (déplacé en TopBar)", () => {
     render(<Screen2Sandbox />);
     expect(screen.queryByTitle('Lecture')).toBeNull();
+  });
+
+  it('cliquer un pad inactif hors lecture auditionne l’instrument', () => {
+    const audition = vi.fn();
+    render(<Screen2Sandbox audition={audition} />);
+    const cells = document.querySelectorAll('.aspect-square');
+    fireEvent.click(cells[1]); // kick, pas 2 — inactif dans le pattern initial → activé
+    expect(audition).toHaveBeenCalledWith(0);
+  });
+
+  it('n’auditionne pas en désactivant un pas (effacement silencieux)', () => {
+    const audition = vi.fn();
+    render(<Screen2Sandbox audition={audition} />);
+    const cells = document.querySelectorAll('.aspect-square');
+    fireEvent.click(cells[0]); // kick, pas 1 — actif → désactivé : pas de son
+    expect(audition).not.toHaveBeenCalled();
+  });
+
+  it('n’auditionne pas pendant la lecture', () => {
+    const audition = vi.fn();
+    usePatternStore.getState().setPlaying(true);
+    render(<Screen2Sandbox audition={audition} />);
+    const cells = document.querySelectorAll('.aspect-square');
+    fireEvent.click(cells[1]); // pad inactif mais en lecture → le séquenceur le joue déjà
+    expect(audition).not.toHaveBeenCalled();
   });
 
   it('cliquer le label de ligne coupe la piste (mute en 1 clic)', () => {
