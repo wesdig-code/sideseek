@@ -28,14 +28,15 @@ vi.mock('@anthropic-ai/sdk', () => ({
 }));
 
 import { registerSettingsHandlers } from './settings-handler';
+import { writeSettings } from '../settings/store';
+import { hasAnthropicKey } from '../settings/secrets';
 
 // invoque un handler comme ipcMain.handle le ferait (event en 1er arg, ignoré)
 const call = (ch: string, payload?: unknown) => handlers.get(ch)!({}, payload);
 
 beforeEach(() => {
   handlers.clear();
-  listMock.mockReset();
-  vi.restoreAllMocks();
+  vi.clearAllMocks(); // réinitialise l'historique d'appels (writeSettings, listMock, etc.) sans perdre les impls
   registerSettingsHandlers();
 });
 
@@ -94,5 +95,34 @@ describe('settings:setAnthropicKey', () => {
   it('renvoie { ok: true } en cas de succès', async () => {
     const r = await call('settings:setAnthropicKey', { key: 'sk-ant' });
     expect(r).toEqual({ ok: true });
+  });
+});
+
+describe('settings:set', () => {
+  it('valide + écrit et renvoie { ok: true }', async () => {
+    const next = {
+      provider: 'anthropic',
+      ollamaUrl: 'http://localhost:11434',
+      ollamaModel: 'mistral:7b',
+      anthropicModel: 'claude-opus-4-8',
+    };
+    const r = await call('settings:set', next);
+    expect(r).toEqual({ ok: true });
+    expect(vi.mocked(writeSettings)).toHaveBeenCalledWith('/tmp/sideseek-test/settings.json', next);
+  });
+
+  it('renvoie { error } si le payload n\'est pas un objet (parse échoue)', async () => {
+    const r = (await call('settings:set', 42)) as { error: string };
+    expect(typeof r.error).toBe('string');
+    expect(vi.mocked(writeSettings)).not.toHaveBeenCalled();
+  });
+});
+
+describe('settings:hasAnthropicKey', () => {
+  it('reflète le résultat de hasAnthropicKey', async () => {
+    vi.mocked(hasAnthropicKey).mockReturnValueOnce(true);
+    expect(await call('settings:hasAnthropicKey')).toBe(true);
+    vi.mocked(hasAnthropicKey).mockReturnValueOnce(false);
+    expect(await call('settings:hasAnthropicKey')).toBe(false);
   });
 });
