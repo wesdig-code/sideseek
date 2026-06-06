@@ -1,0 +1,57 @@
+import { usePatternStore } from '../store/pattern-store';
+import { useProjectStore } from '../store/project-store';
+import * as client from './client';
+import type { ProjectMeta } from '../../shared/project-schema';
+
+// Drapeau partagé avec useProjectPersistence : les chargements (open/new/restore) mutent le
+// pattern sans devoir marquer "dirty". L'abonné du hook consomme ce drapeau.
+let suppressNext = false;
+export function consumeSuppressDirty(): boolean {
+  if (suppressNext) {
+    suppressNext = false;
+    return true;
+  }
+  return false;
+}
+
+export async function openProject(id: string): Promise<void> {
+  const project = await client.openProject(id);
+  if (!project) return;
+  suppressNext = true;
+  usePatternStore.getState().loadPattern(project.pattern);
+  useProjectStore.getState().setSaved({ id: project.id, name: project.name });
+}
+
+// name fourni = "Sauver sous…" (nouvel id) ; sinon réécrit le projet courant.
+export async function saveProject(name?: string): Promise<{ ok: true; meta: ProjectMeta } | { error: string }> {
+  const { currentProject } = useProjectStore.getState();
+  const finalName = (name ?? currentProject?.name ?? '').trim();
+  if (!finalName) return { error: 'Nom de projet requis' };
+  const pattern = usePatternStore.getState().pattern;
+  const res = await client.saveProject({ id: name ? undefined : currentProject?.id, name: finalName, pattern });
+  if ('error' in res) return res;
+  useProjectStore.getState().setSaved({ id: res.meta.id, name: res.meta.name });
+  return res;
+}
+
+export async function removeProject(id: string): Promise<{ ok: true } | { error: string }> {
+  const res = await client.deleteProject(id);
+  if ('ok' in res && useProjectStore.getState().currentProject?.id === id) {
+    useProjectStore.getState().newProject();
+  }
+  return res;
+}
+
+export function newProject(): void {
+  suppressNext = true;
+  usePatternStore.getState().reset();
+  useProjectStore.getState().newProject();
+}
+
+export async function restoreSession(): Promise<void> {
+  const session = await client.loadSession();
+  if (!session) return;
+  suppressNext = true;
+  usePatternStore.getState().loadPattern(session.pattern);
+  if (session.currentProject) useProjectStore.getState().setSaved(session.currentProject);
+}
