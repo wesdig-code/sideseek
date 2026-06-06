@@ -1,12 +1,11 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
 import React from 'react';
 import { ACID, MAGENTA } from '../theme';
-import { IconPlay, IconStop, IconChevron, IconBolt } from '../components/icons';
+import { IconChevron, IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
 import { usePatternStore } from '../store/pattern-store';
 import { SYNTH_PARAM_KEYS } from '../../shared/schema';
 import type { Role } from '../../shared/schema';
-import { useAudioEngine } from '../audio/useAudioEngine';
 
 /* ---- Maps rôle → affichage ---- */
 const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = {
@@ -31,44 +30,18 @@ const SYNTH_LABELS: Record<string, string> = {
   cutoff: 'Cutoff', reso: 'Reso', glide: 'Glide', env: 'Env',
 };
 
-/* ============ TRANSPORT ============ */
-interface TransportProps {
-  onPlay: () => void;
-  onStop: () => void;
-}
-
-function Transport({ onPlay, onStop }: TransportProps) {
-  const isPlaying = usePatternStore((s) => s.isPlaying);
-  const bpm = usePatternStore((s) => s.pattern.bpm);
+/* ============ BARRE SANDBOX (swing · pas · sous-genre) ============ */
+function SandboxBar() {
   const swing = usePatternStore((s) => s.pattern.swing);
   const numSteps = usePatternStore((s) => s.pattern.numSteps);
   const subGenre = usePatternStore((s) => s.pattern.subGenre);
-  const setBpm = usePatternStore((s) => s.setBpm);
   const setSwing = usePatternStore((s) => s.setSwing);
   const setNumSteps = usePatternStore((s) => s.setNumSteps);
-
-  const bpmDragRef = React.useRef<{ startY: number; startBpm: number } | null>(null);
-  const onBpmPointerDown = (e: React.PointerEvent) => {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    bpmDragRef.current = { startY: e.clientY, startBpm: bpm };
-  };
-  const onBpmPointerMove = (e: React.PointerEvent) => {
-    const d = bpmDragRef.current;
-    if (!d) return;
-    // 1px = 1 BPM, full drag range ~190px covers full 60-250 range
-    const delta = Math.round(d.startY - e.clientY);
-    setBpm(d.startBpm + delta);
-  };
-  const onBpmPointerUp = (e: React.PointerEvent) => {
-    bpmDragRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
-  };
 
   const swingDragRef = React.useRef<{ startX: number; startSwing: number; trackWidth: number } | null>(null);
   const onSwingPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     const rect = e.currentTarget.getBoundingClientRect();
     swingDragRef.current = { startX: e.clientX, startSwing: swing, trackWidth: rect.width };
   };
@@ -80,53 +53,13 @@ function Transport({ onPlay, onStop }: TransportProps) {
   };
   const onSwingPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     swingDragRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture?.(e.pointerId);
   };
 
   const swingPct = Math.round(swing * 100);
 
   return (
-    <div className="flex items-center gap-5 px-6 h-20 rounded-2xl bg-surface border border-edge">
-      {/* play / stop gros */}
-      <div className="flex items-center gap-2">
-        <button
-          className="w-14 h-14 rounded-xl grid place-items-center bg-acid text-deep hover:brightness-110 transition"
-          style={{ boxShadow: '0 0 22px #00ff9d44' }}
-          title="Lecture"
-          onClick={isPlaying ? onStop : onPlay}
-        >
-          <IconPlay s={28} />
-        </button>
-        <button
-          className="w-12 h-12 rounded-xl grid place-items-center text-muted bg-deep border border-edge hover:text-txt hover:border-edge/80 transition"
-          title="Stop"
-          onClick={onStop}
-        >
-          <IconStop s={20} />
-        </button>
-      </div>
-
-      <div className="w-px h-12 bg-edge" />
-
-      {/* BPM grand chiffre éditable — drag vertical */}
-      <div className="flex flex-col">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted mb-0.5">Tempo</span>
-        <div
-          className="group flex items-baseline gap-2 cursor-ns-resize select-none"
-          onPointerDown={onBpmPointerDown}
-          onPointerMove={onBpmPointerMove}
-          onPointerUp={onBpmPointerUp}
-        >
-          <span className="font-mono text-5xl font-bold tabular-nums leading-none text-txt group-hover:text-acid transition-colors">
-            {bpm}
-          </span>
-          <span className="font-mono text-sm text-muted">bpm</span>
-          <span className="w-px h-9 bg-acid/0 group-hover:bg-acid animate-pulse ml-0.5" />
-        </div>
-      </div>
-
-      <div className="w-px h-12 bg-edge" />
-
+    <div className="flex items-center gap-5 px-6 h-16 rounded-2xl bg-surface border border-edge">
       {/* swing */}
       <div className="flex flex-col gap-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Swing</span>
@@ -476,27 +409,11 @@ function MasterRack() {
 /* ============ ÉCRAN ============ */
 export default function Screen2Sandbox() {
   const tracks = usePatternStore((s) => s.pattern.tracks);
-  const numSteps = usePatternStore((s) => s.pattern.numSteps);
-  const bpm = usePatternStore((s) => s.pattern.bpm);
-  // ONE engine instance for the entire screen lifetime; disposes on unmount.
-  const { play, stop } = useAudioEngine();
 
   return (
     <div className="h-full overflow-y-auto dotgrid">
-      <div className="max-w-[1180px] mx-auto px-8 py-8 flex flex-col gap-5">
-        {/* fil d'ariane / contexte */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 font-mono text-[11px] text-muted">
-            <span>untitled_warehouse_01</span>
-            <IconChevron s={12} className="rotate-[-90deg]" />
-            <span className="text-txt">Sandbox</span>
-          </div>
-          <span className="font-mono text-[11px] text-muted">
-            {tracks.length} pistes · {numSteps} pas · {bpm} BPM
-          </span>
-        </div>
-
-        <Transport onPlay={play} onStop={stop} />
+      <div className="max-w-[1180px] mx-auto px-8 py-6 flex flex-col gap-5">
+        <SandboxBar />
         <StepGrid />
         <div className="flex gap-5 items-stretch">
           {tracks.map((t, i) => (
