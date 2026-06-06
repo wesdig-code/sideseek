@@ -11,9 +11,11 @@ export interface KnobProps {
   display: string;
   color?: string;
   size?: number;
+  /** Infobulle (title) expliquant ce que règle le knob. */
+  hint?: string;
   onChange?: (v: number) => void;
 }
-export function Knob({ value = 0.5, label, display, color = ACID, size = 46, onChange }: KnobProps) {
+export function Knob({ value = 0.5, label, display, color = ACID, size = 46, hint, onChange }: KnobProps) {
   const A0 = -135;
   const A1 = 135;
   const ang = A0 + (A1 - A0) * value;
@@ -53,7 +55,7 @@ export function Knob({ value = 0.5, label, display, color = ACID, size = 46, onC
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   return (
-    <div className="group flex flex-col items-center gap-1.5 select-none">
+    <div className="group flex flex-col items-center gap-1.5 select-none" title={hint}>
       <div className="relative cursor-ns-resize" style={{ width: size, height: size }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
         <svg width={size} height={size}>
           <circle cx={c} cy={c} r={r + 3} fill="#15151f" stroke="#2a2a3a" strokeWidth="1" />

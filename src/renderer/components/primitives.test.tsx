@@ -1,8 +1,20 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { PresetSelect } from './primitives';
+import { PresetSelect, Knob } from './primitives';
 
 afterEach(cleanup);
+
+describe('Knob', () => {
+  it('expose le hint en tooltip (title)', () => {
+    render(<Knob label="Cutoff" display="50%" hint="Ouverture du filtre" />);
+    expect(screen.getByTitle('Ouverture du filtre')).toBeTruthy();
+  });
+
+  it('sans hint, pas de title parasite', () => {
+    render(<Knob label="Cutoff" display="50%" />);
+    expect(screen.queryByTitle('Ouverture du filtre')).toBeNull();
+  });
+});
 
 describe('PresetSelect (dropdown)', () => {
   it('ouvre le menu et appelle onSelect avec l’id choisi', () => {

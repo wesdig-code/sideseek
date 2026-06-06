@@ -43,6 +43,34 @@ const SYNTH_LABELS: Record<string, string> = {
   cutoff: 'Cutoff', reso: 'Reso', glide: 'Glide', env: 'Env',
 };
 
+/* ---- Infobulles par paramètre (le même nom diffère selon la voix) ---- */
+const SYNTH_HINTS: Record<Role, Record<string, string>> = {
+  kick: {
+    tune: 'Hauteur du kick (grave ↔ aigu)',
+    decay: 'Longueur du kick (court ↔ long, « boomy »)',
+    punch: 'Claque/attaque — le « clic » de l’enveloppe de pitch',
+    drive: 'Saturation/distorsion — plus agressif et présent',
+  },
+  clap: {
+    tone: 'Brillance du clap (filtre passe-bande)',
+    decay: 'Longueur de la traîne du clap',
+    spread: 'Écart entre les 3 couches (serré ↔ large)',
+    body: 'Épaisseur/résonance du corps',
+  },
+  hat: {
+    decay: 'Longueur (closed court ↔ open long)',
+    tone: 'Couleur/brillance (résonance du passe-haut)',
+    hpf: 'Coupe-bas — enlève le grave, hat plus fin',
+    pan: 'Position stéréo (gauche ↔ droite)',
+  },
+  bass: {
+    cutoff: 'Ouverture du filtre — étouffé ↔ brillant',
+    reso: 'Résonance du filtre — l’accent « acid » au point de coupure',
+    glide: 'Glissando (portamento) entre les notes',
+    env: 'Intensité du balayage du filtre par l’enveloppe',
+  },
+};
+
 /* ============ BARRE SANDBOX (swing · pas · sous-genre) ============ */
 function SandboxBar() {
   const swing = usePatternStore((s) => s.pattern.swing);
@@ -281,6 +309,7 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
               <Knob
                 value={v}
                 label={SYNTH_LABELS[key] ?? key}
+                hint={SYNTH_HINTS[track.role][key]}
                 display={`${Math.round(v * 100)}%`}
                 size={50}
                 color={meta.color}
@@ -312,6 +341,7 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
           <Knob
             value={track.level}
             label="Vol"
+            hint="Volume de la piste"
             display={`${Math.round(-12 + track.level * 12)} dB`}
             size={50}
             onChange={(v) => setLevel(trackIndex, v)}
@@ -345,6 +375,7 @@ function MasterRack() {
           <Knob
             value={master.sidechainAmount}
             label="Amount"
+            hint="Profondeur du sidechain — à quel point le kick fait « ducker » le reste"
             display={`${Math.round(master.sidechainAmount * 100)}%`}
             color={MAGENTA}
             size={62}
@@ -376,6 +407,7 @@ function MasterRack() {
           <Knob
             value={master.reverbBus.size}
             label="Size"
+            hint="Taille de la pièce simulée (pré-delay de la reverb)"
             display={`${Math.round(master.reverbBus.size * 100)}%`}
             size={56}
             onChange={(v) => setMaster({ reverbBus: { ...master.reverbBus, size: v } })}
@@ -383,6 +415,7 @@ function MasterRack() {
           <Knob
             value={master.reverbBus.decay / 30}
             label="Decay"
+            hint="Durée de la queue de reverb"
             display={`${master.reverbBus.decay.toFixed(1)}s`}
             size={56}
             onChange={(v) => setMaster({ reverbBus: { ...master.reverbBus, decay: Math.max(0.1, v * 30) } })}
@@ -390,6 +423,7 @@ function MasterRack() {
           <Knob
             value={master.reverbBus.mix}
             label="Mix"
+            hint="Dosage reverb (dry ↔ wet)"
             display={`${Math.round(master.reverbBus.mix * 100)}%`}
             size={56}
             onChange={(v) => setMaster({ reverbBus: { ...master.reverbBus, mix: v } })}
@@ -406,12 +440,14 @@ function MasterRack() {
           <Knob
             value={0.5}
             label="Time"
+            hint="Temps entre les répétitions (synchro au tempo)"
             display={master.delayBus.time}
             size={56}
           />
           <Knob
             value={master.delayBus.feedback}
             label="Fdbk"
+            hint="Feedback — persistance/nombre des répétitions"
             display={`${Math.round(master.delayBus.feedback * 100)}%`}
             size={56}
             onChange={(v) => setMaster({ delayBus: { ...master.delayBus, feedback: v } })}
@@ -419,6 +455,7 @@ function MasterRack() {
           <Knob
             value={master.delayBus.mix}
             label="Mix"
+            hint="Dosage delay (dry ↔ wet)"
             display={`${Math.round(master.delayBus.mix * 100)}%`}
             size={56}
             onChange={(v) => setMaster({ delayBus: { ...master.delayBus, mix: v } })}
@@ -441,6 +478,7 @@ function MasterRack() {
           <Knob
             value={master.level}
             label="Master"
+            hint="Volume général de sortie"
             display={`${(master.level * 12 - 12).toFixed(1)} dB`}
             size={62}
             onChange={(v) => setMaster({ level: v })}
