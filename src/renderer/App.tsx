@@ -2,24 +2,20 @@
 // À terme, l'écran 1 (layout principal) sera le shell réel de l'app Electron ;
 // les autres sont des zooms / écrans secondaires montés à la demande.
 import { useState } from 'react';
-import Screen1Layout from './screens/Screen1Layout';
 import Screen2Sandbox from './screens/Screen2Sandbox';
 import Screen3ChatTutor from './screens/Screen3ChatTutor';
 import Screen4PresetBrowser from './screens/Screen4PresetBrowser';
 import Screen5Settings from './screens/Screen5Settings';
-import Screen6Onboarding from './screens/Screen6Onboarding';
 
 const SCREENS = [
-  { id: '1', label: 'Layout', Component: Screen1Layout },
   { id: '2', label: 'Sandbox', Component: Screen2Sandbox },
   { id: '3', label: 'ChatTutor', Component: Screen3ChatTutor },
   { id: '4', label: 'Presets', Component: Screen4PresetBrowser },
   { id: '5', label: 'Settings', Component: Screen5Settings },
-  { id: '6', label: 'Onboarding', Component: Screen6Onboarding },
 ] as const;
 
 export default function App() {
-  const [active, setActive] = useState<(typeof SCREENS)[number]['id']>('1');
+  const [active, setActive] = useState<(typeof SCREENS)[number]['id']>('2');
   const Current = SCREENS.find((s) => s.id === active)!.Component;
 
   return (
