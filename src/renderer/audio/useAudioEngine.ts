@@ -26,9 +26,11 @@ export function useAudioEngine() {
     };
   }, []);
 
-  const play = async () => {
-    await engineRef.current?.start();
-    usePatternStore.getState().setPlaying(true);
+  const play = () => {
+    engineRef.current
+      ?.start()
+      .then(() => usePatternStore.getState().setPlaying(true))
+      .catch((err) => console.error('AudioEngine: échec du démarrage', err));
   };
 
   const stop = () => {

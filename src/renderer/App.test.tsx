@@ -37,4 +37,11 @@ describe('App shell', () => {
       screen.queryByPlaceholderText('Demande un groove, un preset, un conseil…'),
     ).toBeNull();
   });
+
+  it('le toggle des panneaux ne démonte pas la Sandbox', () => {
+    render(<App />);
+    fireEvent.click(screen.getByLabelText('Basculer le panneau presets'));
+    fireEvent.click(screen.getByLabelText('Basculer le panneau tuteur'));
+    expect(screen.getByText('Swing')).toBeTruthy(); // Sandbox (centre) toujours montée
+  });
 });
