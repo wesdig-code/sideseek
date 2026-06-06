@@ -1,29 +1,32 @@
-import { describe, it, expect } from 'vitest';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
-import { readLLMConfig, DEFAULT_LLM_CONFIG } from './config';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-describe('readLLMConfig', () => {
-  it('retourne les défauts si le fichier est absent', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
-    expect(readLLMConfig(join(dir, 'settings.json'))).toEqual(DEFAULT_LLM_CONFIG);
-    rmSync(dir, { recursive: true, force: true });
+vi.mock('../settings/secrets', () => ({ getAnthropicKey: vi.fn() }));
+
+import { getAnthropicKey } from '../settings/secrets';
+import { anthropicApiKey } from './config';
+
+const mockGet = vi.mocked(getAnthropicKey);
+
+beforeEach(() => {
+  mockGet.mockReset();
+  delete process.env.ANTHROPIC_API_KEY;
+});
+
+describe('anthropicApiKey', () => {
+  it('priorise la clé chiffrée (safeStorage) sur l\'env', () => {
+    mockGet.mockReturnValue('sk-enc');
+    process.env.ANTHROPIC_API_KEY = 'sk-env';
+    expect(anthropicApiKey()).toBe('sk-enc');
   });
 
-  it('merge le fichier sur les défauts', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
-    const f = join(dir, 'settings.json');
-    writeFileSync(f, JSON.stringify({ provider: 'anthropic' }));
-    expect(readLLMConfig(f)).toMatchObject({ provider: 'anthropic', ollamaModel: 'llama3.1:8b' });
-    rmSync(dir, { recursive: true, force: true });
+  it('retombe sur ANTHROPIC_API_KEY si pas de clé chiffrée', () => {
+    mockGet.mockReturnValue(undefined);
+    process.env.ANTHROPIC_API_KEY = 'sk-env';
+    expect(anthropicApiKey()).toBe('sk-env');
   });
 
-  it('ignore un JSON corrompu et retourne les défauts', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cfg-'));
-    const f = join(dir, 'settings.json');
-    writeFileSync(f, '{ pas du json');
-    expect(readLLMConfig(f)).toEqual(DEFAULT_LLM_CONFIG);
-    rmSync(dir, { recursive: true, force: true });
+  it('renvoie undefined si ni clé chiffrée ni env', () => {
+    mockGet.mockReturnValue(undefined);
+    expect(anthropicApiKey()).toBeUndefined();
   });
 });
