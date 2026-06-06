@@ -15,6 +15,18 @@ describe('Screen2Sandbox / SandboxBar', () => {
 
   it("n'affiche plus le transport Play (déplacé en TopBar)", () => {
     render(<Screen2Sandbox />);
-    expect(screen.queryByLabelText('Lecture')).toBeNull();
+    expect(screen.queryByTitle('Lecture')).toBeNull();
+  });
+
+  it('un drag horizontal sur le slider swing met à jour le store', () => {
+    render(<Screen2Sandbox />);
+    const initial = usePatternStore.getState().pattern.swing;
+    const handle = document.querySelector('.cursor-grab') as HTMLElement;
+    // jsdom renvoie un rect à zéro : on le stubbe pour un calcul de drag déterministe.
+    handle.getBoundingClientRect = () => ({ width: 100, left: 0, top: 0, right: 100, bottom: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    fireEvent.pointerDown(handle, { clientX: 0, pointerId: 1 });
+    fireEvent.pointerMove(handle, { clientX: 50, pointerId: 1 }); // +50% de la largeur
+    fireEvent.pointerUp(handle, { clientX: 50, pointerId: 1 });
+    expect(usePatternStore.getState().pattern.swing).toBeGreaterThan(initial);
   });
 });
