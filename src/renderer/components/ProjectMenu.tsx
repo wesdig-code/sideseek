@@ -67,6 +67,8 @@ export function ProjectMenu() {
       <button
         onClick={toggle}
         aria-label="Menu projet"
+        aria-haspopup="true"
+        aria-expanded={open}
         className="flex items-center gap-2 text-sm text-muted hover:text-txt transition"
       >
         {isDirty && (
@@ -104,7 +106,7 @@ export function ProjectMenu() {
           </button>
 
           {naming && (
-            <div className="px-1.5 py-1.5">
+            <div className="px-1.5 py-1.5 flex gap-1.5">
               <input
                 autoFocus
                 value={nameInput}
@@ -114,8 +116,15 @@ export function ProjectMenu() {
                 }}
                 placeholder="Nom du projet…"
                 aria-label="Nom du projet"
-                className="w-full bg-deep border border-acid/40 rounded-md px-2 h-8 text-txt outline-none"
+                className="flex-1 bg-deep border border-acid/40 rounded-md px-2 h-8 text-txt outline-none"
               />
+              <button
+                onClick={() => void submitName()}
+                aria-label="Valider le nom"
+                className="px-2.5 h-8 rounded-md bg-acid text-deep text-[12px] font-semibold hover:brightness-110 transition"
+              >
+                OK
+              </button>
             </div>
           )}
 
@@ -142,7 +151,11 @@ export function ProjectMenu() {
                   </button>
                   <button
                     onClick={async () => {
-                      await removeProject(p.id);
+                      const res = await removeProject(p.id);
+                      if ('error' in res) {
+                        setError(res.error);
+                        return;
+                      }
                       refresh();
                     }}
                     aria-label={`Supprimer ${p.name}`}

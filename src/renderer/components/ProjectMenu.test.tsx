@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
 vi.mock('../projects/client', () => ({
   listProjects: vi.fn().mockResolvedValue([]),
@@ -8,11 +8,12 @@ vi.mock('../projects/actions', () => ({
   newProject: vi.fn(),
   saveProject: vi.fn().mockResolvedValue({ ok: true, meta: { id: 'a', name: 'A', savedAt: 't' } }),
   openProject: vi.fn(),
-  removeProject: vi.fn(),
+  removeProject: vi.fn().mockResolvedValue({ ok: true }),
 }));
 
 import { ProjectMenu } from './ProjectMenu';
-import { newProject } from '../projects/actions';
+import { newProject, saveProject, removeProject } from '../projects/actions';
+import { listProjects } from '../projects/client';
 import { useProjectStore } from '../store/project-store';
 
 beforeEach(() => useProjectStore.getState().newProject());
@@ -38,5 +39,33 @@ describe('ProjectMenu', () => {
     fireEvent.click(screen.getByLabelText('Menu projet'));
     fireEvent.click(screen.getByText('Nouveau'));
     expect(newProject).toHaveBeenCalledOnce();
+  });
+
+  it('Sauver sous… puis Entrée appelle saveProject avec le nom', async () => {
+    render(<ProjectMenu />);
+    fireEvent.click(screen.getByLabelText('Menu projet'));
+    fireEvent.click(screen.getByText('Sauver sous…'));
+    const input = screen.getByLabelText('Nom du projet');
+    fireEvent.change(input, { target: { value: 'Warehouse' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(saveProject).toHaveBeenCalledWith('Warehouse'));
+  });
+
+  it('affiche une erreur si la sauvegarde échoue', async () => {
+    vi.mocked(saveProject).mockResolvedValueOnce({ error: 'disk full' });
+    useProjectStore.getState().setSaved({ id: 'a-1', name: 'Warehouse' });
+    render(<ProjectMenu />);
+    fireEvent.click(screen.getByLabelText('Menu projet'));
+    fireEvent.click(screen.getByText('Sauver'));
+    expect(await screen.findByText('disk full')).toBeTruthy();
+  });
+
+  it('affiche une erreur si la suppression échoue', async () => {
+    vi.mocked(listProjects).mockResolvedValueOnce([{ id: 'a-1', name: 'Beta', savedAt: 't' }]);
+    vi.mocked(removeProject).mockResolvedValueOnce({ error: 'fs error' });
+    render(<ProjectMenu />);
+    fireEvent.click(screen.getByLabelText('Menu projet'));
+    fireEvent.click(await screen.findByLabelText('Supprimer Beta'));
+    expect(await screen.findByText('fs error')).toBeTruthy();
   });
 });
