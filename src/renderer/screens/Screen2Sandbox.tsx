@@ -1,5 +1,4 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
-import React from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconChevron, IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
@@ -22,6 +21,16 @@ const ROLE_PRESETS: Record<Role, string> = {
   bass: 'Acid 303',
 };
 
+/* ---- Presets de swing (groove) — repères pour débuter ----
+   Le swing retarde un pas sur deux : 0 % = droit/mécanique, plus on monte plus ça « balance ».
+   Valeurs rondes et nommées plutôt qu'un slider libre. */
+const SWING_PRESETS: { name: string; value: number; hint: string }[] = [
+  { name: 'Droit', value: 0, hint: 'aucun swing — grille mécanique (hard techno, hardcore)' },
+  { name: 'Léger', value: 0.15, hint: 'groove subtil, ça respire sans s\'entendre' },
+  { name: 'Groove', value: 0.3, hint: 'balancement net (house, techno groovy)' },
+  { name: 'Shuffle', value: 0.5, hint: 'shuffle marqué, feel triolet (garage, breaks)' },
+];
+
 /* ---- Pretty knob labels ---- */
 const SYNTH_LABELS: Record<string, string> = {
   tune: 'Tune', decay: 'Decay', punch: 'Punch', drive: 'Drive',
@@ -38,46 +47,33 @@ function SandboxBar() {
   const setSwing = usePatternStore((s) => s.setSwing);
   const setNumSteps = usePatternStore((s) => s.setNumSteps);
 
-  const swingDragRef = React.useRef<{ startX: number; startSwing: number; trackWidth: number } | null>(null);
-  const onSwingPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    swingDragRef.current = { startX: e.clientX, startSwing: swing, trackWidth: rect.width };
-  };
-  const onSwingPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const d = swingDragRef.current;
-    if (!d) return;
-    const dx = (e.clientX - d.startX) / d.trackWidth;
-    setSwing(Math.max(0, Math.min(1, d.startSwing + dx)));
-  };
-  const onSwingPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    swingDragRef.current = null;
-    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture?.(e.pointerId);
-  };
-
   const swingPct = Math.round(swing * 100);
+  // Preset le plus proche de la valeur courante → mis en évidence (repère visuel).
+  const activeSwing = SWING_PRESETS.reduce((best, p) =>
+    Math.abs(p.value - swing) < Math.abs(best.value - swing) ? p : best,
+  );
 
   return (
     <div className="flex items-center gap-5 px-6 h-16 rounded-2xl bg-surface border border-edge">
-      {/* swing */}
+      {/* swing — presets de groove */}
       <div className="flex flex-col gap-1.5">
         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">Swing</span>
         <div className="flex items-center gap-2.5">
-          <div
-            className="w-32 h-1.5 rounded-full bg-deep border border-edge relative cursor-grab"
-            onPointerDown={onSwingPointerDown}
-            onPointerMove={onSwingPointerMove}
-            onPointerUp={onSwingPointerUp}
-          >
-            <div
-              className="absolute left-0 top-0 bottom-0 rounded-full bg-acid"
-              style={{ width: `${swingPct}%`, boxShadow: '0 0 6px #00ff9d66' }}
-            />
-            <div
-              className="absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full bg-txt border-2 border-deep hover:scale-110 transition cursor-grab"
-              style={{ left: `calc(${swingPct}% - 7px)` }}
-            />
+          <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
+            {SWING_PRESETS.map((p) => {
+              const active = p.name === activeSwing.name;
+              return (
+                <button
+                  key={p.name}
+                  title={`${p.name} · ${Math.round(p.value * 100)}% — ${p.hint}`}
+                  aria-pressed={active}
+                  className={`px-3 h-9 font-semibold transition ${active ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+                  onClick={() => setSwing(p.value)}
+                >
+                  {p.name}
+                </button>
+              );
+            })}
           </div>
           <span className="font-mono text-[13px] text-txt tabular-nums w-10">{swingPct}%</span>
         </div>
