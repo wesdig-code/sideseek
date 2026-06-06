@@ -17,7 +17,7 @@ function TransportControls({ play, stop }: TransportControlsProps) {
   const dragRef = React.useRef<{ startY: number; startBpm: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
     dragRef.current = { startY: e.clientY, startBpm: bpm };
   };
   const onPointerMove = (e: React.PointerEvent) => {
@@ -28,7 +28,11 @@ function TransportControls({ play, stop }: TransportControlsProps) {
   };
   const onPointerUp = (e: React.PointerEvent) => {
     dragRef.current = null;
-    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+  };
+  const onPointerCancel = (e: React.PointerEvent) => {
+    dragRef.current = null;
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
   return (
@@ -55,6 +59,7 @@ function TransportControls({ play, stop }: TransportControlsProps) {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
       >
         <span className="font-mono text-2xl font-bold tabular-nums leading-none group-hover:text-acid transition-colors">
           {bpm}

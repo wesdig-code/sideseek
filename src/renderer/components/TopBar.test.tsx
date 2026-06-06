@@ -54,4 +54,22 @@ describe('TopBar', () => {
     expect(onToggleLeft).toHaveBeenCalledOnce();
     expect(onToggleRight).toHaveBeenCalledOnce();
   });
+
+  it('le bouton stop dédié appelle stop', () => {
+    const { stop } = setup();
+    fireEvent.click(screen.getByLabelText('Stop'));
+    expect(stop).toHaveBeenCalledOnce();
+  });
+
+  it('un drag vertical vers le haut augmente le BPM', () => {
+    setup();
+    const initialBpm = usePatternStore.getState().pattern.bpm;
+    const bpmDiv = screen
+      .getByText(String(initialBpm))
+      .closest('div[class*="cursor-ns-resize"]') as HTMLElement;
+    fireEvent.pointerDown(bpmDiv, { clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(bpmDiv, { clientY: 90, pointerId: 1 }); // 10px vers le haut = +10 BPM
+    fireEvent.pointerUp(bpmDiv, { clientY: 90, pointerId: 1 });
+    expect(usePatternStore.getState().pattern.bpm).toBe(initialBpm + 10);
+  });
 });
