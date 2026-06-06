@@ -3,7 +3,7 @@ import { PatternSchema } from './schema';
 
 // Métadonnées légères (liste de projets, sans le pattern complet).
 export const ProjectMetaSchema = z.object({
-  id: z.string(),
+  id: z.string().regex(/^[a-z0-9-]+$/, 'id de projet invalide'),
   name: z.string(),
   savedAt: z.string(), // ISO, posé par le main au write
 });

@@ -55,4 +55,9 @@ describe('storage core', () => {
     expect(readdirSync(dir).some((n) => n.endsWith('.tmp'))).toBe(false);
     expect(existsSync(join(dir, 'a-1.json'))).toBe(true);
   });
+
+  it('readProject/deleteProject refusent un id de traversal', () => {
+    expect(readProject(dir, '../escape')).toBeNull();
+    expect(() => deleteProject(dir, '../escape')).not.toThrow();
+  });
 });

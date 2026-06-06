@@ -22,4 +22,9 @@ describe('project-schema', () => {
     const r = SessionSchema.safeParse({ pattern: INITIAL_PATTERN, currentProject: null });
     expect(r.success).toBe(true);
   });
+
+  it('ProjectMetaSchema rejette un id non filename-safe', () => {
+    expect(ProjectMetaSchema.safeParse({ id: '../evil', name: 'x', savedAt: 't' }).success).toBe(false);
+    expect(ProjectMetaSchema.safeParse({ id: 'ok-123', name: 'x', savedAt: 't' }).success).toBe(true);
+  });
 });

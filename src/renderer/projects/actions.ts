@@ -43,6 +43,7 @@ export async function saveProject(name?: string): Promise<{ ok: true; meta: Proj
 export async function removeProject(id: string): Promise<{ ok: true } | { error: string }> {
   const res = await client.deleteProject(id);
   if ('ok' in res && useProjectStore.getState().currentProject?.id === id) {
+    // On efface le rattachement projet mais on garde le pattern courant audible (pas de reset).
     useProjectStore.getState().newProject();
   }
   return res;
