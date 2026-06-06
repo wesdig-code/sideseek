@@ -1,0 +1,40 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+
+// Le moteur audio (Tone.js) ne tourne pas en jsdom : on le mocke.
+vi.mock('./audio/useAudioEngine', () => ({
+  useAudioEngine: () => ({ play: vi.fn(), stop: vi.fn() }),
+}));
+
+import App from './App';
+import { usePatternStore } from './store/pattern-store';
+
+beforeEach(() => usePatternStore.getState().reset());
+afterEach(() => cleanup());
+
+describe('App shell', () => {
+  it('rend la TopBar et les trois panneaux simultanément', () => {
+    render(<App />);
+    expect(screen.getByText('Sideseek')).toBeTruthy(); // TopBar
+    expect(screen.getByText('Presets')).toBeTruthy(); // PresetBrowser (titre)
+    expect(screen.getByText('Swing')).toBeTruthy(); // SandboxBar (centre)
+    expect(
+      screen.getByPlaceholderText('Demande un groove, un preset, un conseil…'),
+    ).toBeTruthy(); // ChatTutor (input)
+  });
+
+  it('le toggle gauche masque le panneau presets', () => {
+    render(<App />);
+    expect(screen.getByText('Presets')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Basculer le panneau presets'));
+    expect(screen.queryByText('Presets')).toBeNull();
+  });
+
+  it('le toggle droit masque le panneau tuteur', () => {
+    render(<App />);
+    fireEvent.click(screen.getByLabelText('Basculer le panneau tuteur'));
+    expect(
+      screen.queryByPlaceholderText('Demande un groove, un preset, un conseil…'),
+    ).toBeNull();
+  });
+});
