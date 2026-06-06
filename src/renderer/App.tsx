@@ -7,23 +7,33 @@ import Screen3ChatTutor from './screens/Screen3ChatTutor';
 import Screen4PresetBrowser from './screens/Screen4PresetBrowser';
 import Screen5Settings from './screens/Screen5Settings';
 
-const SCREENS = [
-  { id: '2', label: 'Sandbox', Component: Screen2Sandbox },
-  { id: '3', label: 'ChatTutor', Component: Screen3ChatTutor },
-  { id: '4', label: 'Presets', Component: Screen4PresetBrowser },
-  { id: '5', label: 'Settings', Component: Screen5Settings },
+const NAV = [
+  { id: '2', label: 'Sandbox' },
+  { id: '3', label: 'ChatTutor' },
+  { id: '4', label: 'Presets' },
+  { id: '5', label: 'Settings' },
 ] as const;
 
+type ScreenId = (typeof NAV)[number]['id'];
+
 export default function App() {
-  const [active, setActive] = useState<(typeof SCREENS)[number]['id']>('2');
-  const Current = SCREENS.find((s) => s.id === active)!.Component;
+  const [active, setActive] = useState<ScreenId>('2');
+
+  function renderScreen() {
+    switch (active) {
+      case '2': return <Screen2Sandbox />;
+      case '3': return <Screen3ChatTutor />;
+      case '4': return <Screen4PresetBrowser />;
+      case '5': return <Screen5Settings onClose={() => setActive('2')} />;
+    }
+  }
 
   return (
     <div className="h-full flex flex-col">
       {/* barre de navigation de dev (hors design — outil de revue) */}
       <nav className="shrink-0 flex items-center gap-1 px-3 h-9 bg-black border-b border-edge">
         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted mr-2">écrans</span>
-        {SCREENS.map((s) => (
+        {NAV.map((s) => (
           <button
             key={s.id}
             onClick={() => setActive(s.id)}
@@ -38,7 +48,7 @@ export default function App() {
         ))}
       </nav>
       <div className="flex-1 min-h-0">
-        <Current />
+        {renderScreen()}
       </div>
     </div>
   );
