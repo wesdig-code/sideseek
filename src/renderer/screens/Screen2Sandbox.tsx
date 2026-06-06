@@ -1,6 +1,6 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
 import { ACID, MAGENTA } from '../theme';
-import { IconChevron, IconBolt } from '../components/icons';
+import { IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
 import { usePatternStore } from '../store/pattern-store';
 import { SYNTH_PARAM_KEYS } from '../../shared/schema';
@@ -43,7 +43,6 @@ const SYNTH_LABELS: Record<string, string> = {
 function SandboxBar() {
   const swing = usePatternStore((s) => s.pattern.swing);
   const numSteps = usePatternStore((s) => s.pattern.numSteps);
-  const subGenre = usePatternStore((s) => s.pattern.subGenre);
   const setSwing = usePatternStore((s) => s.setSwing);
   const setNumSteps = usePatternStore((s) => s.setNumSteps);
 
@@ -73,13 +72,6 @@ function SandboxBar() {
       </div>
 
       <div className="flex-1" />
-
-      {/* sub-genre tag */}
-      <button className="flex items-center gap-2 px-3 h-9 rounded-lg bg-acid/10 border border-acid/30 hover:bg-acid/20 transition">
-        <span className="w-1.5 h-1.5 rounded-full bg-acid" />
-        <span className="font-mono text-[12px] text-acid">{subGenre.replace(/-/g, ' ')}</span>
-        <IconChevron s={14} className="text-acid/70" />
-      </button>
 
       {/* numSteps toggle (label « Pas » superflu : 16/32 se comprend d'emblée) */}
       <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[13px]">
