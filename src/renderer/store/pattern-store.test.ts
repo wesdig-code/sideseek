@@ -26,25 +26,25 @@ describe('patternStore', () => {
     expect(usePatternStore.getState().pattern.tracks[1].muted).toBe(false);
   });
   it('démarre sans aucune piste en solo', () => {
-    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false]);
+    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false, false]);
   });
   it('toggleSolo inverse le solo de la piste ciblée uniquement', () => {
     usePatternStore.getState().toggleSolo(2);
-    expect(usePatternStore.getState().soloed).toEqual([false, false, true, false]);
+    expect(usePatternStore.getState().soloed).toEqual([false, false, true, false, false]);
     usePatternStore.getState().toggleSolo(0);
-    expect(usePatternStore.getState().soloed).toEqual([true, false, true, false]);
+    expect(usePatternStore.getState().soloed).toEqual([true, false, true, false, false]);
     usePatternStore.getState().toggleSolo(2);
-    expect(usePatternStore.getState().soloed).toEqual([true, false, false, false]);
+    expect(usePatternStore.getState().soloed).toEqual([true, false, false, false, false]);
   });
   it('reset efface le solo', () => {
     usePatternStore.getState().toggleSolo(1);
     usePatternStore.getState().reset();
-    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false]);
+    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false, false]);
   });
   it('loadPattern efface le solo', () => {
     usePatternStore.getState().toggleSolo(1);
     usePatternStore.getState().loadPattern(structuredClone(INITIAL_PATTERN));
-    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false]);
+    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false, false]);
   });
   it('setBpm clampe dans [60,250]', () => {
     usePatternStore.getState().setBpm(999);
@@ -184,5 +184,50 @@ describe('patternStore', () => {
     usePatternStore.getState().applyVoiceSound('bass', sound);
     const bass = usePatternStore.getState().pattern.tracks.find((t) => t.role === 'bass')!;
     expect(bass.synthParams.cutoff).toBe(0.9);
+  });
+});
+
+describe('pattern-store — lead', () => {
+  beforeEach(() => usePatternStore.getState().reset());
+
+  it('soloed a 5 entrées après reset', () => {
+    expect(usePatternStore.getState().soloed).toHaveLength(5);
+  });
+
+  it('setLeadNote initialise le lead et pose une note', () => {
+    usePatternStore.getState().setLeadNote(0, 'C4', true);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead).not.toBeNull();
+    expect(lead.notes[0]).toContain('C4');
+  });
+
+  it('setLeadNote ajoute un accord puis retire une note', () => {
+    const { setLeadNote } = usePatternStore.getState();
+    setLeadNote(0, 'C4', true);
+    setLeadNote(0, 'G4', true);
+    expect(usePatternStore.getState().pattern.lead!.notes[0].slice().sort()).toEqual(['C4', 'G4']);
+    setLeadNote(0, 'C4', false);
+    expect(usePatternStore.getState().pattern.lead!.notes[0]).toEqual(['G4']);
+  });
+
+  it('setLeadKey change tonalité/gamme', () => {
+    usePatternStore.getState().setLeadKey('A', 'phrygian');
+    expect(usePatternStore.getState().pattern.lead!.key).toEqual({ root: 'A', scale: 'phrygian' });
+  });
+
+  it('setLeadParam clampe 0..1', () => {
+    usePatternStore.getState().setLeadParam('cutoff', 2);
+    expect(usePatternStore.getState().pattern.lead!.synthParams.cutoff).toBe(1);
+  });
+
+  it('setNumSteps redimensionne notes/velocities du lead avec des cases distinctes', () => {
+    const { setLeadNote, setNumSteps } = usePatternStore.getState();
+    setLeadNote(0, 'C4', true);
+    setNumSteps(32);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.notes).toHaveLength(32);
+    expect(lead.notes[31]).toEqual([]);
+    lead.notes[31].push('X'); // mutation locale du test
+    expect(lead.notes[30]).toEqual([]); // les cases ne partagent pas la même référence
   });
 });

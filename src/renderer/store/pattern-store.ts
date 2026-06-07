@@ -1,6 +1,8 @@
 import { create } from 'zustand';
-import type { Pattern, Role, Track } from '../../shared/schema';
-import type { VoiceSound } from '../../shared/preset-schema';
+import type { Pattern, Role, Track, LeadTrack } from '../../shared/schema';
+import { makeEmptyLead } from '../../shared/schema';
+import type { RootName, ScaleName } from '../../shared/scales';
+import type { VoiceSound, LeadVoiceSound } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from './initial-pattern';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -17,11 +19,14 @@ interface PatternState {
   currentStep: number;
   // État mixer transient (non persisté, hors snapshot tuteur) : pistes en solo.
   // Une piste est audible ssi !muted && (aucun solo actif || soloed[i]).
+  // Index 0-3 = tracks (kick/clap/hat/bass), index 4 = lead.
   soloed: boolean[];
   // Preset actuellement chargé par piste (id du preset, ou null = son par défaut/custom).
   // Source unique partagée : dropdown piste, PresetBrowser et tuteur écrivent tous ici
   // → la dropdown reste cohérente avec la sélection globale.
   selectedPreset: Record<Role, string | null>;
+  // Preset lead actuellement chargé (id du preset, ou null = son par défaut/custom).
+  selectedLeadPreset: string | null;
 
   reset: () => void;
   toggleStep: (track: number, step: number) => void;
@@ -42,6 +47,18 @@ interface PatternState {
 
   loadPattern: (p: Pattern, selection?: Record<Role, string | null>) => void;
   applyVoiceSound: (role: Role, sound: VoiceSound, presetId?: string | null) => void;
+
+  // Lead actions
+  ensureLead: () => void;
+  setLeadNote: (step: number, pitch: string, on: boolean) => void;
+  setLeadVelocity: (step: number, v: number) => void;
+  setLeadKey: (root: RootName, scale: ScaleName) => void;
+  setLeadParam: (key: string, v: number) => void;
+  setLeadLevel: (v: number) => void;
+  toggleLeadMute: () => void;
+  setLeadFilter: (patch: Partial<LeadTrack['filter']>) => void;
+  setLeadSend: (kind: 'reverb' | 'delay', v: number) => void;
+  applyLeadSound: (sound: LeadVoiceSound, presetId?: string | null) => void;
 }
 
 const NO_PRESET: Record<Role, string | null> = { kick: null, clap: null, hat: null, bass: null };
@@ -52,20 +69,35 @@ const mutTrack = (p: Pattern, track: number, fn: (t: Track) => Track): Pattern =
   tracks: p.tracks.map((t, i) => (i === track ? fn(t) : t)) as Pattern['tracks'],
 });
 
+// Redimensionne un tableau de cases-notes en créant des cases VIDES DISTINCTES (pas de réf partagée).
+const resizeNotes = (arr: string[][], len: number): string[][] => {
+  if (arr.length === len) return arr;
+  if (arr.length > len) return arr.slice(0, len);
+  return [...arr, ...Array.from({ length: len - arr.length }, () => [] as string[])];
+};
+
+// Applique fn au lead, en l'initialisant (makeEmptyLead) s'il est absent.
+const withLead = (p: Pattern, fn: (l: LeadTrack) => LeadTrack): Pattern => ({
+  ...p,
+  lead: fn(p.lead ?? makeEmptyLead(p.numSteps)),
+});
+
 export const usePatternStore = create<PatternState>((set) => ({
   pattern: structuredClone(INITIAL_PATTERN),
   isPlaying: false,
   currentStep: 0,
-  soloed: [false, false, false, false],
+  soloed: [false, false, false, false, false],
   selectedPreset: { ...NO_PRESET },
+  selectedLeadPreset: null,
 
   reset: () =>
     set({
       pattern: structuredClone(INITIAL_PATTERN),
       isPlaying: false,
       currentStep: 0,
-      soloed: [false, false, false, false],
+      soloed: [false, false, false, false, false],
       selectedPreset: { ...NO_PRESET },
+      selectedLeadPreset: null,
     }),
 
   toggleStep: (track, step) =>
@@ -97,6 +129,13 @@ export const usePatternStore = create<PatternState>((set) => ({
           steps: resize(t.steps, n, false),
           velocities: resize(t.velocities, n, 0.8),
         })) as Pattern['tracks'],
+        lead: s.pattern.lead
+          ? {
+              ...s.pattern.lead,
+              notes: resizeNotes(s.pattern.lead.notes, n),
+              velocities: resize(s.pattern.lead.velocities, n, 0.8),
+            }
+          : null,
       },
     })),
 
@@ -157,7 +196,13 @@ export const usePatternStore = create<PatternState>((set) => ({
   // selection : presets à afficher pour les pistes (un pattern embarque des sons mais pas
   // de référence de preset → l'appelant peut retrouver kit/bass et les passer ici). Défaut = aucun.
   loadPattern: (p, selection) =>
-    set({ pattern: p, currentStep: 0, soloed: [false, false, false, false], selectedPreset: selection ?? { ...NO_PRESET } }),
+    set({
+      pattern: p,
+      currentStep: 0,
+      soloed: [false, false, false, false, false],
+      selectedPreset: selection ?? { ...NO_PRESET },
+      selectedLeadPreset: null,
+    }),
 
   // Échange le sound-design d'une voix, préserve steps/velocities (rythme courant).
   // presetId : id du preset source (dropdown/PresetBrowser/tuteur) → mémorisé pour
@@ -177,4 +222,59 @@ export const usePatternStore = create<PatternState>((set) => ({
         selectedPreset: { ...s.selectedPreset, [role]: presetId },
       };
     }),
+
+  // ---- Lead actions ----
+
+  ensureLead: () =>
+    set((s) => (s.pattern.lead ? {} : { pattern: { ...s.pattern, lead: makeEmptyLead(s.pattern.numSteps) } })),
+
+  setLeadNote: (step, pitch, on) =>
+    set((s) => ({
+      pattern: withLead(s.pattern, (l) => ({
+        ...l,
+        notes: l.notes.map((cell, i) =>
+          i !== step ? cell : on ? Array.from(new Set([...cell, pitch])) : cell.filter((n) => n !== pitch),
+        ),
+      })),
+    })),
+
+  setLeadVelocity: (step, v) =>
+    set((s) => ({
+      pattern: withLead(s.pattern, (l) => ({
+        ...l,
+        velocities: l.velocities.map((x, i) => (i === step ? clamp(v, 0, 1) : x)),
+      })),
+    })),
+
+  setLeadKey: (root, scale) =>
+    set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, key: { root, scale } })) })),
+
+  setLeadParam: (key, v) =>
+    set((s) => ({
+      pattern: withLead(s.pattern, (l) => ({ ...l, synthParams: { ...l.synthParams, [key]: clamp(v, 0, 1) } })),
+    })),
+
+  setLeadLevel: (v) =>
+    set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, level: clamp(v, 0, 1) })) })),
+
+  toggleLeadMute: () =>
+    set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, muted: !l.muted })) })),
+
+  setLeadFilter: (patch) =>
+    set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, filter: { ...l.filter, ...patch } })) })),
+
+  setLeadSend: (kind, v) =>
+    set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, sends: { ...l.sends, [kind]: clamp(v, 0, 1) } })) })),
+
+  applyLeadSound: (sound, presetId = null) =>
+    set((s) => ({
+      pattern: withLead(s.pattern, (l) => ({
+        ...l,
+        synthParams: { ...sound.synthParams },
+        level: sound.level,
+        filter: { ...sound.filter },
+        sends: { ...sound.sends },
+      })),
+      selectedLeadPreset: presetId,
+    })),
 }));
