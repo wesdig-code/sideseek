@@ -57,3 +57,14 @@ describe('voiceOptionsForRole', () => {
     expect(voiceOptionsForRole([], 'kick')).toEqual([]);
   });
 });
+
+import { leadVoiceOptions } from './voiceOptions';
+
+it('leadVoiceOptions ne retient que les presets lead', () => {
+  const presets = [
+    { source: 'shipped', preset: { id: 'l1', name: 'Saw', subGenre: 'trance', category: 'lead', voice: { synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 }, level: 0.7, filter: { type: 'lp', cutoff: 5000, resonance: 0.2 }, sends: { reverb: 0.2, delay: 0.1 } } } },
+    { source: 'shipped', preset: { id: 'b1', name: 'Bass', subGenre: 'trance', category: 'bass', voice: {} } },
+  ] as any;
+  const opts = leadVoiceOptions(presets);
+  expect(opts.map((o) => o.id)).toEqual(['l1']);
+});

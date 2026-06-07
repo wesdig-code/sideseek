@@ -1,4 +1,4 @@
-import type { LoadedPreset, VoiceSound } from '../../shared/preset-schema';
+import type { LoadedPreset, VoiceSound, LeadVoiceSound } from '../../shared/preset-schema';
 import type { Role } from '../../shared/schema';
 
 export interface VoiceOption {
@@ -22,6 +22,21 @@ export function voiceOptionsForRole(presets: LoadedPreset[], role: Role): VoiceO
       // role: 'kick' | 'clap' | 'hat'
       if (preset.category === 'kit') out.push({ id: preset.id, name: preset.name, voice: preset.voices[role] });
     }
+  }
+  return out;
+}
+
+export interface LeadVoiceOption {
+  id: string;
+  name: string;
+  voice: LeadVoiceSound;
+}
+
+/** Sons disponibles pour la piste lead (presets category 'lead'). */
+export function leadVoiceOptions(presets: LoadedPreset[]): LeadVoiceOption[] {
+  const out: LeadVoiceOption[] = [];
+  for (const { preset } of presets) {
+    if (preset.category === 'lead') out.push({ id: preset.id, name: preset.name, voice: preset.voice });
   }
   return out;
 }

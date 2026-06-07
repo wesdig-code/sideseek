@@ -127,4 +127,20 @@ describe('applyPreset', () => {
     applyPreset(preset);
     expect(usePatternStore.getState().pattern.bpm).toBe(174);
   });
+
+  it('applyPreset lead applique le son et préserve notes/velocities/key', () => {
+    usePatternStore.getState().reset();
+    usePatternStore.getState().setLeadNote(0, 'C4', true);
+    usePatternStore.getState().setLeadKey('A', 'minor');
+    const before = usePatternStore.getState().pattern.lead!.notes[0];
+    applyPreset({
+      id: 'trance-lead', name: 'Supersaw', subGenre: 'trance', category: 'lead',
+      voice: { synthParams: { cutoff: 0.9, reso: 0.2, detune: 0.8, release: 0.5 }, level: 0.7, filter: { type: 'lp', cutoff: 6000, resonance: 0.2 }, sends: { reverb: 0.4, delay: 0.2 } },
+    } as any);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.synthParams.cutoff).toBe(0.9);
+    expect(lead.notes[0]).toEqual(before); // rythme/notes préservés
+    expect(lead.key).toEqual({ root: 'A', scale: 'minor' });
+    expect(usePatternStore.getState().selectedLeadPreset).toBe('trance-lead');
+  });
 });

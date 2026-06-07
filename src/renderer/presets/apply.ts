@@ -5,7 +5,7 @@ import { usePatternStore } from '../store/pattern-store';
 // kit/bass = son seul (préservent le rythme) ; pattern = remplacement complet.
 // catalog : presets disponibles, pour retrouver le kit/bass d'un pattern (sinon ignoré).
 export function applyPreset(preset: Preset, catalog: LoadedPreset[] = []): void {
-  const { applyVoiceSound, loadPattern } = usePatternStore.getState();
+  const { applyVoiceSound, loadPattern, applyLeadSound } = usePatternStore.getState();
   switch (preset.category) {
     case 'kit':
       applyVoiceSound('kick', preset.voices.kick, preset.id);
@@ -14,6 +14,9 @@ export function applyPreset(preset: Preset, catalog: LoadedPreset[] = []): void 
       break;
     case 'bass':
       applyVoiceSound('bass', preset.voice, preset.id);
+      break;
+    case 'lead':
+      applyLeadSound(preset.voice, preset.id);
       break;
     case 'pattern': {
       // Un pattern embarque les sons mais aucune référence de preset. On retrouve le kit
