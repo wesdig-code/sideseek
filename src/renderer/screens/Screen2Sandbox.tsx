@@ -1,5 +1,5 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
@@ -252,15 +252,14 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
 
   // Sons disponibles pour cette piste (kits pour kick/clap/hat, presets bass pour bass).
   const options = useMemo(() => voiceOptionsForRole(presets ?? [], track.role), [presets, track.role]);
-  // La piste ne stocke que des paramètres (pas la référence du preset) → on mémorise
-  // localement le dernier preset choisi pour l'afficher. Au départ aucun preset n'est
-  // sélectionné (le son initial est celui par défaut de l'instrument) → libellé neutre.
-  const [selected, setSelected] = useState<string>(DEFAULT_PRESET_LABEL);
+  // Preset courant = sélection globale dans le store (écrite par la dropdown, le
+  // PresetBrowser ET le tuteur) → la dropdown reste cohérente quelle que soit la source.
+  const selectedId = usePatternStore((s) => s.selectedPreset[track.role]);
+  const selected = options.find((o) => o.id === selectedId)?.name ?? DEFAULT_PRESET_LABEL;
   const onSelectVoice = (id: string) => {
     const opt = options.find((o) => o.id === id);
     if (!opt) return;
-    applyVoiceSound(track.role, opt.voice);
-    setSelected(opt.name);
+    applyVoiceSound(track.role, opt.voice, opt.id);
   };
 
   return (

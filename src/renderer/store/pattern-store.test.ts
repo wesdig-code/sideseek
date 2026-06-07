@@ -129,6 +129,45 @@ describe('patternStore', () => {
     expect(after.velocities).toBe(velocities);
   });
 
+  it('démarre sans preset sélectionné sur aucune piste', () => {
+    expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
+  });
+  it('applyVoiceSound mémorise le preset sélectionné quand un id est fourni', () => {
+    const sound: VoiceSound = {
+      role: 'bass',
+      synthParams: { cutoff: 0.9, reso: 0.8, glide: 0.1, env: 0.2 },
+      level: 0.5,
+      filter: { type: 'lp', cutoff: 800, resonance: 0.5 },
+      sends: { reverb: 0, delay: 0 },
+    };
+    usePatternStore.getState().applyVoiceSound('bass', sound, 'trance-bass');
+    expect(usePatternStore.getState().selectedPreset.bass).toBe('trance-bass');
+    expect(usePatternStore.getState().selectedPreset.kick).toBeNull();
+  });
+  it('loadPattern efface la sélection de preset', () => {
+    const sound: VoiceSound = {
+      role: 'kick',
+      synthParams: { tune: 0.1, decay: 0.2, punch: 0.3, drive: 0.4 },
+      level: 0.5,
+      filter: { type: 'lp', cutoff: 800, resonance: 0.5 },
+      sends: { reverb: 0, delay: 0 },
+    };
+    usePatternStore.getState().applyVoiceSound('kick', sound, 'some-kit');
+    usePatternStore.getState().loadPattern(structuredClone(INITIAL_PATTERN));
+    expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
+  });
+  it('reset efface la sélection de preset', () => {
+    const sound: VoiceSound = {
+      role: 'kick',
+      synthParams: { tune: 0.1, decay: 0.2, punch: 0.3, drive: 0.4 },
+      level: 0.5,
+      filter: { type: 'lp', cutoff: 800, resonance: 0.5 },
+      sends: { reverb: 0, delay: 0 },
+    };
+    usePatternStore.getState().applyVoiceSound('kick', sound, 'some-kit');
+    usePatternStore.getState().reset();
+    expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
+  });
   it('applyVoiceSound cible la piste du bon rôle', () => {
     const sound: VoiceSound = {
       role: 'bass',

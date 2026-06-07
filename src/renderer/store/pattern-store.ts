@@ -18,6 +18,10 @@ interface PatternState {
   // État mixer transient (non persisté, hors snapshot tuteur) : pistes en solo.
   // Une piste est audible ssi !muted && (aucun solo actif || soloed[i]).
   soloed: boolean[];
+  // Preset actuellement chargé par piste (id du preset, ou null = son par défaut/custom).
+  // Source unique partagée : dropdown piste, PresetBrowser et tuteur écrivent tous ici
+  // → la dropdown reste cohérente avec la sélection globale.
+  selectedPreset: Record<Role, string | null>;
 
   reset: () => void;
   toggleStep: (track: number, step: number) => void;
@@ -37,8 +41,10 @@ interface PatternState {
   setCurrentStep: (i: number) => void;
 
   loadPattern: (p: Pattern) => void;
-  applyVoiceSound: (role: Role, sound: VoiceSound) => void;
+  applyVoiceSound: (role: Role, sound: VoiceSound, presetId?: string | null) => void;
 }
+
+const NO_PRESET: Record<Role, string | null> = { kick: null, clap: null, hat: null, bass: null };
 
 const mutTrack = (p: Pattern, track: number, fn: (t: Track) => Track): Pattern => ({
   ...p,
@@ -51,9 +57,16 @@ export const usePatternStore = create<PatternState>((set) => ({
   isPlaying: false,
   currentStep: 0,
   soloed: [false, false, false, false],
+  selectedPreset: { ...NO_PRESET },
 
   reset: () =>
-    set({ pattern: structuredClone(INITIAL_PATTERN), isPlaying: false, currentStep: 0, soloed: [false, false, false, false] }),
+    set({
+      pattern: structuredClone(INITIAL_PATTERN),
+      isPlaying: false,
+      currentStep: 0,
+      soloed: [false, false, false, false],
+      selectedPreset: { ...NO_PRESET },
+    }),
 
   toggleStep: (track, step) =>
     set((s) => ({
@@ -141,10 +154,12 @@ export const usePatternStore = create<PatternState>((set) => ({
 
   // Charge un pattern complet (rythme + son) : remplace tout, remet le playhead à 0.
   // isPlaying inchangé ; l'AudioEngine reflète via sa subscription au store.
-  loadPattern: (p) => set({ pattern: p, currentStep: 0, soloed: [false, false, false, false] }),
+  loadPattern: (p) => set({ pattern: p, currentStep: 0, soloed: [false, false, false, false], selectedPreset: { ...NO_PRESET } }),
 
   // Échange le sound-design d'une voix, préserve steps/velocities (rythme courant).
-  applyVoiceSound: (role, sound) =>
+  // presetId : id du preset source (dropdown/PresetBrowser/tuteur) → mémorisé pour
+  // afficher la sélection ; omis/null = son appliqué sans preset nommé (→ « Défaut »).
+  applyVoiceSound: (role, sound, presetId = null) =>
     set((s) => {
       const idx = s.pattern.tracks.findIndex((t) => t.role === role);
       if (idx === -1) return {};
@@ -156,6 +171,7 @@ export const usePatternStore = create<PatternState>((set) => ({
           filter: { ...sound.filter },
           sends: { ...sound.sends },
         })),
+        selectedPreset: { ...s.selectedPreset, [role]: presetId },
       };
     }),
 }));

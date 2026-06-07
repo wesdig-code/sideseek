@@ -36,6 +36,42 @@ describe('applyPreset', () => {
     expect(tracks[0].steps).toBe(kickSteps);
   });
 
+  it('kit → enregistre l’id du kit comme preset sélectionné des 3 pistes drum', () => {
+    const kit: Preset = {
+      id: 'k',
+      name: 'Kit',
+      subGenre: 'hard-techno',
+      category: 'kit',
+      voices: { kick: voice('kick', 0.11), clap: voice('clap', 0.22), hat: voice('hat', 0.33) },
+    };
+    applyPreset(kit);
+    const sel = usePatternStore.getState().selectedPreset;
+    expect(sel.kick).toBe('k');
+    expect(sel.clap).toBe('k');
+    expect(sel.hat).toBe('k');
+    expect(sel.bass).toBeNull();
+  });
+
+  it('bass → enregistre l’id du preset bass comme sélection de la piste bass', () => {
+    const bass: Preset = {
+      id: 'b',
+      name: 'Bass',
+      subGenre: 'hard-techno',
+      category: 'bass',
+      voice: voice('bass', 0.44),
+    };
+    applyPreset(bass);
+    expect(usePatternStore.getState().selectedPreset.bass).toBe('b');
+  });
+
+  it('pattern → réinitialise la sélection de preset (un pattern ne nomme pas les voix)', () => {
+    usePatternStore.getState().applyVoiceSound('bass', voice('bass', 0.5), 'b-prev');
+    const next = structuredClone(INITIAL_PATTERN);
+    const preset: Preset = { id: 'p', name: 'Pattern', subGenre: 'drum-and-bass', category: 'pattern', pattern: next };
+    applyPreset(preset);
+    expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
+  });
+
   it('bass → applique la voix sur la piste bass uniquement', () => {
     const bass: Preset = {
       id: 'b',
