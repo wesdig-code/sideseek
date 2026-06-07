@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PresetSchema, VoiceSoundSchema } from './preset-schema';
+import { PresetSchema, VoiceSoundSchema, LeadVoiceSoundSchema } from './preset-schema';
 import { SYNTH_PARAM_KEYS, type Role } from './schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
@@ -78,5 +78,29 @@ describe('PresetSchema', () => {
     const bad = pattern();
     (bad.pattern as { bpm: number }).bpm = 9999;
     expect(PresetSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+const leadVoice = {
+  synthParams: { cutoff: 0.6, reso: 0.4, detune: 0.5, release: 0.3 },
+  level: 0.75,
+  filter: { type: 'lp', cutoff: 5000, resonance: 0.3 },
+  sends: { reverb: 0.3, delay: 0.2 },
+};
+
+describe('preset lead', () => {
+  it('LeadVoiceSoundSchema accepte une voix lead valide', () => {
+    expect(LeadVoiceSoundSchema.safeParse(leadVoice).success).toBe(true);
+  });
+  it('rejette une clé synthParams hors LEAD_PARAM_KEYS', () => {
+    expect(LeadVoiceSoundSchema.safeParse({ ...leadVoice, synthParams: { ...leadVoice.synthParams, x: 0.5 } }).success).toBe(false);
+  });
+  it('rejette une clé synthParams requise manquante', () => {
+    const { release, ...partial } = leadVoice.synthParams;
+    expect(LeadVoiceSoundSchema.safeParse({ ...leadVoice, synthParams: partial }).success).toBe(false);
+  });
+  it('PresetSchema accepte un preset category lead', () => {
+    const preset = { id: 'trance-lead', name: 'Supersaw', subGenre: 'trance', category: 'lead', voice: leadVoice };
+    expect(PresetSchema.safeParse(preset).success).toBe(true);
   });
 });

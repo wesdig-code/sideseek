@@ -18,7 +18,7 @@ const FAMILY_BY_SUBGENRE: Record<string, string> = {
 };
 const FAMILIES = ['Techno', 'Hardcore', 'Psy', 'Trance', 'DnB'] as const;
 const CATEGORIES = ['Kit', 'Bass', 'Pattern'] as const;
-const CAT_LABEL: Record<Preset['category'], string> = { kit: 'Kit', bass: 'Bass', pattern: 'Pattern' };
+const CAT_LABEL: Record<Preset['category'], string> = { kit: 'Kit', bass: 'Bass', pattern: 'Pattern', lead: 'Lead' };
 
 // Seed visuel déterministe (0–9) à partir des paramètres numériques d'une voix.
 function waveSeed(v: VoiceSound): number[] {

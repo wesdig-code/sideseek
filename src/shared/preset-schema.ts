@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLES, SYNTH_PARAM_KEYS, PatternSchema } from './schema';
+import { ROLES, SYNTH_PARAM_KEYS, LEAD_PARAM_KEYS, PatternSchema } from './schema';
 
 // Sound-design d'une voix : tout sauf le rythme (steps/velocities).
 export const VoiceSoundSchema = z
@@ -28,6 +28,26 @@ export const VoiceSoundSchema = z
         ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams requise "${k}" manquante pour le rôle ${v.role}` });
   });
 
+// Sound-design de la voix lead (params LEAD_PARAM_KEYS ; pas de rôle ROLES).
+export const LeadVoiceSoundSchema = z
+  .object({
+    synthParams: z.record(z.string(), z.number().min(0).max(1)),
+    level: z.number().min(0).max(1),
+    filter: z.object({
+      type: z.enum(['lp', 'hp', 'off']),
+      cutoff: z.number().min(20).max(20000),
+      resonance: z.number().min(0).max(1),
+    }),
+    sends: z.object({ reverb: z.number().min(0).max(1), delay: z.number().min(0).max(1) }),
+  })
+  .superRefine((v, ctx) => {
+    const allowed = new Set<string>(LEAD_PARAM_KEYS);
+    for (const k of Object.keys(v.synthParams))
+      if (!allowed.has(k)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams lead "${k}" invalide` });
+    for (const k of LEAD_PARAM_KEYS)
+      if (!(k in v.synthParams)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams lead requise "${k}" manquante` });
+  });
+
 const meta = { id: z.string(), name: z.string(), subGenre: z.string() };
 
 // discriminatedUnion exige des variantes z.object non raffinées à la racine
@@ -42,6 +62,7 @@ export const PresetSchema = z
     }),
     z.object({ ...meta, category: z.literal('bass'), voice: VoiceSoundSchema }),
     z.object({ ...meta, category: z.literal('pattern'), pattern: PatternSchema }),
+    z.object({ ...meta, category: z.literal('lead'), voice: LeadVoiceSoundSchema }),
   ])
   .superRefine((p, ctx) => {
     if (p.category === 'kit') {
@@ -63,6 +84,7 @@ export const PresetSchema = z
   });
 
 export type VoiceSound = z.infer<typeof VoiceSoundSchema>;
+export type LeadVoiceSound = z.infer<typeof LeadVoiceSoundSchema>;
 export type Preset = z.infer<typeof PresetSchema>;
 
 // ---- Contrat IPC presets:list (partagé main ↔ renderer) ----
