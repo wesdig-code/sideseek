@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ROLES, SYNTH_PARAM_KEYS, LEAD_PARAM_KEYS, PatternSchema } from './schema';
+import { ROLES, SYNTH_PARAM_KEYS, LEAD_PARAM_KEYS, PatternSchema, validateSynthParamKeys } from './schema';
 
 // Sound-design d'une voix : tout sauf le rythme (steps/velocities).
 export const VoiceSoundSchema = z
@@ -41,11 +41,7 @@ export const LeadVoiceSoundSchema = z
     sends: z.object({ reverb: z.number().min(0).max(1), delay: z.number().min(0).max(1) }),
   })
   .superRefine((v, ctx) => {
-    const allowed = new Set<string>(LEAD_PARAM_KEYS);
-    for (const k of Object.keys(v.synthParams))
-      if (!allowed.has(k)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams lead "${k}" invalide` });
-    for (const k of LEAD_PARAM_KEYS)
-      if (!(k in v.synthParams)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams lead requise "${k}" manquante` });
+    validateSynthParamKeys(ctx, v.synthParams, LEAD_PARAM_KEYS, 'lead');
   });
 
 const meta = { id: z.string(), name: z.string(), subGenre: z.string() };

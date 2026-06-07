@@ -13,6 +13,30 @@ export const SYNTH_PARAM_KEYS = {
 
 export const LEAD_PARAM_KEYS = ['cutoff', 'reso', 'detune', 'release'] as const;
 
+/**
+ * Valide dans un superRefine que les clés de synthParams correspondent EXACTEMENT
+ * à allowedKeys (ni clé en trop, ni clé requise manquante). Ajoute les issues à ctx.
+ */
+export function validateSynthParamKeys(
+  ctx: z.RefinementCtx,
+  synthParams: Record<string, number>,
+  allowedKeys: readonly string[],
+  label = '',
+): void {
+  const suffix = label ? ` (${label})` : '';
+  const allowed = new Set<string>(allowedKeys);
+  for (const k of Object.keys(synthParams)) {
+    if (!allowed.has(k)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams "${k}" invalide${suffix}` });
+    }
+  }
+  for (const k of allowedKeys) {
+    if (!(k in synthParams)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams requise "${k}" manquante${suffix}` });
+    }
+  }
+}
+
 export const TrackSchema = z
   .object({
     role: z.enum(ROLES),
@@ -40,24 +64,7 @@ export const TrackSchema = z
         message: 'steps et velocities doivent avoir la même longueur',
       });
     }
-    const allowed = new Set<string>(SYNTH_PARAM_KEYS[t.role]);
-    for (const key of Object.keys(t.synthParams)) {
-      if (!allowed.has(key)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `clé synthParams "${key}" invalide pour le rôle ${t.role}`,
-        });
-      }
-    }
-    // Vérifie aussi que toutes les clés requises du rôle sont présentes
-    for (const key of SYNTH_PARAM_KEYS[t.role]) {
-      if (!(key in t.synthParams)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: `clé synthParams requise "${key}" manquante pour le rôle ${t.role}`,
-        });
-      }
-    }
+    validateSynthParamKeys(ctx, t.synthParams, SYNTH_PARAM_KEYS[t.role], t.role);
   });
 
 export const LeadTrackSchema = z
@@ -87,13 +94,7 @@ export const LeadTrackSchema = z
         }
       }
     }
-    const allowed = new Set<string>(LEAD_PARAM_KEYS);
-    for (const k of Object.keys(l.synthParams)) {
-      if (!allowed.has(k)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams lead "${k}" invalide` });
-    }
-    for (const k of LEAD_PARAM_KEYS) {
-      if (!(k in l.synthParams)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `clé synthParams lead requise "${k}" manquante` });
-    }
+    validateSynthParamKeys(ctx, l.synthParams, LEAD_PARAM_KEYS, 'lead');
   });
 
 export const PatternSchema = z
