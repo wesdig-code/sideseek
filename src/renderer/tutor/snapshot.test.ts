@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { serializeSnapshot } from './snapshot';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
+import { makeEmptyLead } from '../../shared/schema';
 
 describe('serializeSnapshot', () => {
   it('inclut bpm, numSteps, sous-genre et les 4 rôles', () => {
@@ -14,5 +15,20 @@ describe('serializeSnapshot', () => {
   it('représente les pas actifs de façon compacte', () => {
     const s = serializeSnapshot(INITIAL_PATTERN);
     expect(s).toMatch(/[x.]{16,}/);
+  });
+
+  it('inclut un résumé du lead quand présent (gamme + pas + params)', () => {
+    const lead = makeEmptyLead(16);
+    lead.notes[0] = ['C4', 'G4'];
+    lead.key = { root: 'A', scale: 'minor' };
+    const txt = serializeSnapshot({ ...INITIAL_PATTERN, lead });
+    expect(txt).toContain('lead');
+    expect(txt).toContain('A minor');
+    expect(txt).toContain('C4');
+  });
+
+  it('mentionne l\'absence de lead quand null', () => {
+    const txt = serializeSnapshot(INITIAL_PATTERN);
+    expect(txt).toContain('lead: aucun');
   });
 });
