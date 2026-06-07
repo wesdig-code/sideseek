@@ -13,14 +13,19 @@ export const TOOLS: ToolDef[] = [
       'schéma Pattern : bpm (60-250), swing (0-1), numSteps (16 ou 32), subGenre, master, et ' +
       'exactement 4 pistes ordonnées kick, clap, hat, bass. Chaque piste a steps[] et velocities[] ' +
       "de longueur = numSteps, et un objet synthParams qui DOIT contenir EXACTEMENT les clés du " +
-      `rôle (valeurs 0-1) — ${synthKeysDoc}. Toute clé manquante ou en trop fait échouer le chargement.`,
+      `rôle (valeurs 0-1) — ${synthKeysDoc}. Toute clé manquante ou en trop fait échouer le chargement. ` +
+      'Le pattern peut aussi inclure un champ optionnel "lead" (piste mélodique polyphonique) : ' +
+      'notes (tableau de longueur numSteps, chaque case = liste de hauteurs type "C4","D#4"…, [] = silence), ' +
+      'velocities (longueur numSteps), key { root, scale }, synthParams (cutoff, reso, detune, release), ' +
+      'level, filter, sends. Mettre lead à null si pas de mélodie.',
     inputSchema: { type: 'object', additionalProperties: true },
   },
   {
     name: 'load_preset',
     description:
       'Charge un preset existant par son id. Un kit échange les sons des 3 voix drum, un bass ' +
-      'échange le son de la basse (le rythme courant est préservé), un pattern remplace tout. ' +
+      'échange le son de la basse (le rythme courant est préservé), un lead échange le son de la ' +
+      'piste mélodique (notes préservées), un pattern remplace tout. ' +
       'Utilise list_presets pour connaître les ids disponibles.',
     inputSchema: {
       type: 'object',
@@ -31,12 +36,12 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'list_presets',
     description:
-      'Liste les presets disponibles, filtrables par sous-genre et/ou catégorie (kit, bass, pattern).',
+      'Liste les presets disponibles, filtrables par sous-genre et/ou catégorie (kit, bass, pattern, lead).',
     inputSchema: {
       type: 'object',
       properties: {
         subGenre: { type: 'string' },
-        category: { type: 'string', enum: ['kit', 'bass', 'pattern'] },
+        category: { type: 'string', enum: ['kit', 'bass', 'pattern', 'lead'] },
       },
     },
   },

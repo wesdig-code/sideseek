@@ -44,7 +44,7 @@ export const LoadPatternInput = PatternSchema;
 export const LoadPresetInput = z.object({ presetId: z.string() });
 export const ListPresetsInput = z.object({
   subGenre: z.string().optional(),
-  category: z.enum(['kit', 'bass', 'pattern']).optional(),
+  category: z.enum(['kit', 'bass', 'pattern', 'lead']).optional(),
 });
 export const GetCurrentStateInput = z.object({});
 

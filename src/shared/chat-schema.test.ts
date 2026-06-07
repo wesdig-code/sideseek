@@ -43,7 +43,6 @@ describe('chat-schema', () => {
   it('ListPresetsInput accepte vide et filtres optionnels', () => {
     expect(ListPresetsInput.safeParse({}).success).toBe(true);
     expect(ListPresetsInput.safeParse({ subGenre: 'forest', category: 'bass' }).success).toBe(true);
-    expect(ListPresetsInput.safeParse({ category: 'lead' }).success).toBe(false);
   });
 
   it('GetCurrentStateInput accepte un objet vide', () => {
@@ -58,5 +57,14 @@ describe('chat-schema', () => {
     const bad = structuredClone(INITIAL_PATTERN);
     delete (bad.tracks[0].synthParams as Record<string, number>).tune;
     expect(LoadPatternInput.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('ListPresetsInput', () => {
+  it('accepte category lead', () => {
+    expect(ListPresetsInput.safeParse({ category: 'lead' }).success).toBe(true);
+  });
+  it('rejette une catégorie inconnue', () => {
+    expect(ListPresetsInput.safeParse({ category: 'fx' }).success).toBe(false);
   });
 });
