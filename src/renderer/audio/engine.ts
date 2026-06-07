@@ -1,8 +1,8 @@
 import * as Tone from 'tone';
 import type { Pattern } from '../../shared/schema';
 import { ROLES } from '../../shared/schema';
-import { createVoice, type Voice } from './voices';
-import { stepEvents } from './scheduling';
+import { createVoice, createLeadVoice, type Voice, type LeadVoice } from './voices';
+import { stepEvents, leadEventsAt } from './scheduling';
 
 export class AudioEngine {
   private voices: Voice[] = [];
@@ -10,6 +10,11 @@ export class AudioEngine {
   private trackGains: Tone.Gain[] = [];
   private sendReverb: Tone.Gain[] = [];
   private sendDelay: Tone.Gain[] = [];
+  private leadVoice!: LeadVoice;
+  private leadFilter!: Tone.Filter;
+  private leadGain!: Tone.Gain;
+  private leadSendReverb!: Tone.Gain;
+  private leadSendDelay!: Tone.Gain;
   private reverb!: Tone.Reverb;
   private delay!: Tone.PingPongDelay;
   /** Sidechain gain node: ducked on kick triggers, ramps back to 1. Applied to all non-kick tracks. */
@@ -19,7 +24,7 @@ export class AudioEngine {
   private seqLength = 0;
   private pattern: Pattern | null = null;
   /** État solo transient (par index de piste). Hors Pattern : non persisté, géré côté mixer. */
-  private soloed: boolean[] = [false, false, false, false];
+  private soloed: boolean[] = [false, false, false, false, false];
   private onStep?: (i: number) => void;
   private built = false;
 
@@ -49,6 +54,9 @@ export class AudioEngine {
       const audible = !t.muted && (!anySolo || this.soloed[i]);
       this.trackGains[i].gain.value = audible ? t.level : 0;
     });
+    const lead = pattern.lead;
+    const leadAudible = !!lead && !lead.muted && (!anySolo || this.soloed[4]);
+    this.leadGain.gain.value = leadAudible && lead ? lead.level : 0;
   }
 
   private build() {
@@ -80,6 +88,18 @@ export class AudioEngine {
       this.sendReverb[i] = sr;
       this.sendDelay[i] = sd;
     });
+
+    // Voix lead polyphonique : voice → filtre → gain → duck (sidechainée comme les non-kick).
+    this.leadVoice = createLeadVoice();
+    this.leadFilter = new Tone.Filter(20000, 'lowpass');
+    this.leadGain = new Tone.Gain(0.8);
+    this.leadVoice.out.connect(this.leadFilter);
+    this.leadFilter.connect(this.leadGain);
+    this.leadGain.connect(this.duck);
+    this.leadSendReverb = new Tone.Gain(0).connect(this.reverb);
+    this.leadSendDelay = new Tone.Gain(0).connect(this.delay);
+    this.leadGain.connect(this.leadSendReverb);
+    this.leadGain.connect(this.leadSendDelay);
 
     this.built = true;
   }
@@ -127,6 +147,12 @@ export class AudioEngine {
     this.voices[trackIndex]?.trigger(Tone.now(), velocity);
   }
 
+  /** Joue un accord lead une fois (preview au clic dans le piano-roll), hors transport. */
+  async auditionLead(notes: string[], velocity = 0.8) {
+    await this.ensureGraph();
+    this.leadVoice.triggerChord(notes, Tone.now(), velocity);
+  }
+
   /**
    * Applies pattern state to the transport and audio graph.
    * Safe to call before `start()` — the pattern is stored and applied once the graph is built.
@@ -158,6 +184,20 @@ export class AudioEngine {
         f.Q.value = t.filter.resonance * 12;
       }
     });
+
+    if (pattern.lead) {
+      const l = pattern.lead;
+      Object.entries(l.synthParams).forEach(([k, v]) => this.leadVoice.setParam(k, v));
+      this.leadSendReverb.gain.value = l.sends.reverb;
+      this.leadSendDelay.gain.value = l.sends.delay;
+      if (l.filter.type === 'off') {
+        this.leadFilter.frequency.value = 20000;
+      } else {
+        this.leadFilter.type = l.filter.type === 'hp' ? 'highpass' : 'lowpass';
+        this.leadFilter.frequency.value = l.filter.cutoff;
+        this.leadFilter.Q.value = l.filter.resonance * 12;
+      }
+    }
 
     // Track gains : mute + solo (level coupé à 0 si mutée ou écartée par un solo).
     this.applyTrackGains(pattern);
@@ -212,6 +252,8 @@ export class AudioEngine {
               this.applyDuck(time, p.master.sidechainAmount, p.master.sidechainRelease);
             }
           }
+          const leadEv = leadEventsAt(p, step);
+          if (leadEv) this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity);
           this.onStep?.(step);
         },
         indices,
@@ -238,6 +280,11 @@ export class AudioEngine {
     this.trackGains.forEach((g) => g.dispose());
     this.sendReverb.forEach((g) => g.dispose());
     this.sendDelay.forEach((g) => g.dispose());
+    this.leadVoice?.dispose();
+    this.leadFilter?.dispose();
+    this.leadGain?.dispose();
+    this.leadSendReverb?.dispose();
+    this.leadSendDelay?.dispose();
     this.reverb?.dispose();
     this.delay?.dispose();
     this.duck?.dispose();

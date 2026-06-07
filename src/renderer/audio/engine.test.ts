@@ -5,6 +5,7 @@ const gainInstances: any[] = [];
 const reverbInstances: any[] = [];
 const delayInstances: any[] = [];
 const triggers: any[] = [];
+const polyTriggers: any[] = [];
 vi.mock('tone', () => {
   const nodeBase = () => ({ connect: vi.fn().mockReturnThis(), dispose: vi.fn(), chain: vi.fn() });
   class Sequence {
@@ -66,6 +67,15 @@ vi.mock('tone', () => {
     filterEnvelope = { baseFrequency: 0, octaves: 0 };
     portamento = 0;
   }
+  class Synth {
+    connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
+  }
+  class PolySynth {
+    connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
+    set = vi.fn();
+    triggerAttackRelease = vi.fn((...a: any[]) => polyTriggers.push(a));
+    constructor(..._args: any[]) {}
+  }
   const Transport = { bpm: { value: 120 }, swing: 0, swingSubdivision: '16n', start: vi.fn(), stop: vi.fn(), position: 0 };
   return {
     Sequence,
@@ -78,6 +88,8 @@ vi.mock('tone', () => {
     MembraneSynth,
     NoiseSynth,
     MonoSynth,
+    Synth,
+    PolySynth,
     Filter,
     Panner,
     Reverb,
@@ -96,6 +108,7 @@ beforeEach(() => {
   reverbInstances.length = 0;
   delayInstances.length = 0;
   triggers.length = 0;
+  polyTriggers.length = 0;
 });
 
 describe('AudioEngine', () => {
@@ -198,5 +211,60 @@ describe('AudioEngine', () => {
     engine.setSolo([false, true, false, false]);
     expect(gainInstances[2].gain.value).toBe(0); // kick coupé sans nouvel applyPattern
     expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+  });
+});
+
+describe('AudioEngine — lead', () => {
+  const withLead = (notes: string[], step = 0) => {
+    const lead = {
+      notes: Array.from({ length: 16 }, (_, i) => (i === step ? notes : [])),
+      velocities: Array(16).fill(0.8),
+      key: { root: 'C', scale: 'minor' },
+      synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 },
+      level: 0.7, muted: false,
+      filter: { type: 'lp', cutoff: 4000, resonance: 0.2 },
+      sends: { reverb: 0.2, delay: 0.1 },
+    };
+    return { ...INITIAL_PATTERN, lead } as typeof INITIAL_PATTERN;
+  };
+
+  it('déclenche un accord lead au pas concerné', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(withLead(['C4', 'G4'], 0));
+    seqInstances.at(-1).callback(0, 0); // simule le pas 0
+    expect(polyTriggers.some((a) => Array.isArray(a[0]) && a[0].join() === 'C4,G4')).toBe(true);
+  });
+
+  it('lead nul → gain du lead à 0', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(INITIAL_PATTERN); // lead: null
+    // Gains : master[0], duck[1], 4 pistes × 3 = [2..13], puis lead leadGain[14].
+    expect(gainInstances[14].gain.value).toBe(0);
+  });
+
+  it('lead audible → gain = son level', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(withLead([], 0));
+    expect(gainInstances[14].gain.value).toBe(0.7);
+  });
+
+  it('lead muté → gain à 0', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    const p = withLead([], 0);
+    engine.applyPattern({ ...p, lead: { ...p.lead!, muted: true } });
+    expect(gainInstances[14].gain.value).toBe(0);
+  });
+
+  it('solo sur le lead (index 4) coupe les pistes drum', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.setSolo([false, false, false, false, true]);
+    engine.applyPattern(withLead([], 0));
+    expect(gainInstances[14].gain.value).toBe(0.7); // lead audible
+    expect(gainInstances[2].gain.value).toBe(0); // kick coupé
   });
 });
