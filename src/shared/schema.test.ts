@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack } from './schema';
+import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack, LeadTrackSchema, makeEmptyLead, LEAD_PARAM_KEYS } from './schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validTrack = (role: 'kick' | 'clap' | 'hat' | 'bass') => ({
@@ -67,5 +67,54 @@ describe('INITIAL_PATTERN', () => {
   it('fait 16 pas sur les 4 pistes', () => {
     expect(INITIAL_PATTERN.numSteps).toBe(16);
     INITIAL_PATTERN.tracks.forEach((t) => expect(t.steps).toHaveLength(16));
+  });
+});
+
+describe('LeadTrackSchema', () => {
+  const base = makeEmptyLead(16);
+
+  it('makeEmptyLead produit un lead valide de longueur numSteps', () => {
+    expect(LeadTrackSchema.safeParse(base).success).toBe(true);
+    expect(base.notes).toHaveLength(16);
+    expect(base.velocities).toHaveLength(16);
+    expect(Object.keys(base.synthParams).sort()).toEqual([...LEAD_PARAM_KEYS].sort());
+  });
+
+  it('rejette notes/velocities de longueurs différentes', () => {
+    const bad = { ...base, velocities: base.velocities.slice(0, 8) };
+    expect(LeadTrackSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('rejette une hauteur invalide', () => {
+    const bad = { ...base, notes: base.notes.map((c, i) => (i === 0 ? ['H9'] : c)) };
+    expect(LeadTrackSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('accepte un accord (plusieurs notes sur un pas)', () => {
+    const ok = { ...base, notes: base.notes.map((c, i) => (i === 0 ? ['C4', 'D#4', 'G4'] : c)) };
+    expect(LeadTrackSchema.safeParse(ok).success).toBe(true);
+  });
+
+  it('rejette une clé synthParams inconnue', () => {
+    const bad = { ...base, synthParams: { ...base.synthParams, wobble: 0.5 } };
+    expect(LeadTrackSchema.safeParse(bad).success).toBe(false);
+  });
+});
+
+describe('Pattern.lead', () => {
+  it('un pattern sans clé lead reste valide (rétro-compat) et lead vaut null', () => {
+    const { lead, ...rest } = INITIAL_PATTERN as typeof INITIAL_PATTERN & { lead: unknown };
+    const parsed = PatternSchema.parse(rest);
+    expect(parsed.lead).toBeNull();
+  });
+
+  it('accepte un pattern avec lead complet', () => {
+    const p = { ...INITIAL_PATTERN, lead: makeEmptyLead(16) };
+    expect(PatternSchema.safeParse(p).success).toBe(true);
+  });
+
+  it('rejette un lead dont notes.length ≠ numSteps', () => {
+    const p = { ...INITIAL_PATTERN, lead: makeEmptyLead(32) }; // pattern 16 pas
+    expect(PatternSchema.safeParse(p).success).toBe(false);
   });
 });

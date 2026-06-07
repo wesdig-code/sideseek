@@ -60,4 +60,5 @@ export const INITIAL_PATTERN: Pattern = {
     delayBus: { time: '3/8', feedback: 0.45, mix: 0.3 },
     level: 0.78,
   },
+  lead: null,
 };
