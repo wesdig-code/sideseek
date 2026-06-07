@@ -25,6 +25,9 @@ describe('serializeSnapshot', () => {
     expect(txt).toContain('lead');
     expect(txt).toContain('A minor');
     expect(txt).toContain('C4');
+    expect(txt).toContain('filtre');
+    expect(txt).toContain('rev=');
+    expect(txt).toContain('dly=');
   });
 
   it('mentionne l\'absence de lead quand null', () => {
