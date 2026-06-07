@@ -22,7 +22,7 @@ export async function dispatchTool(name: string, input: unknown): Promise<ToolOu
       const { presets } = await listPresets();
       const found = presets.find((lp) => lp.preset.id === r.data.presetId);
       if (!found) return { content: `Preset "${r.data.presetId}" introuvable.`, isError: true };
-      applyPreset(found.preset);
+      applyPreset(found.preset, presets);
       return { content: `Preset "${found.preset.name}" chargé.`, isError: false };
     }
     case 'list_presets': {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { applyPreset } from './apply';
 import { usePatternStore } from '../store/pattern-store';
 import { SYNTH_PARAM_KEYS, type Role } from '../../shared/schema';
-import type { Preset } from '../../shared/preset-schema';
+import type { LoadedPreset, Preset } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
 
 const voice = (role: Role, level: number) => ({
@@ -64,11 +64,39 @@ describe('applyPreset', () => {
     expect(usePatternStore.getState().selectedPreset.bass).toBe('b');
   });
 
-  it('pattern → réinitialise la sélection de preset (un pattern ne nomme pas les voix)', () => {
+  it('pattern sans catalogue → réinitialise la sélection (aucun preset à retrouver)', () => {
     usePatternStore.getState().applyVoiceSound('bass', voice('bass', 0.5), 'b-prev');
     const next = structuredClone(INITIAL_PATTERN);
     const preset: Preset = { id: 'p', name: 'Pattern', subGenre: 'drum-and-bass', category: 'pattern', pattern: next };
     applyPreset(preset);
+    expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
+  });
+
+  it('pattern → retrouve kit + bass du même sous-genre dans le catalogue et les sélectionne', () => {
+    const kit: Preset = {
+      id: 'tk', name: 'Trance Kit', subGenre: 'trance', category: 'kit',
+      voices: { kick: voice('kick', 0.1), clap: voice('clap', 0.2), hat: voice('hat', 0.3) },
+    };
+    const bass: Preset = { id: 'tb', name: 'Trance Bass', subGenre: 'trance', category: 'bass', voice: voice('bass', 0.4) };
+    const next = structuredClone(INITIAL_PATTERN);
+    const pat: Preset = { id: 'tp', name: 'Trance Pattern', subGenre: 'trance', category: 'pattern', pattern: next };
+    // catalogue avec un autre sous-genre pour vérifier que le filtre subGenre fonctionne
+    const otherKit: Preset = {
+      id: 'hk', name: 'HT Kit', subGenre: 'hard-techno', category: 'kit',
+      voices: { kick: voice('kick', 0.9), clap: voice('clap', 0.9), hat: voice('hat', 0.9) },
+    };
+    const catalog: LoadedPreset[] = [kit, bass, pat, otherKit].map((preset) => ({ preset, source: 'shipped' as const }));
+    applyPreset(pat, catalog);
+    expect(usePatternStore.getState().selectedPreset).toEqual({ kick: 'tk', clap: 'tk', hat: 'tk', bass: 'tb' });
+  });
+
+  it('pattern d’un sous-genre sans kit/bass → sélection à null', () => {
+    const next = structuredClone(INITIAL_PATTERN);
+    const pat: Preset = { id: 'xp', name: 'X Pattern', subGenre: 'gabber', category: 'pattern', pattern: next };
+    const catalog: LoadedPreset[] = [
+      { preset: { id: 'tk', name: 'Trance Kit', subGenre: 'trance', category: 'kit', voices: { kick: voice('kick', 0.1), clap: voice('clap', 0.2), hat: voice('hat', 0.3) } }, source: 'shipped' },
+    ];
+    applyPreset(pat, catalog);
     expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
   });
 

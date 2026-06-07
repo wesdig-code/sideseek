@@ -48,7 +48,7 @@ function SrcBadge({ source }: { source: LoadedPreset['source'] }) {
   );
 }
 
-function PresetRow({ item }: { item: LoadedPreset }) {
+function PresetRow({ item, catalog }: { item: LoadedPreset; catalog: LoadedPreset[] }) {
   const { preset, source } = item;
   const bpm = preset.category === 'pattern' ? String(preset.pattern.bpm) : '—';
   const voiceForWave =
@@ -83,7 +83,7 @@ function PresetRow({ item }: { item: LoadedPreset }) {
       {/* action (visible au hover) */}
       <div className="flex gap-2 overflow-hidden transition-all max-h-0 opacity-0 group-hover:mt-2.5 group-hover:max-h-12 group-hover:opacity-100">
         <button
-          onClick={() => applyPreset(preset)}
+          onClick={() => applyPreset(preset, catalog)}
           className="flex-1 h-8 rounded-lg bg-acid text-deep text-[12px] font-semibold hover:brightness-110 transition flex items-center justify-center gap-1.5"
         >
           <IconPlay s={13} /> Charger
@@ -215,7 +215,7 @@ export default function Screen4PresetBrowser() {
           ) : filtered.length === 0 ? (
             <div className="text-[12px] text-muted px-1 py-4 text-center">Aucun preset ne correspond.</div>
           ) : (
-            filtered.map((item) => <PresetRow key={item.preset.id} item={item} />)
+            filtered.map((item) => <PresetRow key={item.preset.id} item={item} catalog={scan.presets} />)
           )}
         </div>
 

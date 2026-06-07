@@ -40,7 +40,7 @@ interface PatternState {
   setPlaying: (p: boolean) => void;
   setCurrentStep: (i: number) => void;
 
-  loadPattern: (p: Pattern) => void;
+  loadPattern: (p: Pattern, selection?: Record<Role, string | null>) => void;
   applyVoiceSound: (role: Role, sound: VoiceSound, presetId?: string | null) => void;
 }
 
@@ -154,7 +154,10 @@ export const usePatternStore = create<PatternState>((set) => ({
 
   // Charge un pattern complet (rythme + son) : remplace tout, remet le playhead à 0.
   // isPlaying inchangé ; l'AudioEngine reflète via sa subscription au store.
-  loadPattern: (p) => set({ pattern: p, currentStep: 0, soloed: [false, false, false, false], selectedPreset: { ...NO_PRESET } }),
+  // selection : presets à afficher pour les pistes (un pattern embarque des sons mais pas
+  // de référence de preset → l'appelant peut retrouver kit/bass et les passer ici). Défaut = aucun.
+  loadPattern: (p, selection) =>
+    set({ pattern: p, currentStep: 0, soloed: [false, false, false, false], selectedPreset: selection ?? { ...NO_PRESET } }),
 
   // Échange le sound-design d'une voix, préserve steps/velocities (rythme courant).
   // presetId : id du preset source (dropdown/PresetBrowser/tuteur) → mémorisé pour

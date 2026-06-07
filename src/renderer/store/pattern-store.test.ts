@@ -156,6 +156,11 @@ describe('patternStore', () => {
     usePatternStore.getState().loadPattern(structuredClone(INITIAL_PATTERN));
     expect(usePatternStore.getState().selectedPreset).toEqual({ kick: null, clap: null, hat: null, bass: null });
   });
+  it('loadPattern applique la sélection de preset fournie', () => {
+    const sel = { kick: 'tk', clap: 'tk', hat: 'tk', bass: 'tb' };
+    usePatternStore.getState().loadPattern(structuredClone(INITIAL_PATTERN), sel);
+    expect(usePatternStore.getState().selectedPreset).toEqual(sel);
+  });
   it('reset efface la sélection de preset', () => {
     const sound: VoiceSound = {
       role: 'kick',
