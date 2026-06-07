@@ -105,23 +105,29 @@ export function createVoice(role: Role): Voice {
         filter: { type: 'lowpass', rolloff: -24 },
         filterEnvelope: {
           attack: 0.005,
-          decay: 0.2,
+          // Balayage de filtre plus doux (decay un peu plus long) → moins de « wah » nasal.
+          decay: 0.22,
           sustain: 0.1,
           release: 0.2,
           baseFrequency: 200,
-          octaves: 3,
+          octaves: 2.5,
         },
-        envelope: { attack: 0.005, decay: 0.2, sustain: 0.6, release: 0.2 },
+        // Ampli moins tenu (sustain 0.6 → 0.3) : la note ne « drone » plus, elle a du corps
+        // mais retombe — basse ronde et nette plutôt que « pouet » d'orgue.
+        envelope: { attack: 0.006, decay: 0.22, sustain: 0.3, release: 0.16 },
       });
       return {
         out: synth,
         // Hauteur fixée à C2 — la gestion des notes (bassline mélodique) est hors scope M2.
         trigger: (time, vel) => synth.triggerAttackRelease('C2', '16n', time, vel),
         setParam: (key, v) => {
-          if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(80, 2000, v);
-          if (key === 'reso') synth.filter.Q.value = lerp(1, 12, v);
+          // Cutoff : plafond abaissé (2000 → 1500 Hz) pour rester chaud, hors zone nasale.
+          if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(70, 1500, v);
+          // Résonance : pic bien moins agressif (max 12 → 6) — c'est lui le « pouet ».
+          if (key === 'reso') synth.filter.Q.value = lerp(0.7, 6, v);
           if (key === 'glide') synth.portamento = lerp(0, 0.1, v);
-          if (key === 'env') synth.filterEnvelope.octaves = lerp(1, 5, v);
+          // Profondeur d'enveloppe : balayage plus mesuré (max 5 → 3.5 octaves).
+          if (key === 'env') synth.filterEnvelope.octaves = lerp(0.8, 3.5, v);
         },
         dispose: () => synth.dispose(),
       };
