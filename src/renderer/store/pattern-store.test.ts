@@ -25,6 +25,27 @@ describe('patternStore', () => {
     usePatternStore.getState().toggleMute(1);
     expect(usePatternStore.getState().pattern.tracks[1].muted).toBe(false);
   });
+  it('démarre sans aucune piste en solo', () => {
+    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false]);
+  });
+  it('toggleSolo inverse le solo de la piste ciblée uniquement', () => {
+    usePatternStore.getState().toggleSolo(2);
+    expect(usePatternStore.getState().soloed).toEqual([false, false, true, false]);
+    usePatternStore.getState().toggleSolo(0);
+    expect(usePatternStore.getState().soloed).toEqual([true, false, true, false]);
+    usePatternStore.getState().toggleSolo(2);
+    expect(usePatternStore.getState().soloed).toEqual([true, false, false, false]);
+  });
+  it('reset efface le solo', () => {
+    usePatternStore.getState().toggleSolo(1);
+    usePatternStore.getState().reset();
+    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false]);
+  });
+  it('loadPattern efface le solo', () => {
+    usePatternStore.getState().toggleSolo(1);
+    usePatternStore.getState().loadPattern(structuredClone(INITIAL_PATTERN));
+    expect(usePatternStore.getState().soloed).toEqual([false, false, false, false]);
+  });
   it('setBpm clampe dans [60,250]', () => {
     usePatternStore.getState().setBpm(999);
     expect(usePatternStore.getState().pattern.bpm).toBe(250);

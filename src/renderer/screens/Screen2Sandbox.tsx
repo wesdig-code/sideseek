@@ -247,6 +247,8 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
   const setSend = usePatternStore((s) => s.setSend);
   const setLevel = usePatternStore((s) => s.setLevel);
   const toggleMute = usePatternStore((s) => s.toggleMute);
+  const toggleSolo = usePatternStore((s) => s.toggleSolo);
+  const soloed = usePatternStore((s) => s.soloed[trackIndex]);
   const applyVoiceSound = usePatternStore((s) => s.applyVoiceSound);
   const meta = ROLE_META[track.role];
   const synthKeys = SYNTH_PARAM_KEYS[track.role] as readonly string[];
@@ -286,7 +288,18 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
           >
             M
           </button>
-          <button className="w-6 h-6 rounded text-[10px] font-mono grid place-items-center text-muted bg-deep border border-edge hover:text-acid transition">
+          <button
+            onClick={() => toggleSolo(trackIndex)}
+            title={soloed ? `Désactiver le solo ${meta.name}` : `Écouter ${meta.name} seul (solo)`}
+            aria-label={soloed ? `Désactiver le solo ${meta.name}` : `Mettre ${meta.name} en solo`}
+            aria-pressed={soloed}
+            className={
+              'w-6 h-6 rounded text-[10px] font-mono grid place-items-center border transition ' +
+              (soloed
+                ? 'bg-acid/20 border-acid/50 text-acid'
+                : 'bg-deep border-edge text-muted hover:text-acid')
+            }
+          >
             S
           </button>
         </div>

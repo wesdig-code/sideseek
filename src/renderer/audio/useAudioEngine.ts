@@ -11,8 +11,14 @@ export function useAudioEngine() {
     engineRef.current = engine;
 
     let lastPattern = usePatternStore.getState().pattern;
+    let lastSoloed = usePatternStore.getState().soloed;
+    engine.setSolo(lastSoloed);
     engine.applyPattern(lastPattern);
     const unsub = usePatternStore.subscribe((s) => {
+      if (s.soloed !== lastSoloed) {
+        lastSoloed = s.soloed;
+        engine.setSolo(s.soloed);
+      }
       if (s.pattern !== lastPattern) {
         lastPattern = s.pattern;
         engine.applyPattern(s.pattern);

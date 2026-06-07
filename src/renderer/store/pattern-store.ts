@@ -15,6 +15,9 @@ interface PatternState {
   pattern: Pattern;
   isPlaying: boolean;
   currentStep: number;
+  // État mixer transient (non persisté, hors snapshot tuteur) : pistes en solo.
+  // Une piste est audible ssi !muted && (aucun solo actif || soloed[i]).
+  soloed: boolean[];
 
   reset: () => void;
   toggleStep: (track: number, step: number) => void;
@@ -27,6 +30,7 @@ interface PatternState {
   setSend: (track: number, kind: 'reverb' | 'delay', v: number) => void;
   setLevel: (track: number, v: number) => void;
   toggleMute: (track: number) => void;
+  toggleSolo: (track: number) => void;
   setSidechain: (amount: number) => void;
   setMaster: (patch: Partial<Pattern['master']>) => void;
   setPlaying: (p: boolean) => void;
@@ -46,8 +50,10 @@ export const usePatternStore = create<PatternState>((set) => ({
   pattern: structuredClone(INITIAL_PATTERN),
   isPlaying: false,
   currentStep: 0,
+  soloed: [false, false, false, false],
 
-  reset: () => set({ pattern: structuredClone(INITIAL_PATTERN), isPlaying: false, currentStep: 0 }),
+  reset: () =>
+    set({ pattern: structuredClone(INITIAL_PATTERN), isPlaying: false, currentStep: 0, soloed: [false, false, false, false] }),
 
   toggleStep: (track, step) =>
     set((s) => ({
@@ -112,6 +118,11 @@ export const usePatternStore = create<PatternState>((set) => ({
       pattern: mutTrack(s.pattern, track, (t) => ({ ...t, muted: !t.muted })),
     })),
 
+  toggleSolo: (track) =>
+    set((s) => ({
+      soloed: s.soloed.map((v, i) => (i === track ? !v : v)),
+    })),
+
   setSidechain: (amount) =>
     set((s) => ({
       pattern: {
@@ -130,7 +141,7 @@ export const usePatternStore = create<PatternState>((set) => ({
 
   // Charge un pattern complet (rythme + son) : remplace tout, remet le playhead à 0.
   // isPlaying inchangé ; l'AudioEngine reflète via sa subscription au store.
-  loadPattern: (p) => set({ pattern: p, currentStep: 0 }),
+  loadPattern: (p) => set({ pattern: p, currentStep: 0, soloed: [false, false, false, false] }),
 
   // Échange le sound-design d'une voix, préserve steps/velocities (rythme courant).
   applyVoiceSound: (role, sound) =>

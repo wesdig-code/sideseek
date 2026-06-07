@@ -18,6 +18,8 @@ export class AudioEngine {
   private seq: Tone.Sequence<number> | null = null;
   private seqLength = 0;
   private pattern: Pattern | null = null;
+  /** État solo transient (par index de piste). Hors Pattern : non persisté, géré côté mixer. */
+  private soloed: boolean[] = [false, false, false, false];
   private onStep?: (i: number) => void;
   private built = false;
 
@@ -29,6 +31,24 @@ export class AudioEngine {
 
   setOnStep(cb: (i: number) => void) {
     this.onStep = cb;
+  }
+
+  /**
+   * Met à jour l'état solo (par index de piste) et réapplique les gains immédiatement.
+   * Le solo est transient (hors Pattern) : il n'affecte que l'audibilité, pas le contenu.
+   */
+  setSolo(soloed: boolean[]) {
+    this.soloed = soloed;
+    if (this.built && this.pattern) this.applyTrackGains(this.pattern);
+  }
+
+  /** Gain effectif d'une piste : 0 si mutée ou écartée par un solo, sinon son level. */
+  private applyTrackGains(pattern: Pattern) {
+    const anySolo = this.soloed.some(Boolean);
+    pattern.tracks.forEach((t, i) => {
+      const audible = !t.muted && (!anySolo || this.soloed[i]);
+      this.trackGains[i].gain.value = audible ? t.level : 0;
+    });
   }
 
   private build() {
@@ -125,8 +145,6 @@ export class AudioEngine {
     pattern.tracks.forEach((t, i) => {
       // Apply synth params
       Object.entries(t.synthParams).forEach(([k, v]) => this.voices[i].setParam(k, v));
-      // Track level — coupé à 0 si la piste est mutée (dry + sends éteints).
-      this.trackGains[i].gain.value = t.muted ? 0 : t.level;
       // Send levels
       this.sendReverb[i].gain.value = t.sends.reverb;
       this.sendDelay[i].gain.value = t.sends.delay;
@@ -140,6 +158,9 @@ export class AudioEngine {
         f.Q.value = t.filter.resonance * 12;
       }
     });
+
+    // Track gains : mute + solo (level coupé à 0 si mutée ou écartée par un solo).
+    this.applyTrackGains(pattern);
 
     // Bus FX params — mix/feedback update unconditionally (no expensive side-effects).
     this.reverb.wet.value = pattern.master.reverbBus.mix;

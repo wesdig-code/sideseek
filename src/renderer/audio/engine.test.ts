@@ -156,4 +156,47 @@ describe('AudioEngine', () => {
     // Le gain de la piste kick est donc gainInstances[2].
     expect(gainInstances[2].gain.value).toBe(0);
   });
+
+  it('solo une piste → les autres pistes sont coupées (gain 0), la piste en solo garde son level', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    // Solo sur la piste clap (index 1) → gains : kick[2], clap[5], hat[8], bass[11].
+    engine.setSolo([false, true, false, false]);
+    engine.applyPattern(INITIAL_PATTERN);
+    expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+    expect(gainInstances[2].gain.value).toBe(0); // kick coupé
+    expect(gainInstances[8].gain.value).toBe(0); // hat coupé
+    expect(gainInstances[11].gain.value).toBe(0); // bass coupé
+  });
+
+  it('aucun solo actif → toutes les pistes non mutées gardent leur level', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.setSolo([false, false, false, false]);
+    engine.applyPattern(INITIAL_PATTERN);
+    expect(gainInstances[2].gain.value).toBe(INITIAL_PATTERN.tracks[0].level);
+    expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+  });
+
+  it('une piste mutée ET en solo reste muette (le mute prime)', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    const muted = {
+      ...INITIAL_PATTERN,
+      tracks: INITIAL_PATTERN.tracks.map((t, i) => (i === 1 ? { ...t, muted: true } : t)),
+    } as typeof INITIAL_PATTERN;
+    engine.setSolo([false, true, false, false]);
+    engine.applyPattern(muted);
+    expect(gainInstances[5].gain.value).toBe(0);
+  });
+
+  it('setSolo après applyPattern réapplique les gains immédiatement', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(INITIAL_PATTERN);
+    expect(gainInstances[2].gain.value).toBe(INITIAL_PATTERN.tracks[0].level);
+    engine.setSolo([false, true, false, false]);
+    expect(gainInstances[2].gain.value).toBe(0); // kick coupé sans nouvel applyPattern
+    expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+  });
 });
