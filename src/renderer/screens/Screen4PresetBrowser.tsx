@@ -5,7 +5,7 @@ import { IconPlay, IconSearch, IconPlus } from '../components/icons';
 import { WaveMini, GridMini } from '../components/primitives';
 import { listPresets, openUserPresetDir } from '../presets/client';
 import { applyPreset } from '../presets/apply';
-import type { LoadedPreset, Preset, PresetScanResult, VoiceSound } from '../../shared/preset-schema';
+import type { LoadedPreset, Preset, PresetScanResult, VoiceSound, LeadVoiceSound } from '../../shared/preset-schema';
 
 // subGenre → famille (les 5 Tier-1). Inconnu → undefined (ne matche aucun filtre famille).
 const FAMILY_BY_SUBGENRE: Record<string, string> = {
@@ -17,11 +17,11 @@ const FAMILY_BY_SUBGENRE: Record<string, string> = {
   'drum-and-bass': 'DnB',
 };
 const FAMILIES = ['Techno', 'Hardcore', 'Psy', 'Trance', 'DnB'] as const;
-const CATEGORIES = ['Kit', 'Bass', 'Pattern'] as const;
+const CATEGORIES = ['Kit', 'Bass', 'Pattern', 'Lead'] as const;
 const CAT_LABEL: Record<Preset['category'], string> = { kit: 'Kit', bass: 'Bass', pattern: 'Pattern', lead: 'Lead' };
 
 // Seed visuel déterministe (0–9) à partir des paramètres numériques d'une voix.
-function waveSeed(v: VoiceSound): number[] {
+function waveSeed(v: VoiceSound | LeadVoiceSound): number[] {
   const vals = [v.level, ...Object.values(v.synthParams), v.filter.resonance, v.sends.reverb, v.sends.delay];
   return Array.from({ length: 16 }, (_, i) => {
     const n = vals[i % vals.length];
@@ -52,7 +52,13 @@ function PresetRow({ item, catalog }: { item: LoadedPreset; catalog: LoadedPrese
   const { preset, source } = item;
   const bpm = preset.category === 'pattern' ? String(preset.pattern.bpm) : '—';
   const voiceForWave =
-    preset.category === 'kit' ? preset.voices.kick : preset.category === 'bass' ? preset.voice : null;
+    preset.category === 'kit'
+      ? preset.voices.kick
+      : preset.category === 'bass'
+        ? preset.voice
+        : preset.category === 'lead'
+          ? preset.voice
+          : null;
   return (
     <div className="group rounded-xl border transition-colors p-2.5 cursor-pointer bg-elevated border-edge hover:border-acid/40">
       <div className="flex items-center gap-3">

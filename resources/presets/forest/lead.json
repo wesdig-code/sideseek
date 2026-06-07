@@ -1,0 +1,12 @@
+{
+  "id": "forest-psy-lead",
+  "name": "Psy Lead",
+  "subGenre": "forest",
+  "category": "lead",
+  "voice": {
+    "synthParams": { "cutoff": 0.5, "reso": 0.55, "detune": 0.4, "release": 0.2 },
+    "level": 0.68,
+    "filter": { "type": "lp", "cutoff": 3500, "resonance": 0.45 },
+    "sends": { "reverb": 0.3, "delay": 0.35 }
+  }
+}

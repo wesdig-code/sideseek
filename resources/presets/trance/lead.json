@@ -1,0 +1,12 @@
+{
+  "id": "trance-supersaw-lead",
+  "name": "Supersaw Lead",
+  "subGenre": "trance",
+  "category": "lead",
+  "voice": {
+    "synthParams": { "cutoff": 0.78, "reso": 0.25, "detune": 0.85, "release": 0.45 },
+    "level": 0.7,
+    "filter": { "type": "lp", "cutoff": 7000, "resonance": 0.2 },
+    "sends": { "reverb": 0.45, "delay": 0.3 }
+  }
+}
