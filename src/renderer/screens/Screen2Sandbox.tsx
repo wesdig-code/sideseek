@@ -18,12 +18,9 @@ const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = 
   bass: { name: 'BASS', color: ACID, synth: 'acid 303' },
 };
 
-const ROLE_PRESETS: Record<Role, string> = {
-  kick: 'Industrial 909',
-  clap: 'Analog Clap',
-  hat:  'Closed Tin',
-  bass: 'Acid 303',
-};
+// Libellé affiché dans la dropdown tant qu'aucun preset n'a été explicitement chargé
+// (le son courant est alors celui par défaut de l'instrument, pas un preset nommé).
+const DEFAULT_PRESET_LABEL = 'Défaut';
 
 /* ---- Presets de swing (groove) — repères pour débuter ----
    Le swing retarde un pas sur deux : 0 % = droit/mécanique, plus on monte plus ça « balance ».
@@ -256,8 +253,9 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
   // Sons disponibles pour cette piste (kits pour kick/clap/hat, presets bass pour bass).
   const options = useMemo(() => voiceOptionsForRole(presets ?? [], track.role), [presets, track.role]);
   // La piste ne stocke que des paramètres (pas la référence du preset) → on mémorise
-  // localement le dernier son choisi pour l'afficher (défaut : libellé indicatif).
-  const [selected, setSelected] = useState<string>(ROLE_PRESETS[track.role]);
+  // localement le dernier preset choisi pour l'afficher. Au départ aucun preset n'est
+  // sélectionné (le son initial est celui par défaut de l'instrument) → libellé neutre.
+  const [selected, setSelected] = useState<string>(DEFAULT_PRESET_LABEL);
   const onSelectVoice = (id: string) => {
     const opt = options.find((o) => o.id === id);
     if (!opt) return;
@@ -270,8 +268,10 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
       {/* header */}
       <div className="flex items-center gap-2.5">
         <span className="w-1.5 h-7 rounded-full" style={{ background: meta.color, boxShadow: `0 0 8px ${meta.color}88` }} />
-        <div className="flex-1 min-w-0">
-          <div className="font-mono text-[14px] font-semibold tracking-wide leading-none">{meta.name}</div>
+        <div className="flex-1 min-w-0 leading-none">
+          <div className="font-mono text-[14px] font-semibold tracking-wide">{meta.name}</div>
+          {/* libellé instrument (moteur de synthèse), distinct du preset choisi dans la dropdown */}
+          <div className="font-mono text-[10px] mt-1 text-muted truncate">{meta.synth}</div>
         </div>
         <div className="flex gap-1">
           <button
