@@ -11,6 +11,10 @@ describe('parsePitch', () => {
     expect(parsePitch('C')).toBeNull();
     expect(parsePitch('Db4')).toBeNull(); // on n'utilise que les dièses
   });
+  it('accepte une octave négative ou à deux chiffres', () => {
+    expect(parsePitch('C-1')).toEqual({ pc: 0, octave: -1 });
+    expect(parsePitch('C10')).toEqual({ pc: 0, octave: 10 });
+  });
 });
 
 describe('isInScale', () => {
@@ -23,6 +27,11 @@ describe('isInScale', () => {
   it('tient compte de la tonique', () => {
     expect(isInScale('A4', { root: 'A', scale: 'minor' })).toBe(true);
     expect(isInScale('A#4', { root: 'A', scale: 'minor' })).toBe(false);
+  });
+  it('Do majeur : B in, A# out', () => {
+    const key = { root: 'C', scale: 'major' } as const;
+    expect(isInScale('B4', key)).toBe(true);
+    expect(isInScale('A#4', key)).toBe(false);
   });
 });
 

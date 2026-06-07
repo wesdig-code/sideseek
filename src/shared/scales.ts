@@ -19,7 +19,7 @@ const PITCH_CLASS: Record<string, number> = {
 
 /** Parse une hauteur type 'C#4' → { pc, octave } ; null si invalide (dièses seulement). */
 export function parsePitch(pitch: string): { pc: number; octave: number } | null {
-  const m = /^([A-G]#?)(-?\d)$/.exec(pitch);
+  const m = /^([A-G]#?)(-?\d+)$/.exec(pitch);
   if (!m) return null;
   const pc = PITCH_CLASS[m[1]];
   if (pc === undefined) return null;
