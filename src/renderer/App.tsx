@@ -11,7 +11,7 @@ import { useAudioEngine } from './audio/useAudioEngine';
 import { useProjectPersistence } from './projects/useProjectPersistence';
 
 export default function App() {
-  const { play, stop, audition } = useAudioEngine();
+  const { play, stop, audition, auditionLead } = useAudioEngine();
   useProjectPersistence();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useState(true);
@@ -35,7 +35,7 @@ export default function App() {
           </div>
         )}
         <div className="flex-1 min-w-0">
-          <Screen2Sandbox audition={audition} />
+          <Screen2Sandbox audition={audition} auditionLead={auditionLead} />
         </div>
         {rightOpen && (
           <div className="w-[400px] shrink-0 border-l border-edge overflow-hidden">

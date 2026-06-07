@@ -1,5 +1,5 @@
 // ÉCRAN 2 — Sandbox en détail. Câblée au store Zustand (M1b). Audio câblé (M2b).
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { ACID, MAGENTA } from '../theme';
 import { IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
@@ -9,6 +9,7 @@ import type { Role } from '../../shared/schema';
 import type { LoadedPreset } from '../../shared/preset-schema';
 import { useVoiceCatalog } from '../presets/useVoiceCatalog';
 import { voiceOptionsForRole } from '../presets/voiceOptions';
+import { MelodyEditor } from '../components/MelodyEditor';
 
 /* ---- Maps rôle → affichage ---- */
 const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = {
@@ -68,8 +69,8 @@ const SYNTH_HINTS: Record<Role, Record<string, string>> = {
   },
 };
 
-/* ============ BARRE SANDBOX (swing · pas · sous-genre) ============ */
-function SandboxBar() {
+/* ============ BARRE SANDBOX (vue · swing · pas · sous-genre) ============ */
+function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'beat' | 'melody') => void }) {
   const swing = usePatternStore((s) => s.pattern.swing);
   const numSteps = usePatternStore((s) => s.pattern.numSteps);
   const setSwing = usePatternStore((s) => s.setSwing);
@@ -82,6 +83,26 @@ function SandboxBar() {
 
   return (
     <div className="flex items-center gap-5 px-6 h-16 rounded-2xl bg-surface border border-edge">
+      {/* toggle Beat / Mélodie */}
+      <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[12px]">
+        <button
+          onClick={() => onView('beat')}
+          aria-pressed={view === 'beat'}
+          className={`px-3 h-9 font-semibold transition ${view === 'beat' ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+        >
+          Beat
+        </button>
+        <button
+          onClick={() => onView('melody')}
+          aria-pressed={view === 'melody'}
+          className={`px-3 h-9 font-semibold transition ${view === 'melody' ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
+        >
+          Mélodie
+        </button>
+      </div>
+
+      <div className="w-px h-8 bg-edge" />
+
       {/* swing — presets de groove (les noms se passent de label ; valeur en tooltip) */}
       <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
         {SWING_PRESETS.map((p) => {
@@ -502,21 +523,30 @@ function MasterRack() {
 }
 
 /* ============ ÉCRAN ============ */
-export default function Screen2Sandbox({ audition }: { audition?: (trackIndex: number) => void } = {}) {
+export default function Screen2Sandbox(
+  { audition, auditionLead }: { audition?: (trackIndex: number) => void; auditionLead?: (notes: string[]) => void } = {},
+) {
   const tracks = usePatternStore((s) => s.pattern.tracks);
   const presets = useVoiceCatalog();
+  const [view, setView] = useState<'beat' | 'melody'>('beat');
 
   return (
     <div className="h-full overflow-y-auto dotgrid">
       <div className="max-w-[1180px] mx-auto px-8 py-6 flex flex-col gap-5">
-        <SandboxBar />
-        <StepGrid audition={audition} />
-        <div className="flex gap-5 items-stretch">
-          {tracks.map((t, i) => (
-            <TrackPanel key={t.role} trackIndex={i} presets={presets} />
-          ))}
-        </div>
-        <MasterRack />
+        <SandboxBar view={view} onView={setView} />
+        {view === 'beat' ? (
+          <>
+            <StepGrid audition={audition} />
+            <div className="flex gap-5 items-stretch">
+              {tracks.map((t, i) => (
+                <TrackPanel key={t.role} trackIndex={i} presets={presets} />
+              ))}
+            </div>
+            <MasterRack />
+          </>
+        ) : (
+          <MelodyEditor auditionLead={auditionLead} />
+        )}
       </div>
     </div>
   );

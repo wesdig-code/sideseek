@@ -60,4 +60,14 @@ describe('Screen2Sandbox / SandboxBar', () => {
     fireEvent.click(screen.getByText('Shuffle'));
     expect(usePatternStore.getState().pattern.swing).toBe(0.5);
   });
+
+  it('bascule entre vue Beat et vue Mélodie', () => {
+    render(<Screen2Sandbox />);
+    // Vue Beat par défaut : la grille (label KICK) est visible (peut apparaître plusieurs fois).
+    expect(screen.getAllByText('KICK').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /Mélodie/i }));
+    // Vue Mélodie : sélecteur de gamme visible, grille masquée.
+    expect(screen.getByLabelText(/Tonalité/i)).toBeInTheDocument();
+    expect(screen.queryByText('KICK')).not.toBeInTheDocument();
+  });
 });

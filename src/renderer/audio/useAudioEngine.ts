@@ -52,5 +52,12 @@ export function useAudioEngine() {
       .catch((err) => console.error('AudioEngine: échec audition', err));
   };
 
-  return { play, stop, audition };
+  // Audition du lead (preview au clic sur une touche/cellule du piano-roll).
+  const auditionLead = (notes: string[]) => {
+    engineRef.current
+      ?.auditionLead(notes)
+      .catch((err) => console.error('AudioEngine: échec audition lead', err));
+  };
+
+  return { play, stop, audition, auditionLead };
 }

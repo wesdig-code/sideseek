@@ -1,0 +1,162 @@
+import { useEffect, useMemo } from 'react';
+import { ACID } from '../theme';
+import { Knob, Fader, PresetSelect } from './primitives';
+import { PianoRoll } from './PianoRoll';
+import { usePatternStore } from '../store/pattern-store';
+import { LEAD_PARAM_KEYS } from '../../shared/schema';
+import { ROOT_NAMES, SCALE_NAMES, type RootName, type ScaleName } from '../../shared/scales';
+import { useVoiceCatalog } from '../presets/useVoiceCatalog';
+import { leadVoiceOptions } from '../presets/voiceOptions';
+
+const LEAD_LABELS: Record<string, string> = {
+  cutoff: 'Cutoff',
+  reso: 'Reso',
+  detune: 'Detune',
+  release: 'Release',
+};
+const LEAD_HINTS: Record<string, string> = {
+  cutoff: 'Ouverture du filtre — étouffé ↔ brillant',
+  reso: 'Résonance du filtre',
+  detune: 'Épaisseur supersaw (désaccord des oscillateurs)',
+  release: 'Longueur de la queue de note',
+};
+
+export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]) => void }) {
+  const ensureLead = usePatternStore((s) => s.ensureLead);
+  useEffect(() => { ensureLead(); }, [ensureLead]);
+
+  const lead = usePatternStore((s) => s.pattern.lead);
+  const numSteps = usePatternStore((s) => s.pattern.numSteps);
+  const currentStep = usePatternStore((s) => s.currentStep);
+  const setLeadNote = usePatternStore((s) => s.setLeadNote);
+  const setLeadKey = usePatternStore((s) => s.setLeadKey);
+  const setLeadParam = usePatternStore((s) => s.setLeadParam);
+  const setLeadLevel = usePatternStore((s) => s.setLeadLevel);
+  const toggleLeadMute = usePatternStore((s) => s.toggleLeadMute);
+  const toggleSolo = usePatternStore((s) => s.toggleSolo);
+  const setLeadSend = usePatternStore((s) => s.setLeadSend);
+  const soloed = usePatternStore((s) => s.soloed[4]);
+  const applyLeadSound = usePatternStore((s) => s.applyLeadSound);
+  const selectedLeadPreset = usePatternStore((s) => s.selectedLeadPreset);
+
+  const presets = useVoiceCatalog();
+  const options = useMemo(() => leadVoiceOptions(presets ?? []), [presets]);
+  const selectedName = options.find((o) => o.id === selectedLeadPreset)?.name ?? 'Défaut';
+
+  if (!lead) return null; // ensureLead l'initialise au montage
+
+  return (
+    <div className="flex flex-col gap-5">
+      {/* barre tonalité / gamme + preset */}
+      <div className="flex items-center gap-4 px-5 h-16 rounded-2xl bg-surface border border-edge">
+        <label className="flex items-center gap-2 text-[12px] text-muted">
+          <span className="uppercase tracking-wide text-[10px]" aria-hidden>Tonalité</span>
+          <select
+            aria-label="Tonalité"
+            value={lead.key.root}
+            onChange={(e) => setLeadKey(e.target.value as RootName, lead.key.scale)}
+            className="bg-deep border border-edge rounded px-2 h-8 text-txt font-mono text-[12px]"
+          >
+            {ROOT_NAMES.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-[12px] text-muted">
+          <span className="uppercase tracking-wide text-[10px]" aria-hidden>Gamme</span>
+          <select
+            aria-label="Gamme"
+            value={lead.key.scale}
+            onChange={(e) => setLeadKey(lead.key.root, e.target.value as ScaleName)}
+            className="bg-deep border border-edge rounded px-2 h-8 text-txt font-mono text-[12px]"
+          >
+            {SCALE_NAMES.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
+          </select>
+        </label>
+        <div className="flex-1" />
+        <div className="w-48">
+          <PresetSelect
+            value={selectedName}
+            color={ACID}
+            options={options.map((o) => ({ id: o.id, name: o.name }))}
+            onSelect={(id) => {
+              const o = options.find((x) => x.id === id);
+              if (o) applyLeadSound(o.voice, o.id);
+            }}
+          />
+        </div>
+      </div>
+
+      {/* piano-roll */}
+      <PianoRoll
+        numSteps={numSteps}
+        currentStep={currentStep}
+        notes={lead.notes}
+        keyInfo={lead.key}
+        onToggle={setLeadNote}
+        onAudition={(pitch) => auditionLead?.([pitch])}
+      />
+
+      {/* panneau synthé lead */}
+      <div className="rounded-2xl bg-surface border border-edge p-5 flex items-center gap-6">
+        <div className="flex items-center gap-2.5">
+          <span className="w-1.5 h-7 rounded-full" style={{ background: ACID, boxShadow: `0 0 8px ${ACID}88` }} />
+          <div className="font-mono text-[14px] font-semibold tracking-wide">LEAD</div>
+          <div className="flex gap-1 ml-1">
+            <button
+              onClick={toggleLeadMute}
+              aria-label={lead.muted ? 'Réactiver LEAD' : 'Couper LEAD'}
+              aria-pressed={lead.muted}
+              className={
+                'w-6 h-6 rounded text-[10px] font-mono grid place-items-center border transition ' +
+                (lead.muted
+                  ? 'bg-magenta/20 border-magenta/50 text-magenta'
+                  : 'bg-deep border-edge text-muted hover:text-txt')
+              }
+            >
+              M
+            </button>
+            <button
+              onClick={() => toggleSolo(4)}
+              aria-label={soloed ? 'Désactiver le solo LEAD' : 'Mettre LEAD en solo'}
+              aria-pressed={soloed}
+              className={
+                'w-6 h-6 rounded text-[10px] font-mono grid place-items-center border transition ' +
+                (soloed
+                  ? 'bg-acid/20 border-acid/50 text-acid'
+                  : 'bg-deep border-edge text-muted hover:text-acid')
+              }
+            >
+              S
+            </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-x-3">
+          {LEAD_PARAM_KEYS.map((key) => (
+            <Knob
+              key={key}
+              value={lead.synthParams[key] ?? 0.5}
+              label={LEAD_LABELS[key]}
+              hint={LEAD_HINTS[key]}
+              display={`${Math.round((lead.synthParams[key] ?? 0.5) * 100)}%`}
+              size={50}
+              color={ACID}
+              onChange={(v) => setLeadParam(key, v)}
+            />
+          ))}
+        </div>
+        <div className="flex items-end gap-3 ml-auto">
+          <Fader value={lead.sends.reverb} label="Rev" height={58} onChange={(v) => setLeadSend('reverb', v)} />
+          <Fader value={lead.sends.delay} label="Dly" height={58} onChange={(v) => setLeadSend('delay', v)} />
+          <Knob
+            value={lead.level}
+            label="Vol"
+            hint="Volume du lead"
+            display={`${Math.round(-12 + lead.level * 12)} dB`}
+            size={50}
+            color={ACID}
+            onChange={setLeadLevel}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
