@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { PianoRoll } from './PianoRoll';
 
 afterEach(cleanup);
-import { PianoRoll } from './PianoRoll';
 
 const baseProps = {
   numSteps: 16 as const,

@@ -49,8 +49,8 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
     <div className="flex flex-col gap-5">
       {/* barre tonalité / gamme + preset */}
       <div className="flex items-center gap-4 px-5 h-16 rounded-2xl bg-surface border border-edge">
-        <label className="flex items-center gap-2 text-[12px] text-muted">
-          <span className="uppercase tracking-wide text-[10px]" aria-hidden>Tonalité</span>
+        <div className="flex items-center gap-2 text-[12px] text-muted">
+          <span className="uppercase tracking-wide text-[10px]">Tonalité</span>
           <select
             aria-label="Tonalité"
             value={lead.key.root}
@@ -59,9 +59,9 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           >
             {ROOT_NAMES.map((r) => <option key={r} value={r}>{r}</option>)}
           </select>
-        </label>
-        <label className="flex items-center gap-2 text-[12px] text-muted">
-          <span className="uppercase tracking-wide text-[10px]" aria-hidden>Gamme</span>
+        </div>
+        <div className="flex items-center gap-2 text-[12px] text-muted">
+          <span className="uppercase tracking-wide text-[10px]">Gamme</span>
           <select
             aria-label="Gamme"
             value={lead.key.scale}
@@ -70,7 +70,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           >
             {SCALE_NAMES.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
           </select>
-        </label>
+        </div>
         <div className="flex-1" />
         <div className="w-48">
           <PresetSelect
@@ -93,6 +93,8 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
         keyInfo={lead.key}
         onToggle={setLeadNote}
         onAudition={(pitch) => auditionLead?.([pitch])}
+        lowOctave={2}
+        highOctave={6}
       />
 
       {/* panneau synthé lead */}

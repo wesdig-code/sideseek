@@ -15,7 +15,7 @@ export const TOOLS: ToolDef[] = [
       "de longueur = numSteps, et un objet synthParams qui DOIT contenir EXACTEMENT les clés du " +
       `rôle (valeurs 0-1) — ${synthKeysDoc}. Toute clé manquante ou en trop fait échouer le chargement. ` +
       'Le pattern peut aussi inclure un champ optionnel "lead" (piste mélodique polyphonique) : ' +
-      'notes (tableau de longueur numSteps, chaque case = liste de hauteurs type "C4","D#4"…, [] = silence), ' +
+      'notes (tableau de longueur numSteps, chaque case = liste de hauteurs (dièses uniquement, ex. "C4","D#4" ; octaves C2–C6), [] = silence), ' +
       'velocities (longueur numSteps), key { root, scale }, synthParams (cutoff, reso, detune, release), ' +
       'level, filter, sends. Mettre lead à null si pas de mélodie.',
     inputSchema: { type: 'object', additionalProperties: true },
