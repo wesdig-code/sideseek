@@ -9,6 +9,13 @@ export interface Voice {
   dispose: () => void;
 }
 
+export interface LeadVoice {
+  out: Tone.ToneAudioNode;
+  triggerChord: (notes: string[], time: number, velocity: number) => void;
+  setParam: (key: string, value: number) => void;
+  dispose: () => void;
+}
+
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function createVoice(role: Role): Voice {
@@ -133,4 +140,29 @@ export function createVoice(role: Role): Voice {
       };
     }
   }
+}
+
+export function createLeadVoice(): LeadVoice {
+  // PolySynth de Synth fatsawtooth → accords ; filtre LP en aval pour cutoff/reso.
+  const synth = new Tone.PolySynth(Tone.Synth, {
+    oscillator: { type: 'fatsawtooth', spread: 20, count: 3 },
+    envelope: { attack: 0.02, decay: 0.2, sustain: 0.6, release: 0.4 },
+  } as Parameters<typeof Tone.PolySynth.prototype.set>[0]);
+  const filter = new Tone.Filter(4000, 'lowpass');
+  synth.connect(filter);
+  return {
+    out: filter,
+    triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '16n', time, vel),
+    setParam: (key, v) => {
+      if (key === 'cutoff') filter.frequency.value = lerp(200, 12000, v);
+      if (key === 'reso') filter.Q.value = lerp(0.5, 8, v);
+      // detune → largeur supersaw (spread des oscillateurs, en cents)
+      if (key === 'detune') synth.set({ oscillator: { type: 'fatsawtooth', spread: lerp(0, 60, v) } });
+      if (key === 'release') synth.set({ envelope: { release: lerp(0.05, 1.5, v) } });
+    },
+    dispose: () => {
+      synth.dispose();
+      filter.dispose();
+    },
+  };
 }
