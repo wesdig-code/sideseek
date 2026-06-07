@@ -24,3 +24,17 @@ export function kickTriggers(pattern: Pattern): number[] {
   const kick = pattern.tracks.find((t) => t.role === 'kick') ?? pattern.tracks[0];
   return kick.steps.map((on, i) => (on ? i : -1)).filter((i) => i >= 0);
 }
+
+export interface LeadEvent {
+  notes: string[];
+  velocity: number;
+}
+
+/** Notes du lead au pas donné (null si pas de lead ou pas vide). */
+export function leadEventsAt(pattern: Pattern, step: number): LeadEvent | null {
+  const lead = pattern.lead;
+  if (!lead) return null;
+  const notes = lead.notes[step];
+  if (!notes || notes.length === 0) return null;
+  return { notes, velocity: lead.velocities[step] ?? 0.8 };
+}
