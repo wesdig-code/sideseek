@@ -260,9 +260,11 @@ export const usePatternStore = create<PatternState>((set) => ({
       pattern: withLead(s.pattern, (l) => ({
         ...l,
         voiceType,
-        // Les clés de synthParams dépendent du timbre → on repart des defaults du nouveau.
+        // Les clés de synthParams dépendent du timbre → on repart des defaults du nouveau
+        // (notes/key/level/filter/sends préservés).
         synthParams: Object.fromEntries(LEAD_PARAM_KEYS[voiceType].map((k) => [k, 0.5])),
       })),
+      selectedLeadPreset: null,
     })),
 
   setLeadLevel: (v) =>

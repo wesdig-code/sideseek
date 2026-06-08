@@ -233,10 +233,17 @@ describe('pattern-store — lead', () => {
 
   it('setLeadVoiceType change le timbre et réinitialise les params aux clés du timbre', () => {
     usePatternStore.getState().ensureLead();
+    usePatternStore.getState().setLeadNote(0, 'C4', true);
+    usePatternStore.getState().applyLeadSound(
+      { voiceType: 'supersaw', synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 }, level: 0.8, filter: { type: 'lp', cutoff: 4000, resonance: 0.2 }, sends: { reverb: 0.2, delay: 0.1 } },
+      'old-preset',
+    );
     usePatternStore.getState().setLeadVoiceType('fmPiano');
     const lead = usePatternStore.getState().pattern.lead!;
     expect(lead.voiceType).toBe('fmPiano');
     expect(Object.keys(lead.synthParams).sort()).toEqual(['bell', 'brightness', 'cutoff', 'release']);
+    expect(lead.notes[0]).toContain('C4'); // les notes survivent au changement de timbre
+    expect(usePatternStore.getState().selectedLeadPreset).toBeNull(); // preset obsolète effacé
     expect(PatternSchema.safeParse(usePatternStore.getState().pattern).success).toBe(true);
   });
 
