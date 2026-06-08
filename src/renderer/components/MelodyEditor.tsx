@@ -132,7 +132,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           </div>
         </div>
         <div className="grid grid-cols-4 gap-x-3">
-          {LEAD_PARAM_KEYS.map((key) => (
+          {LEAD_PARAM_KEYS[lead.voiceType].map((key) => (
             <Knob
               key={key}
               value={lead.synthParams[key] ?? 0.5}

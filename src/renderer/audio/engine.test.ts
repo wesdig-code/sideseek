@@ -220,6 +220,7 @@ describe('AudioEngine — lead', () => {
       notes: Array.from({ length: 16 }, (_, i) => (i === step ? notes : [])),
       velocities: Array(16).fill(0.8),
       key: { root: 'C', scale: 'minor' },
+      voiceType: 'supersaw' as const,
       synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 },
       level: 0.7, muted: false,
       filter: { type: 'lp', cutoff: 4000, resonance: 0.2 },

@@ -11,7 +11,14 @@ export const SYNTH_PARAM_KEYS = {
   bass: ['cutoff', 'reso', 'glide', 'env'],
 } as const satisfies Record<Role, readonly string[]>;
 
-export const LEAD_PARAM_KEYS = ['cutoff', 'reso', 'detune', 'release'] as const;
+export const LEAD_VOICE_TYPES = ['supersaw', 'fmPiano', 'soft'] as const;
+export type LeadVoiceType = (typeof LEAD_VOICE_TYPES)[number];
+
+export const LEAD_PARAM_KEYS = {
+  supersaw: ['cutoff', 'reso', 'detune', 'release'],
+  fmPiano: ['cutoff', 'brightness', 'bell', 'release'],
+  soft: ['cutoff', 'reso', 'attack', 'release'],
+} as const satisfies Record<LeadVoiceType, readonly string[]>;
 
 /**
  * Valide dans un superRefine que les clés de synthParams correspondent EXACTEMENT
@@ -73,6 +80,7 @@ export const LeadTrackSchema = z
     notes: z.array(z.array(z.string())),
     velocities: z.array(z.number().min(0).max(1)),
     key: z.object({ root: z.enum(ROOT_NAMES), scale: z.enum(SCALE_NAMES) }),
+    voiceType: z.enum(LEAD_VOICE_TYPES).default('supersaw'),
     synthParams: z.record(z.string(), z.number().min(0).max(1)),
     level: z.number().min(0).max(1),
     muted: z.boolean().default(false),
@@ -94,7 +102,7 @@ export const LeadTrackSchema = z
         }
       }
     }
-    validateSynthParamKeys(ctx, l.synthParams, LEAD_PARAM_KEYS, 'lead');
+    validateSynthParamKeys(ctx, l.synthParams, LEAD_PARAM_KEYS[l.voiceType], 'lead');
   });
 
 export const PatternSchema = z
@@ -149,7 +157,8 @@ export function makeEmptyLead(numSteps: 16 | 32): LeadTrack {
     notes: Array.from({ length: numSteps }, () => [] as string[]),
     velocities: Array(numSteps).fill(0.8) as number[],
     key: { root: 'C' as const, scale: 'minor' as const },
-    synthParams: Object.fromEntries(LEAD_PARAM_KEYS.map((k) => [k, 0.5])),
+    voiceType: 'supersaw',
+    synthParams: Object.fromEntries(LEAD_PARAM_KEYS.supersaw.map((k) => [k, 0.5])),
     level: 0.8,
     muted: false,
     filter: { type: 'lp' as const, cutoff: 4000, resonance: 0.2 },
