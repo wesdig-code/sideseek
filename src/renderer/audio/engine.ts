@@ -90,7 +90,7 @@ export class AudioEngine {
     });
 
     // Voix lead polyphonique : voice → filtre → gain → duck (sidechainée comme les non-kick).
-    this.leadVoice = createLeadVoice();
+    this.leadVoice = createLeadVoice('supersaw');
     this.leadFilter = new Tone.Filter(20000, 'lowpass');
     this.leadGain = new Tone.Gain(0.8);
     this.leadVoice.out.connect(this.leadFilter);
