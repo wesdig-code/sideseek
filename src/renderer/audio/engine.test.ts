@@ -6,6 +6,7 @@ const reverbInstances: any[] = [];
 const delayInstances: any[] = [];
 const triggers: any[] = [];
 const polyTriggers: any[] = [];
+const polyInstances: any[] = [];
 vi.mock('tone', () => {
   const nodeBase = () => ({ connect: vi.fn().mockReturnThis(), dispose: vi.fn(), chain: vi.fn() });
   class Sequence {
@@ -70,11 +71,15 @@ vi.mock('tone', () => {
   class Synth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
   }
+  class FMSynth {
+    connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
+  }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     set = vi.fn();
     triggerAttackRelease = vi.fn((...a: any[]) => polyTriggers.push(a));
-    constructor(..._args: any[]) {}
+    voiceClass: any;
+    constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
   const Transport = { bpm: { value: 120 }, swing: 0, swingSubdivision: '16n', start: vi.fn(), stop: vi.fn(), position: 0 };
   return {
@@ -89,6 +94,7 @@ vi.mock('tone', () => {
     NoiseSynth,
     MonoSynth,
     Synth,
+    FMSynth,
     PolySynth,
     Filter,
     Panner,
@@ -100,6 +106,7 @@ vi.mock('tone', () => {
 
 import { AudioEngine } from './engine';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
+import { makeEmptyLead } from '../../shared/schema';
 
 beforeEach(() => {
   vi.clearAllMocks(); // remet à zéro les compteurs d'appels (ex. Transport.start) — garde les implémentations
@@ -109,6 +116,7 @@ beforeEach(() => {
   delayInstances.length = 0;
   triggers.length = 0;
   polyTriggers.length = 0;
+  polyInstances.length = 0;
 });
 
 describe('AudioEngine', () => {
@@ -267,5 +275,32 @@ describe('AudioEngine — lead', () => {
     engine.applyPattern(withLead([], 0));
     expect(gainInstances[14].gain.value).toBe(0.7); // lead audible
     expect(gainInstances[2].gain.value).toBe(0); // kick coupé
+  });
+
+  it('hot-swap la voix lead quand le voiceType change', async () => {
+    const Tone = await import('tone');
+    const engine = new AudioEngine();
+    await engine.start();
+    // build() crée la voix lead supersaw → 1 PolySynth (les drums n'en utilisent pas)
+    expect(polyInstances).toHaveLength(1);
+    expect(polyInstances[0].voiceClass).toBe((Tone as any).Synth);
+
+    const lead = makeEmptyLead(16);
+    const fmLead = { ...lead, voiceType: 'fmPiano' as const, synthParams: { cutoff: 0.5, brightness: 0.5, bell: 0.5, release: 0.5 } };
+    engine.applyPattern({ ...INITIAL_PATTERN, lead: fmLead });
+
+    // ancienne voix disposée, nouvelle voix FMSynth créée et reconnectée
+    expect(polyInstances[0].dispose).toHaveBeenCalled();
+    expect(polyInstances).toHaveLength(2);
+    expect(polyInstances[1].voiceClass).toBe((Tone as any).FMSynth);
+    expect(polyInstances[1].connect).toHaveBeenCalled();
+  });
+
+  it('ne recrée pas la voix lead si le voiceType est inchangé', async () => {
+    const lead = makeEmptyLead(16); // supersaw
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern({ ...INITIAL_PATTERN, lead });
+    expect(polyInstances).toHaveLength(1); // pas de recréation
   });
 });
