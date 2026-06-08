@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import type { Pattern, Role, Track, LeadTrack } from '../../shared/schema';
-import { makeEmptyLead } from '../../shared/schema';
+import type { Pattern, Role, Track, LeadTrack, LeadVoiceType } from '../../shared/schema';
+import { makeEmptyLead, LEAD_PARAM_KEYS } from '../../shared/schema';
 import type { RootName, ScaleName } from '../../shared/scales';
 import type { VoiceSound, LeadVoiceSound } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from './initial-pattern';
@@ -54,6 +54,7 @@ interface PatternState {
   setLeadVelocity: (step: number, v: number) => void;
   setLeadKey: (root: RootName, scale: ScaleName) => void;
   setLeadParam: (key: string, v: number) => void;
+  setLeadVoiceType: (voiceType: LeadVoiceType) => void;
   setLeadLevel: (v: number) => void;
   toggleLeadMute: () => void;
   setLeadFilter: (patch: Partial<LeadTrack['filter']>) => void;
@@ -254,6 +255,18 @@ export const usePatternStore = create<PatternState>((set) => ({
       pattern: withLead(s.pattern, (l) => ({ ...l, synthParams: { ...l.synthParams, [key]: clamp(v, 0, 1) } })),
     })),
 
+  setLeadVoiceType: (voiceType) =>
+    set((s) => ({
+      pattern: withLead(s.pattern, (l) => ({
+        ...l,
+        voiceType,
+        // Les clés de synthParams dépendent du timbre → on repart des defaults du nouveau
+        // (notes/key/level/filter/sends préservés).
+        synthParams: Object.fromEntries(LEAD_PARAM_KEYS[voiceType].map((k) => [k, 0.5])),
+      })),
+      selectedLeadPreset: null,
+    })),
+
   setLeadLevel: (v) =>
     set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, level: clamp(v, 0, 1) })) })),
 
@@ -270,6 +283,7 @@ export const usePatternStore = create<PatternState>((set) => ({
     set((s) => ({
       pattern: withLead(s.pattern, (l) => ({
         ...l,
+        voiceType: sound.voiceType,
         synthParams: { ...sound.synthParams },
         level: sound.level,
         filter: { ...sound.filter },

@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { Pattern } from '../../shared/schema';
+import type { Pattern, LeadVoiceType } from '../../shared/schema';
 import { ROLES } from '../../shared/schema';
 import { createVoice, createLeadVoice, type Voice, type LeadVoice } from './voices';
 import { stepEvents, leadEventsAt } from './scheduling';
@@ -11,6 +11,7 @@ export class AudioEngine {
   private sendReverb: Tone.Gain[] = [];
   private sendDelay: Tone.Gain[] = [];
   private leadVoice!: LeadVoice;
+  private leadVoiceType: LeadVoiceType = 'supersaw';
   private leadFilter!: Tone.Filter;
   private leadGain!: Tone.Gain;
   private leadSendReverb!: Tone.Gain;
@@ -90,7 +91,7 @@ export class AudioEngine {
     });
 
     // Voix lead polyphonique : voice → filtre → gain → duck (sidechainée comme les non-kick).
-    this.leadVoice = createLeadVoice();
+    this.leadVoice = createLeadVoice('supersaw');
     this.leadFilter = new Tone.Filter(20000, 'lowpass');
     this.leadGain = new Tone.Gain(0.8);
     this.leadVoice.out.connect(this.leadFilter);
@@ -187,6 +188,15 @@ export class AudioEngine {
 
     if (pattern.lead) {
       const l = pattern.lead;
+      if (l.voiceType !== this.leadVoiceType) {
+        // dispose() coupe les connexions sortantes du filtre interne de la voix
+        // (Tone.ToneAudioNode.dispose → output.disconnect()), donc l'arête
+        // ancienne-voix → leadFilter est retirée implicitement avant la reconnexion.
+        this.leadVoice.dispose();
+        this.leadVoice = createLeadVoice(l.voiceType);
+        this.leadVoice.out.connect(this.leadFilter);
+        this.leadVoiceType = l.voiceType;
+      }
       Object.entries(l.synthParams).forEach(([k, v]) => this.leadVoice.setParam(k, v));
       this.leadSendReverb.gain.value = l.sends.reverb;
       this.leadSendDelay.gain.value = l.sends.delay;

@@ -27,7 +27,7 @@ export function serializeSnapshot(p: Pattern): string {
             ? 'filtre off'
             : `filtre ${lead.filter.type} ${Math.round(lead.filter.cutoff)}Hz`;
         const mute = lead.muted ? ' [MUET]' : '';
-        return `  lead${mute} (${lead.key.root} ${lead.key.scale}): ${steps || '∅'} | ${params} | ${filt} | rev=${lead.sends.reverb.toFixed(2)} dly=${lead.sends.delay.toFixed(2)} lvl=${lead.level.toFixed(2)}`;
+        return `  lead${mute} (${lead.key.root} ${lead.key.scale}, ${lead.voiceType}): ${steps || '∅'} | ${params} | ${filt} | rev=${lead.sends.reverb.toFixed(2)} dly=${lead.sends.delay.toFixed(2)} lvl=${lead.level.toFixed(2)}`;
       })();
   return [
     `${p.subGenre} · ${p.bpm} BPM · swing ${p.swing.toFixed(2)} · ${p.numSteps} pas`,

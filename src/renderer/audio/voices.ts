@@ -1,5 +1,5 @@
 import * as Tone from 'tone';
-import type { Role } from '../../shared/schema';
+import type { Role, LeadVoiceType } from '../../shared/schema';
 
 export interface Voice {
   /** Nœud de sortie de la voix (à connecter au filtre de piste). */
@@ -142,27 +142,82 @@ export function createVoice(role: Role): Voice {
   }
 }
 
-export function createLeadVoice(): LeadVoice {
-  // PolySynth de Synth fatsawtooth → accords ; filtre LP en aval pour cutoff/reso.
+function createSupersaw(): LeadVoice {
+  // Supersaw adouci : cutoff plafonné plus bas et résonance réduite par rapport à l'ancien
+  // patch (qui montait à 12 kHz / Q 8) — c'est ce qui le rendait strident.
   const synth = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'fatsawtooth', spread: 20, count: 3 },
-    envelope: { attack: 0.02, decay: 0.2, sustain: 0.6, release: 0.4 },
+    envelope: { attack: 0.02, decay: 0.2, sustain: 0.5, release: 0.4 },
   } as Parameters<typeof Tone.PolySynth.prototype.set>[0]);
-  const filter = new Tone.Filter(4000, 'lowpass');
+  const filter = new Tone.Filter(2200, 'lowpass');
   synth.connect(filter);
   return {
     out: filter,
     triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '16n', time, vel),
     setParam: (key, v) => {
-      if (key === 'cutoff') filter.frequency.value = lerp(200, 12000, v);
-      if (key === 'reso') filter.Q.value = lerp(0.5, 8, v);
-      // detune → largeur supersaw (spread des oscillateurs, en cents)
+      if (key === 'cutoff') filter.frequency.value = lerp(200, 9000, v);
+      if (key === 'reso') filter.Q.value = lerp(0.5, 5, v);
       if (key === 'detune') synth.set({ oscillator: { type: 'fatsawtooth', spread: lerp(0, 60, v) } });
       if (key === 'release') synth.set({ envelope: { release: lerp(0.05, 1.5, v) } });
     },
-    dispose: () => {
-      synth.dispose();
-      filter.dispose();
-    },
+    dispose: () => { synth.dispose(); filter.dispose(); },
   };
+}
+
+function createFmPiano(): LeadVoice {
+  // Piano électrique FM (esprit Rhodes/DX7) : enveloppe percussive, modulation sinus.
+  const synth = new Tone.PolySynth(Tone.FMSynth, {
+    harmonicity: 2,
+    modulationIndex: 8,
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.002, decay: 1.2, sustain: 0.1, release: 0.8 },
+    modulation: { type: 'sine' },
+    modulationEnvelope: { attack: 0.002, decay: 0.4, sustain: 0.1, release: 0.5 },
+  } as Parameters<typeof Tone.PolySynth.prototype.set>[0]);
+  const filter = new Tone.Filter(6000, 'lowpass');
+  synth.connect(filter);
+  return {
+    out: filter,
+    triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '8n', time, vel),
+    setParam: (key, v) => {
+      if (key === 'cutoff') filter.frequency.value = lerp(400, 12000, v);
+      if (key === 'brightness') synth.set({ modulationIndex: lerp(1, 18, v) });
+      if (key === 'bell') synth.set({ harmonicity: lerp(0.5, 4, v) });
+      if (key === 'release') synth.set({ envelope: { release: lerp(0.1, 2, v) } });
+    },
+    dispose: () => { synth.dispose(); filter.dispose(); },
+  };
+}
+
+function createSoft(): LeadVoice {
+  // Nappe/keys douce : onde triangle (peu d'harmoniques), attaque réglable.
+  const synth = new Tone.PolySynth(Tone.Synth, {
+    oscillator: { type: 'triangle' },
+    envelope: { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.6 },
+  } as Parameters<typeof Tone.PolySynth.prototype.set>[0]);
+  const filter = new Tone.Filter(3000, 'lowpass');
+  synth.connect(filter);
+  return {
+    out: filter,
+    triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '16n', time, vel),
+    setParam: (key, v) => {
+      if (key === 'cutoff') filter.frequency.value = lerp(200, 8000, v);
+      if (key === 'reso') filter.Q.value = lerp(0.5, 4, v);
+      if (key === 'attack') synth.set({ envelope: { attack: lerp(0.005, 0.4, v) } });
+      if (key === 'release') synth.set({ envelope: { release: lerp(0.1, 1.5, v) } });
+    },
+    dispose: () => { synth.dispose(); filter.dispose(); },
+  };
+}
+
+export function createLeadVoice(voiceType: LeadVoiceType): LeadVoice {
+  switch (voiceType) {
+    case 'fmPiano':
+      return createFmPiano();
+    case 'soft':
+      return createSoft();
+    case 'supersaw':
+    default:
+      return createSupersaw();
+  }
 }

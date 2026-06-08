@@ -230,4 +230,38 @@ describe('pattern-store — lead', () => {
     lead.notes[31].push('X'); // mutation locale du test
     expect(lead.notes[30]).toEqual([]); // les cases ne partagent pas la même référence
   });
+
+  it('setLeadVoiceType change le timbre et réinitialise les params aux clés du timbre', () => {
+    usePatternStore.getState().ensureLead();
+    usePatternStore.getState().setLeadNote(0, 'C4', true);
+    usePatternStore.getState().applyLeadSound(
+      { voiceType: 'supersaw', synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 }, level: 0.8, filter: { type: 'lp', cutoff: 4000, resonance: 0.2 }, sends: { reverb: 0.2, delay: 0.1 } },
+      'old-preset',
+    );
+    usePatternStore.getState().setLeadVoiceType('fmPiano');
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.voiceType).toBe('fmPiano');
+    expect(Object.keys(lead.synthParams).sort()).toEqual(['bell', 'brightness', 'cutoff', 'release']);
+    expect(lead.notes[0]).toContain('C4'); // les notes survivent au changement de timbre
+    expect(usePatternStore.getState().selectedLeadPreset).toBeNull(); // preset obsolète effacé
+    expect(PatternSchema.safeParse(usePatternStore.getState().pattern).success).toBe(true);
+  });
+
+  it('applyLeadSound pose le voiceType porté par le preset', () => {
+    usePatternStore.getState().ensureLead();
+    usePatternStore.getState().applyLeadSound(
+      {
+        voiceType: 'soft',
+        synthParams: { cutoff: 0.4, reso: 0.3, attack: 0.2, release: 0.5 },
+        level: 0.7,
+        filter: { type: 'lp', cutoff: 3000, resonance: 0.2 },
+        sends: { reverb: 0.2, delay: 0.1 },
+      },
+      'soft-preset',
+    );
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.voiceType).toBe('soft');
+    expect(lead.synthParams.attack).toBe(0.2);
+    expect(usePatternStore.getState().selectedLeadPreset).toBe('soft-preset');
+  });
 });

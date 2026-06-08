@@ -3,7 +3,7 @@ import { ACID } from '../theme';
 import { Knob, Fader, PresetSelect } from './primitives';
 import { PianoRoll } from './PianoRoll';
 import { usePatternStore } from '../store/pattern-store';
-import { LEAD_PARAM_KEYS } from '../../shared/schema';
+import { LEAD_PARAM_KEYS, LEAD_VOICE_TYPES, type LeadVoiceType } from '../../shared/schema';
 import { ROOT_NAMES, SCALE_NAMES, type RootName, type ScaleName } from '../../shared/scales';
 import { useVoiceCatalog } from '../presets/useVoiceCatalog';
 import { leadVoiceOptions } from '../presets/voiceOptions';
@@ -13,12 +13,24 @@ const LEAD_LABELS: Record<string, string> = {
   reso: 'Reso',
   detune: 'Detune',
   release: 'Release',
+  brightness: 'Brillance',
+  bell: 'Cloche',
+  attack: 'Attaque',
 };
 const LEAD_HINTS: Record<string, string> = {
   cutoff: 'Ouverture du filtre — étouffé ↔ brillant',
   reso: 'Résonance du filtre',
   detune: 'Épaisseur supersaw (désaccord des oscillateurs)',
   release: 'Longueur de la queue de note',
+  brightness: 'Richesse harmonique FM (index de modulation)',
+  bell: 'Caractère métallique / cloche (harmonicité)',
+  attack: 'Vitesse de montée de la note',
+};
+
+const VOICE_LABELS: Record<LeadVoiceType, string> = {
+  supersaw: 'Supersaw',
+  fmPiano: 'Piano FM',
+  soft: 'Doux',
 };
 
 export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]) => void }) {
@@ -38,6 +50,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
   const soloed = usePatternStore((s) => s.soloed[4]);
   const applyLeadSound = usePatternStore((s) => s.applyLeadSound);
   const selectedLeadPreset = usePatternStore((s) => s.selectedLeadPreset);
+  const setLeadVoiceType = usePatternStore((s) => s.setLeadVoiceType);
 
   const presets = useVoiceCatalog();
   const options = useMemo(() => leadVoiceOptions(presets ?? []), [presets]);
@@ -70,6 +83,29 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           >
             {SCALE_NAMES.map((sc) => <option key={sc} value={sc}>{sc}</option>)}
           </select>
+        </div>
+        <div className="flex items-center gap-2 text-[12px] text-muted">
+          <span className="uppercase tracking-wide text-[10px]">Voix</span>
+          <div role="group" aria-label="Type de voix" className="flex gap-1">
+            {LEAD_VOICE_TYPES.map((vt) => {
+              const active = lead.voiceType === vt;
+              return (
+                <button
+                  key={vt}
+                  onClick={() => setLeadVoiceType(vt)}
+                  aria-pressed={active}
+                  className={
+                    'h-8 px-2.5 rounded text-[11px] font-mono border transition ' +
+                    (active
+                      ? 'bg-acid/20 border-acid/50 text-acid'
+                      : 'bg-deep border-edge text-muted hover:text-txt')
+                  }
+                >
+                  {VOICE_LABELS[vt]}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="flex-1" />
         <div className="w-48">
@@ -132,7 +168,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           </div>
         </div>
         <div className="grid grid-cols-4 gap-x-3">
-          {LEAD_PARAM_KEYS.map((key) => (
+          {LEAD_PARAM_KEYS[lead.voiceType].map((key) => (
             <Knob
               key={key}
               value={lead.synthParams[key] ?? 0.5}

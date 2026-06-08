@@ -34,4 +34,12 @@ describe('serializeSnapshot', () => {
     const txt = serializeSnapshot(INITIAL_PATTERN);
     expect(txt).toContain('lead: aucun');
   });
+
+  it('inclut le voiceType du lead', () => {
+    const lead = makeEmptyLead(16);
+    lead.voiceType = 'fmPiano';
+    lead.synthParams = { cutoff: 0.5, brightness: 0.5, bell: 0.5, release: 0.5 };
+    const txt = serializeSnapshot({ ...INITIAL_PATTERN, lead });
+    expect(txt).toContain('fmPiano');
+  });
 });

@@ -77,7 +77,35 @@ describe('LeadTrackSchema', () => {
     expect(LeadTrackSchema.safeParse(base).success).toBe(true);
     expect(base.notes).toHaveLength(16);
     expect(base.velocities).toHaveLength(16);
-    expect(Object.keys(base.synthParams).sort()).toEqual([...LEAD_PARAM_KEYS].sort());
+    expect(Object.keys(base.synthParams).sort()).toEqual([...LEAD_PARAM_KEYS.supersaw].sort());
+  });
+
+  it('makeEmptyLead a un voiceType supersaw par défaut', () => {
+    expect(base.voiceType).toBe('supersaw');
+  });
+
+  it('applique voiceType supersaw par défaut quand absent (rétro-compat)', () => {
+    const { voiceType, ...withoutType } = base;
+    const parsed = LeadTrackSchema.parse(withoutType);
+    expect(parsed.voiceType).toBe('supersaw');
+  });
+
+  it('accepte un lead fmPiano avec ses clés de params', () => {
+    const fm = {
+      ...base,
+      voiceType: 'fmPiano' as const,
+      synthParams: { cutoff: 0.5, brightness: 0.5, bell: 0.5, release: 0.5 },
+    };
+    expect(LeadTrackSchema.safeParse(fm).success).toBe(true);
+  });
+
+  it('rejette des clés supersaw sur un lead fmPiano', () => {
+    const bad = {
+      ...base,
+      voiceType: 'fmPiano' as const,
+      synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 },
+    };
+    expect(LeadTrackSchema.safeParse(bad).success).toBe(false);
   });
 
   it('rejette notes/velocities de longueurs différentes', () => {
