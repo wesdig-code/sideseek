@@ -189,6 +189,9 @@ export class AudioEngine {
     if (pattern.lead) {
       const l = pattern.lead;
       if (l.voiceType !== this.leadVoiceType) {
+        // dispose() coupe les connexions sortantes du filtre interne de la voix
+        // (Tone.ToneAudioNode.dispose → output.disconnect()), donc l'arête
+        // ancienne-voix → leadFilter est retirée implicitement avant la reconnexion.
         this.leadVoice.dispose();
         this.leadVoice = createLeadVoice(l.voiceType);
         this.leadVoice.out.connect(this.leadFilter);

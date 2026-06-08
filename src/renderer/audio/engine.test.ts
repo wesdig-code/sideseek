@@ -294,6 +294,11 @@ describe('AudioEngine — lead', () => {
     expect(polyInstances).toHaveLength(2);
     expect(polyInstances[1].voiceClass).toBe((Tone as any).FMSynth);
     expect(polyInstances[1].connect).toHaveBeenCalled();
+
+    // Vérifie que l'engine joue bien la NOUVELLE voix (pas l'ancienne disposée)
+    await engine.auditionLead(['C4']);
+    expect(polyInstances[1].triggerAttackRelease).toHaveBeenCalled();
+    expect(polyInstances[0].triggerAttackRelease).not.toHaveBeenCalled();
   });
 
   it('ne recrée pas la voix lead si le voiceType est inchangé', async () => {
