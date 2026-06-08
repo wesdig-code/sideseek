@@ -99,6 +99,7 @@ describe('patternStore', () => {
       t.steps = Array(32).fill(false);
       t.velocities = Array(32).fill(0.8);
     });
+    next.lead = null; // ce test porte sur bpm/numSteps/currentStep, pas sur le lead
     usePatternStore.getState().loadPattern(next);
     const s = usePatternStore.getState();
     expect(s.pattern.bpm).toBe(174);
@@ -202,12 +203,13 @@ describe('pattern-store — lead', () => {
   });
 
   it('setLeadNote ajoute un accord puis retire une note', () => {
+    // Pas 1 : vide dans la mélodie de départ (les accords sont sur 0/4/8/12).
     const { setLeadNote } = usePatternStore.getState();
-    setLeadNote(0, 'C4', true);
-    setLeadNote(0, 'G4', true);
-    expect(usePatternStore.getState().pattern.lead!.notes[0].slice().sort()).toEqual(['C4', 'G4']);
-    setLeadNote(0, 'C4', false);
-    expect(usePatternStore.getState().pattern.lead!.notes[0]).toEqual(['G4']);
+    setLeadNote(1, 'C4', true);
+    setLeadNote(1, 'G4', true);
+    expect(usePatternStore.getState().pattern.lead!.notes[1].slice().sort()).toEqual(['C4', 'G4']);
+    setLeadNote(1, 'C4', false);
+    expect(usePatternStore.getState().pattern.lead!.notes[1]).toEqual(['G4']);
   });
 
   it('setLeadKey change tonalité/gamme', () => {

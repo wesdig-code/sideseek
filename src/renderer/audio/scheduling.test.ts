@@ -27,7 +27,7 @@ describe('kickTriggers', () => {
 
 describe('leadEventsAt', () => {
   it('retourne null si pas de lead', () => {
-    expect(leadEventsAt(INITIAL_PATTERN, 0)).toBeNull();
+    expect(leadEventsAt({ ...INITIAL_PATTERN, lead: null }, 0)).toBeNull();
   });
   it('retourne null sur un pas vide', () => {
     const lead = makeEmptyLead(16);

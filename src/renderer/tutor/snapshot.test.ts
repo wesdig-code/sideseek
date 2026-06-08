@@ -31,7 +31,7 @@ describe('serializeSnapshot', () => {
   });
 
   it('mentionne l\'absence de lead quand null', () => {
-    const txt = serializeSnapshot(INITIAL_PATTERN);
+    const txt = serializeSnapshot({ ...INITIAL_PATTERN, lead: null });
     expect(txt).toContain('lead: aucun');
   });
 

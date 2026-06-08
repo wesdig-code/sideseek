@@ -248,7 +248,7 @@ describe('AudioEngine — lead', () => {
   it('lead nul → gain du lead à 0', async () => {
     const engine = new AudioEngine();
     await engine.start();
-    engine.applyPattern(INITIAL_PATTERN); // lead: null
+    engine.applyPattern({ ...INITIAL_PATTERN, lead: null });
     // Gains : master[0], duck[1], 4 pistes × 3 = [2..13], puis lead leadGain[14].
     expect(gainInstances[14].gain.value).toBe(0);
   });

@@ -1,4 +1,4 @@
-import type { Pattern, Track } from '../../shared/schema';
+import type { Pattern, Track, LeadTrack } from '../../shared/schema';
 
 const s = (arr: number[]) => arr.map((n) => n === 1);
 const vel = (n: number, v = 0.8) => Array(n).fill(v) as number[];
@@ -47,6 +47,31 @@ const bass: Track = {
   sends: { reverb: 0, delay: 0.15 },
 };
 
+// Progression d'accords de départ : i–VI–III–VII en Do mineur (Cm–Ab–Eb–Bb),
+// un accord par temps fort (pas 1/5/9/13), tenu jusqu'au suivant. Timbre « soft »
+// et octave 3 (medium-grave) pour un rendu chaleureux, pas strident.
+const leadNotes = (): string[][] => {
+  const n: string[][] = Array.from({ length: 16 }, () => []);
+  n[0] = ['C3', 'D#3', 'G3']; // Cm
+  n[4] = ['C3', 'D#3', 'G#3']; // Ab
+  n[8] = ['D#3', 'G3', 'A#3']; // Eb
+  n[12] = ['D3', 'F3', 'A#3']; // Bb
+  return n;
+};
+
+const lead: LeadTrack = {
+  notes: leadNotes(),
+  velocities: vel(16, 0.8),
+  key: { root: 'C', scale: 'minor' },
+  voiceType: 'soft',
+  synthParams: { cutoff: 0.4, reso: 0.12, attack: 0.3, release: 0.55 },
+  level: 0.7,
+  muted: false,
+  // Résonance basse (0.12 → Q ~1.4) pour éviter le pic agressif vers 4 kHz.
+  filter: { type: 'lp', cutoff: 3000, resonance: 0.12 },
+  sends: { reverb: 0.25, delay: 0.18 },
+};
+
 export const INITIAL_PATTERN: Pattern = {
   bpm: 150,
   swing: 0.26,
@@ -60,5 +85,5 @@ export const INITIAL_PATTERN: Pattern = {
     delayBus: { time: '3/8', feedback: 0.45, mix: 0.3 },
     level: 0.78,
   },
-  lead: null,
+  lead,
 };
