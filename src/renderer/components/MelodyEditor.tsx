@@ -86,7 +86,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
         </div>
         <div className="flex items-center gap-2 text-[12px] text-muted">
           <span className="uppercase tracking-wide text-[10px]">Voix</span>
-          <div className="flex gap-1">
+          <div role="group" aria-label="Type de voix" className="flex gap-1">
             {LEAD_VOICE_TYPES.map((vt) => {
               const active = lead.voiceType === vt;
               return (
