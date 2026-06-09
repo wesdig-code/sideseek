@@ -267,3 +267,50 @@ describe('pattern-store — lead', () => {
     expect(usePatternStore.getState().selectedLeadPreset).toBe('soft-preset');
   });
 });
+
+const prog16 = {
+  notes: Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? ['A3', 'C4', 'E4'] : [])),
+  velocities: Array(16).fill(0.7),
+  key: { root: 'A' as const, scale: 'minor' as const },
+};
+
+describe('applyProgression', () => {
+  beforeEach(() => usePatternStore.getState().reset());
+
+  it('crée un lead par défaut (supersaw) et écrit notes/velocities/key', () => {
+    // Force lead à null pour tester la création d'un lead par défaut.
+    usePatternStore.setState((s) => ({ pattern: { ...s.pattern, lead: null } }));
+    expect(usePatternStore.getState().pattern.lead).toBeNull();
+    usePatternStore.getState().applyProgression(prog16.notes, prog16.velocities, prog16.key);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.notes[0]).toEqual(['A3', 'C4', 'E4']);
+    expect(lead.notes[1]).toEqual([]);
+    expect(lead.velocities[0]).toBe(0.7);
+    expect(lead.key).toEqual({ root: 'A', scale: 'minor' });
+    expect(lead.voiceType).toBe('supersaw');
+  });
+
+  it('préserve le timbre du lead existant (voiceType + synthParams)', () => {
+    usePatternStore.getState().setLeadVoiceType('fmPiano');
+    usePatternStore.getState().setLeadParam('bell', 0.9);
+    usePatternStore.getState().applyProgression(prog16.notes, prog16.velocities, prog16.key);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.voiceType).toBe('fmPiano');
+    expect(lead.synthParams.bell).toBe(0.9);
+    expect(lead.notes[0]).toEqual(['A3', 'C4', 'E4']);
+  });
+
+  it('no-op si la longueur ne correspond pas au numSteps courant', () => {
+    // Le pattern initial a numSteps=16 ; on passe 32 notes → no-op attendu.
+    const leadBefore = usePatternStore.getState().pattern.lead;
+    const notes32 = Array.from({ length: 32 }, () => [] as string[]);
+    usePatternStore.getState().applyProgression(notes32, Array(32).fill(0.8), prog16.key);
+    // Le lead est inchangé (même référence ou même valeur selon qu'il existait déjà).
+    expect(usePatternStore.getState().pattern.lead).toBe(leadBefore);
+  });
+
+  it('ne modifie pas selectedLeadPreset', () => {
+    usePatternStore.getState().applyProgression(prog16.notes, prog16.velocities, prog16.key);
+    expect(usePatternStore.getState().selectedLeadPreset).toBeNull();
+  });
+});

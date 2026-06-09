@@ -60,6 +60,7 @@ interface PatternState {
   setLeadFilter: (patch: Partial<LeadTrack['filter']>) => void;
   setLeadSend: (kind: 'reverb' | 'delay', v: number) => void;
   applyLeadSound: (sound: LeadVoiceSound, presetId?: string | null) => void;
+  applyProgression: (notes: string[][], velocities: number[], key: LeadTrack['key']) => void;
 }
 
 const NO_PRESET: Record<Role, string | null> = { kick: null, clap: null, hat: null, bass: null };
@@ -291,4 +292,13 @@ export const usePatternStore = create<PatternState>((set) => ({
       })),
       selectedLeadPreset: presetId,
     })),
+
+  // Écrit une progression d'accords dans le lead en préservant le timbre.
+  // Crée un lead par défaut (supersaw) si absent. No-op si la longueur ne matche pas
+  // le numSteps courant (la compatibilité est garantie en amont : UI grisée, dispatch tuteur).
+  applyProgression: (notes, velocities, key) =>
+    set((s) => {
+      if (notes.length !== s.pattern.numSteps) return {};
+      return { pattern: withLead(s.pattern, (l) => ({ ...l, notes, velocities, key })) };
+    }),
 }));
