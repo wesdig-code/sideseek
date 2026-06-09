@@ -1,0 +1,10 @@
+{
+  "id": "hard-techno-prog-tension",
+  "name": "Dark Tension",
+  "subGenre": "hard-techno",
+  "category": "progression",
+  "numSteps": 16,
+  "notes": [["C4","D#4","G4"],[],[],[],["C4","D#4","G4"],[],[],[],["G#3","C4","D#4"],[],[],[],["G3","A#3","D4"],[],[],[]],
+  "velocities": [0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6],
+  "key": { "root": "C", "scale": "minor" }
+}

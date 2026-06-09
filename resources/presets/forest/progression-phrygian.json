@@ -1,0 +1,10 @@
+{
+  "id": "forest-prog-phrygian",
+  "name": "Phrygian Roll",
+  "subGenre": "forest",
+  "category": "progression",
+  "numSteps": 16,
+  "notes": [["E3","G3","B3"],[],[],[],["F3","A3","C4"],[],[],[],["E3","G3","B3"],[],[],[],["F3","A3","C4"],[],[],[]],
+  "velocities": [0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6],
+  "key": { "root": "E", "scale": "phrygian" }
+}

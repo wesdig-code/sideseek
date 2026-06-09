@@ -1,0 +1,10 @@
+{
+  "id": "trance-prog-dark",
+  "name": "Dark Fm",
+  "subGenre": "trance",
+  "category": "progression",
+  "numSteps": 16,
+  "notes": [["F3","G#3","C4"],[],[],[],["D#4","G4","A#4"],[],[],[],["C#4","F4","G#4"],[],[],[],["G#3","C4","D#4"],[],[],[]],
+  "velocities": [0.8,0.6,0.6,0.6,0.8,0.6,0.6,0.6,0.8,0.6,0.6,0.6,0.8,0.6,0.6,0.6],
+  "key": { "root": "F", "scale": "minor" }
+}
