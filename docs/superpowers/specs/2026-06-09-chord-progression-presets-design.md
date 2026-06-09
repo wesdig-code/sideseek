@@ -88,8 +88,9 @@ avec une vérification de compatibilité `numSteps` (no-op + erreur visible si i
 `src/renderer/components/presets/*` :
 
 - Le filtre catégorie gagne l'entrée **Progression**.
-- Les progs dont `numSteps` ≠ pattern courant sont **masquées ou grisées** (compatibilité
-  stricte). Double-clic = charger, comme les autres catégories.
+- Les progs dont `numSteps` ≠ pattern courant restent **visibles mais grisées et non
+  chargeables** (l'utilisateur découvre qu'elles existent ; passer le pattern dans la bonne
+  longueur les réactive). Double-clic = charger, comme les autres catégories.
 
 ## Contenu livré — ~12-15 presets
 
