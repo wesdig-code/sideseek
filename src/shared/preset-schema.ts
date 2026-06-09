@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ROLES, SYNTH_PARAM_KEYS, LEAD_PARAM_KEYS, LEAD_VOICE_TYPES, PatternSchema, validateSynthParamKeys } from './schema';
+import { ROOT_NAMES, SCALE_NAMES, parsePitch } from './scales';
 
 // Sound-design d'une voix : tout sauf le rythme (steps/velocities).
 export const VoiceSoundSchema = z
@@ -60,6 +61,14 @@ export const PresetSchema = z
     z.object({ ...meta, category: z.literal('bass'), voice: VoiceSoundSchema }),
     z.object({ ...meta, category: z.literal('pattern'), pattern: PatternSchema }),
     z.object({ ...meta, category: z.literal('lead'), voice: LeadVoiceSoundSchema }),
+    z.object({
+      ...meta,
+      category: z.literal('progression'),
+      numSteps: z.union([z.literal(16), z.literal(32)]),
+      notes: z.array(z.array(z.string())),
+      velocities: z.array(z.number().min(0).max(1)),
+      key: z.object({ root: z.enum(ROOT_NAMES), scale: z.enum(SCALE_NAMES) }),
+    }),
   ])
   .superRefine((p, ctx) => {
     if (p.category === 'kit') {
@@ -77,6 +86,15 @@ export const PresetSchema = z
           path: ['voice', 'role'],
           message: 'la voix d\'un preset bass doit avoir le rôle bass',
         });
+    } else if (p.category === 'progression') {
+      if (p.notes.length !== p.numSteps)
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: `notes doit avoir ${p.numSteps} cases` });
+      if (p.velocities.length !== p.numSteps)
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['velocities'], message: `velocities doit avoir ${p.numSteps} cases` });
+      for (const cell of p.notes)
+        for (const pitch of cell)
+          if (!parsePitch(pitch))
+            ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: `hauteur invalide : "${pitch}"` });
     }
   });
 

@@ -104,3 +104,52 @@ describe('preset lead', () => {
     expect(PresetSchema.safeParse(preset).success).toBe(true);
   });
 });
+
+const baseProg = {
+  id: 'p-prog',
+  name: 'Prog',
+  subGenre: 'trance',
+  category: 'progression' as const,
+  numSteps: 16 as const,
+  notes: Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? ['A3', 'C4', 'E4'] : [])),
+  velocities: Array(16).fill(0.8),
+  key: { root: 'A' as const, scale: 'minor' as const },
+};
+
+describe('PresetSchema — progression', () => {
+  it('accepte une progression valide', () => {
+    expect(PresetSchema.safeParse(baseProg).success).toBe(true);
+  });
+
+  it('rejette notes.length ≠ numSteps', () => {
+    const bad = { ...baseProg, notes: baseProg.notes.slice(0, 8) };
+    expect(PresetSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('rejette velocities.length ≠ numSteps', () => {
+    const bad = { ...baseProg, velocities: Array(8).fill(0.8) };
+    expect(PresetSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('rejette une hauteur invalide (bémol)', () => {
+    const notes = [...baseProg.notes];
+    notes[0] = ['Ab3'];
+    expect(PresetSchema.safeParse({ ...baseProg, notes }).success).toBe(false);
+  });
+
+  it('rejette un numSteps hors {16,32}', () => {
+    const bad = { ...baseProg, numSteps: 24 };
+    expect(PresetSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it('accepte une progression 32 pas', () => {
+    const prog32 = {
+      ...baseProg,
+      numSteps: 32 as const,
+      notes: Array.from({ length: 32 }, (_, i) => (i % 8 === 0 ? ['D3', 'F3', 'A3'] : [])),
+      velocities: Array(32).fill(0.8),
+      key: { root: 'D' as const, scale: 'minor' as const },
+    };
+    expect(PresetSchema.safeParse(prog32).success).toBe(true);
+  });
+});
