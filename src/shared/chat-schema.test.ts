@@ -5,6 +5,7 @@ import {
   ListPresetsInput,
   GetCurrentStateInput,
   LoadPatternInput,
+  LoadProgressionInput,
 } from './chat-schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
@@ -66,5 +67,34 @@ describe('ListPresetsInput', () => {
   });
   it('rejette une catégorie inconnue', () => {
     expect(ListPresetsInput.safeParse({ category: 'fx' }).success).toBe(false);
+  });
+});
+
+describe('LoadProgressionInput', () => {
+  it('accepte une progression valide', () => {
+    expect(
+      LoadProgressionInput.safeParse({
+        notes: [['A3', 'C4', 'E4'], [], ['F3']],
+        key: { root: 'A', scale: 'minor' },
+      }).success,
+    ).toBe(true);
+  });
+
+  it('rejette une hauteur invalide (bémol)', () => {
+    expect(
+      LoadProgressionInput.safeParse({
+        notes: [['Ab3']],
+        key: { root: 'A', scale: 'minor' },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('accepte les tableaux intérieurs vides (pas silencieux)', () => {
+    expect(
+      LoadProgressionInput.safeParse({
+        notes: [[], [], []],
+        key: { root: 'C', scale: 'minor' },
+      }).success,
+    ).toBe(true);
   });
 });

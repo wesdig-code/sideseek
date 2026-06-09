@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PatternSchema } from './schema';
-import { ROOT_NAMES, SCALE_NAMES } from './scales';
+import { ROOT_NAMES, SCALE_NAMES, parsePitch } from './scales';
 
 // --- Messages provider-agnostiques ---
 export const TextBlockSchema = z.object({ type: z.literal('text'), text: z.string() });
@@ -53,7 +53,7 @@ export const GetCurrentStateInput = z.object({});
 // velocities optionnel → 0.8 par pas. La cohérence de longueur avec le numSteps courant
 // est vérifiée au dispatch (renderer), pas ici.
 export const LoadProgressionInput = z.object({
-  notes: z.array(z.array(z.string())),
+  notes: z.array(z.array(z.string().refine((p) => parsePitch(p) !== null, 'hauteur invalide (dièses uniquement, ex. "C#4")'))),
   velocities: z.array(z.number().min(0).max(1)).optional(),
   key: z.object({ root: z.enum(ROOT_NAMES), scale: z.enum(SCALE_NAMES) }),
 });
