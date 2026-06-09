@@ -37,6 +37,7 @@ function gridRows(p: Preset & { category: 'pattern' }): number[][] {
 
 // Ligne GridMini (8 cols) à partir de l'occupation des pas d'une progression.
 function progRow(p: Preset & { category: 'progression' }): number[][] {
+  if (!p.notes.length) return [new Array(8).fill(0)];
   return [Array.from({ length: 8 }, (_, i) => {
     const idx = Math.floor((i * p.notes.length) / 8);
     return p.notes[idx] && p.notes[idx].length > 0 ? 1 : 0;
@@ -114,7 +115,7 @@ function PresetRow({ item, catalog, numSteps }: { item: LoadedPreset; catalog: L
         </button>
         {incompatible && (
           <span className="text-[10px] text-muted text-center">
-            {preset.category === 'progression' ? `Nécessite un pattern ${preset.numSteps} pas` : ''}
+            {`Nécessite un pattern ${preset.numSteps} pas`}
           </span>
         )}
       </div>
