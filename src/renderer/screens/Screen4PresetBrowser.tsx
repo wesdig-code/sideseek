@@ -1,5 +1,6 @@
 // ÉCRAN 4 — PresetBrowser câblé (IPC presets:list + apply au store).
 import { useEffect, useMemo, useState } from 'react';
+import { usePatternStore } from '../store/pattern-store';
 import { ACID, MAGENTA } from '../theme';
 import { IconPlay, IconSearch, IconPlus } from '../components/icons';
 import { WaveMini, GridMini } from '../components/primitives';
@@ -17,8 +18,8 @@ const FAMILY_BY_SUBGENRE: Record<string, string> = {
   'drum-and-bass': 'DnB',
 };
 const FAMILIES = ['Techno', 'Hardcore', 'Psy', 'Trance', 'DnB'] as const;
-const CATEGORIES = ['Kit', 'Bass', 'Pattern', 'Lead'] as const;
-const CAT_LABEL: Record<Preset['category'], string> = { kit: 'Kit', bass: 'Bass', pattern: 'Pattern', lead: 'Lead' };
+const CATEGORIES = ['Kit', 'Bass', 'Pattern', 'Lead', 'Progression'] as const;
+const CAT_LABEL: Record<Preset['category'], string> = { kit: 'Kit', bass: 'Bass', pattern: 'Pattern', lead: 'Lead', progression: 'Progression' };
 
 // Seed visuel déterministe (0–9) à partir des paramètres numériques d'une voix.
 function waveSeed(v: VoiceSound | LeadVoiceSound): number[] {
@@ -32,6 +33,14 @@ function waveSeed(v: VoiceSound | LeadVoiceSound): number[] {
 // Lignes GridMini (8 cols) à partir des steps réels du pattern.
 function gridRows(p: Preset & { category: 'pattern' }): number[][] {
   return p.pattern.tracks.map((t) => Array.from({ length: 8 }, (_, i) => (t.steps[i] ? 1 : 0)));
+}
+
+// Ligne GridMini (8 cols) à partir de l'occupation des pas d'une progression.
+function progRow(p: Preset & { category: 'progression' }): number[][] {
+  return [Array.from({ length: 8 }, (_, i) => {
+    const idx = Math.floor((i * p.notes.length) / 8);
+    return p.notes[idx] && p.notes[idx].length > 0 ? 1 : 0;
+  })];
 }
 
 function SrcBadge({ source }: { source: LoadedPreset['source'] }) {
@@ -48,8 +57,9 @@ function SrcBadge({ source }: { source: LoadedPreset['source'] }) {
   );
 }
 
-function PresetRow({ item, catalog }: { item: LoadedPreset; catalog: LoadedPreset[] }) {
+function PresetRow({ item, catalog, numSteps }: { item: LoadedPreset; catalog: LoadedPreset[]; numSteps: 16 | 32 }) {
   const { preset, source } = item;
+  const incompatible = preset.category === 'progression' && preset.numSteps !== numSteps;
   const bpm = preset.category === 'pattern' ? String(preset.pattern.bpm) : '—';
   const voiceForWave =
     preset.category === 'kit'
@@ -66,6 +76,8 @@ function PresetRow({ item, catalog }: { item: LoadedPreset; catalog: LoadedPrese
         <div className="w-[88px] h-14 shrink-0 rounded-lg bg-deep border border-edge/60 flex items-center justify-center px-2 overflow-hidden">
           {preset.category === 'pattern' ? (
             <GridMini rows={gridRows(preset)} color={ACID} />
+          ) : preset.category === 'progression' ? (
+            <GridMini rows={progRow(preset)} color={ACID} />
           ) : (
             <WaveMini color={preset.category === 'kit' ? MAGENTA : ACID} seed={voiceForWave ? waveSeed(voiceForWave) : undefined} />
           )}
@@ -87,13 +99,24 @@ function PresetRow({ item, catalog }: { item: LoadedPreset; catalog: LoadedPrese
         </div>
       </div>
       {/* action (visible au hover) */}
-      <div className="flex gap-2 overflow-hidden transition-all max-h-0 opacity-0 group-hover:mt-2.5 group-hover:max-h-12 group-hover:opacity-100">
+      <div className="flex flex-col gap-1 overflow-hidden transition-all max-h-0 opacity-0 group-hover:mt-2.5 group-hover:max-h-16 group-hover:opacity-100">
         <button
-          onClick={() => applyPreset(preset, catalog)}
-          className="flex-1 h-8 rounded-lg bg-acid text-deep text-[12px] font-semibold hover:brightness-110 transition flex items-center justify-center gap-1.5"
+          onClick={() => !incompatible && applyPreset(preset, catalog)}
+          disabled={incompatible}
+          className={
+            'flex-1 h-8 rounded-lg text-[12px] font-semibold transition flex items-center justify-center gap-1.5 ' +
+            (incompatible
+              ? 'bg-deep border border-edge text-muted cursor-not-allowed'
+              : 'bg-acid text-deep hover:brightness-110')
+          }
         >
           <IconPlay s={13} /> Charger
         </button>
+        {incompatible && (
+          <span className="text-[10px] text-muted text-center">
+            {preset.category === 'progression' ? `Nécessite un pattern ${preset.numSteps} pas` : ''}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -119,6 +142,7 @@ function Skeletons() {
 }
 
 export default function Screen4PresetBrowser() {
+  const numSteps = usePatternStore((s) => s.pattern.numSteps);
   const [scan, setScan] = useState<PresetScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [family, setFamily] = useState<string | null>(null);
@@ -221,7 +245,7 @@ export default function Screen4PresetBrowser() {
           ) : filtered.length === 0 ? (
             <div className="text-[12px] text-muted px-1 py-4 text-center">Aucun preset ne correspond.</div>
           ) : (
-            filtered.map((item) => <PresetRow key={item.preset.id} item={item} catalog={scan.presets} />)
+            filtered.map((item) => <PresetRow key={item.preset.id} item={item} catalog={scan.presets} numSteps={numSteps} />)
           )}
         </div>
 
