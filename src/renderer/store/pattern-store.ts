@@ -298,7 +298,7 @@ export const usePatternStore = create<PatternState>((set) => ({
   // le numSteps courant (la compatibilité est garantie en amont : UI grisée, dispatch tuteur).
   applyProgression: (notes, velocities, key) =>
     set((s) => {
-      if (notes.length !== s.pattern.numSteps) return {};
+      if (notes.length !== s.pattern.numSteps || velocities.length !== s.pattern.numSteps) return {};
       return { pattern: withLead(s.pattern, (l) => ({ ...l, notes, velocities, key })) };
     }),
 }));
