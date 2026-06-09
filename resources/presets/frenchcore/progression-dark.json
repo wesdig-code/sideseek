@@ -1,0 +1,10 @@
+{
+  "id": "frenchcore-prog-dark",
+  "name": "Dark Minor",
+  "subGenre": "frenchcore",
+  "category": "progression",
+  "numSteps": 16,
+  "notes": [["D4","F4","A4"],[],[],[],["A#3","D4","F4"],[],[],[],["F3","A3","C4"],[],[],[],["C4","E4","G4"],[],[],[]],
+  "velocities": [0.9,0.6,0.6,0.6,0.9,0.6,0.6,0.6,0.9,0.6,0.6,0.6,0.9,0.6,0.6,0.6],
+  "key": { "root": "D", "scale": "minor" }
+}

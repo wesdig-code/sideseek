@@ -1,5 +1,5 @@
 import type { ContentBlock, ToolUseBlock } from '../../shared/chat-schema';
-import { LoadPatternInput, LoadPresetInput, ListPresetsInput } from '../../shared/chat-schema';
+import { LoadPatternInput, LoadPresetInput, ListPresetsInput, LoadProgressionInput } from '../../shared/chat-schema';
 import { usePatternStore } from '../store/pattern-store';
 import { useChatStore } from '../store/chat-store';
 import { applyPreset } from '../presets/apply';
@@ -16,12 +16,35 @@ export async function dispatchTool(name: string, input: unknown): Promise<ToolOu
       usePatternStore.getState().loadPattern(r.data);
       return { content: 'Pattern chargé.', isError: false };
     }
+    case 'load_progression': {
+      const r = LoadProgressionInput.safeParse(input);
+      if (!r.success) return { content: `Progression invalide : ${r.error.message}`, isError: true };
+      const numSteps = usePatternStore.getState().pattern.numSteps;
+      if (r.data.notes.length !== numSteps)
+        return {
+          content: `La progression doit faire ${numSteps} pas (reçu ${r.data.notes.length}).`,
+          isError: true,
+        };
+      const velocities = r.data.velocities ?? Array(numSteps).fill(0.8);
+      if (velocities.length !== numSteps)
+        return { content: `velocities doit faire ${numSteps} pas (reçu ${velocities.length}).`, isError: true };
+      usePatternStore.getState().applyProgression(r.data.notes, velocities, r.data.key);
+      return { content: 'Progression chargée.', isError: false };
+    }
     case 'load_preset': {
       const r = LoadPresetInput.safeParse(input);
       if (!r.success) return { content: 'Argument presetId manquant.', isError: true };
       const { presets } = await listPresets();
       const found = presets.find((lp) => lp.preset.id === r.data.presetId);
       if (!found) return { content: `Preset "${r.data.presetId}" introuvable.`, isError: true };
+      if (found.preset.category === 'progression') {
+        const numSteps = usePatternStore.getState().pattern.numSteps;
+        if (found.preset.numSteps !== numSteps)
+          return {
+            content: `Progression "${found.preset.name}" en ${found.preset.numSteps} pas incompatible avec le pattern courant (${numSteps} pas).`,
+            isError: true,
+          };
+      }
       applyPreset(found.preset, presets);
       return { content: `Preset "${found.preset.name}" chargé.`, isError: false };
     }

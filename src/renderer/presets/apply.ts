@@ -5,7 +5,7 @@ import { usePatternStore } from '../store/pattern-store';
 // kit/bass = son seul (préservent le rythme) ; pattern = remplacement complet.
 // catalog : presets disponibles, pour retrouver le kit/bass d'un pattern (sinon ignoré).
 export function applyPreset(preset: Preset, catalog: LoadedPreset[] = []): void {
-  const { applyVoiceSound, loadPattern, applyLeadSound } = usePatternStore.getState();
+  const { applyVoiceSound, loadPattern, applyLeadSound, applyProgression } = usePatternStore.getState();
   switch (preset.category) {
     case 'kit':
       applyVoiceSound('kick', preset.voices.kick, preset.id);
@@ -17,6 +17,11 @@ export function applyPreset(preset: Preset, catalog: LoadedPreset[] = []): void 
       break;
     case 'lead':
       applyLeadSound(preset.voice, preset.id);
+      break;
+    case 'progression':
+      // applyProgression no-op si numSteps incompatible (le PresetBrowser grise déjà le
+      // bouton et le dispatch tuteur renvoie une erreur → pas d'application silencieuse ici).
+      applyProgression(preset.notes, preset.velocities, preset.key);
       break;
     case 'pattern': {
       // Un pattern embarque les sons mais aucune référence de preset. On retrouve le kit

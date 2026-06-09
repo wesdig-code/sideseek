@@ -304,7 +304,8 @@ Ajouter ces `it(...)` dans le `describe('applyPreset', …)` de
   });
 
   it('progression incompatible (numSteps) → n’altère pas le lead', () => {
-    // pattern initial = 16 pas ; prog 32 → no-op
+    // pattern initial = 16 pas (INITIAL_PATTERN embarque déjà un lead) ; prog 32 → no-op.
+    const before = usePatternStore.getState().pattern.lead;
     const prog: Preset = {
       id: 'pr32', name: 'Prog32', subGenre: 'drum-and-bass', category: 'progression', numSteps: 32,
       notes: Array.from({ length: 32 }, () => []),
@@ -312,7 +313,7 @@ Ajouter ces `it(...)` dans le `describe('applyPreset', …)` de
       key: { root: 'D', scale: 'minor' },
     };
     applyPreset(prog);
-    expect(usePatternStore.getState().pattern.lead).toBeNull();
+    expect(usePatternStore.getState().pattern.lead).toBe(before); // référence inchangée
   });
 ```
 
@@ -480,18 +481,20 @@ Puis ajouter les tests :
   });
 
   it('load_progression longueur ≠ numSteps courant → erreur, lead inchangé', async () => {
+    const before = usePatternStore.getState().pattern.lead;
     const r = await dispatchTool('load_progression', {
       notes: Array.from({ length: 32 }, () => []),
       key: { root: 'A', scale: 'minor' },
     });
     expect(r.isError).toBe(true);
-    expect(usePatternStore.getState().pattern.lead).toBeNull();
+    expect(usePatternStore.getState().pattern.lead).toBe(before);
   });
 
   it('load_preset progression incompatible (32 vs 16) → erreur', async () => {
+    const before = usePatternStore.getState().pattern.lead;
     const r = await dispatchTool('load_preset', { presetId: 'dnb-prog-32' });
     expect(r.isError).toBe(true);
-    expect(usePatternStore.getState().pattern.lead).toBeNull();
+    expect(usePatternStore.getState().pattern.lead).toBe(before);
   });
 ```
 

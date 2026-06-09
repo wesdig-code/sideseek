@@ -1,0 +1,10 @@
+{
+  "id": "trance-prog-uplifting",
+  "name": "Uplifting Am",
+  "subGenre": "trance",
+  "category": "progression",
+  "numSteps": 16,
+  "notes": [["A3","C4","E4"],[],[],[],["F3","A3","C4"],[],[],[],["C4","E4","G4"],[],[],[],["G3","B3","D4"],[],[],[]],
+  "velocities": [0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6,0.85,0.6,0.6,0.6],
+  "key": { "root": "A", "scale": "minor" }
+}

@@ -128,6 +128,35 @@ describe('applyPreset', () => {
     expect(usePatternStore.getState().pattern.bpm).toBe(174);
   });
 
+  it('progression → écrit les notes/key dans le lead, préserve le timbre', () => {
+    usePatternStore.getState().setLeadVoiceType('soft');
+    const prog: Preset = {
+      id: 'pr', name: 'Prog', subGenre: 'trance', category: 'progression', numSteps: 16,
+      notes: Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? ['A3', 'C4', 'E4'] : [])),
+      velocities: Array(16).fill(0.8),
+      key: { root: 'A', scale: 'minor' },
+    };
+    applyPreset(prog);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.notes[0]).toEqual(['A3', 'C4', 'E4']);
+    expect(lead.key).toEqual({ root: 'A', scale: 'minor' });
+    expect(lead.voiceType).toBe('soft'); // timbre préservé
+  });
+
+  it("progression incompatible (numSteps) → n'altère pas le lead", () => {
+    usePatternStore.getState().reset();
+    // pattern initial = 16 pas (INITIAL_PATTERN embarque déjà un lead) ; prog 32 → no-op.
+    const before = usePatternStore.getState().pattern.lead;
+    const prog: Preset = {
+      id: 'pr32', name: 'Prog32', subGenre: 'drum-and-bass', category: 'progression', numSteps: 32,
+      notes: Array.from({ length: 32 }, () => []),
+      velocities: Array(32).fill(0.8),
+      key: { root: 'D', scale: 'minor' },
+    };
+    applyPreset(prog);
+    expect(usePatternStore.getState().pattern.lead).toBe(before); // référence inchangée
+  });
+
   it('applyPreset lead applique le son et préserve notes/velocities/key', () => {
     usePatternStore.getState().reset();
     usePatternStore.getState().setLeadNote(0, 'C4', true);
