@@ -94,6 +94,18 @@ describe('dispatchTool', () => {
     expect(usePatternStore.getState().pattern.lead).toBe(before);
   });
 
+  it('load_progression velocities de mauvaise longueur → erreur, lead inchangé', async () => {
+    const before = usePatternStore.getState().pattern.lead;
+    const notes = Array.from({ length: 16 }, () => [] as string[]);
+    const r = await dispatchTool('load_progression', {
+      notes,
+      velocities: Array(8).fill(0.8),
+      key: { root: 'A', scale: 'minor' },
+    });
+    expect(r.isError).toBe(true);
+    expect(usePatternStore.getState().pattern.lead).toBe(before);
+  });
+
   it('load_preset progression incompatible (32 vs 16) → erreur', async () => {
     const before = usePatternStore.getState().pattern.lead;
     const r = await dispatchTool('load_preset', { presetId: 'dnb-prog-32' });

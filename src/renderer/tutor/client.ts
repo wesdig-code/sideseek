@@ -27,7 +27,7 @@ export async function dispatchTool(name: string, input: unknown): Promise<ToolOu
         };
       const velocities = r.data.velocities ?? Array(numSteps).fill(0.8);
       if (velocities.length !== numSteps)
-        return { content: `velocities doit faire ${numSteps} pas.`, isError: true };
+        return { content: `velocities doit faire ${numSteps} pas (reçu ${velocities.length}).`, isError: true };
       usePatternStore.getState().applyProgression(r.data.notes, velocities, r.data.key);
       return { content: 'Progression chargée.', isError: false };
     }
