@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PatternSchema } from './schema';
+import { ROOT_NAMES, SCALE_NAMES } from './scales';
 
 // --- Messages provider-agnostiques ---
 export const TextBlockSchema = z.object({ type: z.literal('text'), text: z.string() });
@@ -44,8 +45,17 @@ export const LoadPatternInput = PatternSchema;
 export const LoadPresetInput = z.object({ presetId: z.string() });
 export const ListPresetsInput = z.object({
   subGenre: z.string().optional(),
-  category: z.enum(['kit', 'bass', 'pattern', 'lead']).optional(),
+  category: z.enum(['kit', 'bass', 'pattern', 'lead', 'progression']).optional(),
 });
 export const GetCurrentStateInput = z.object({});
 
-export type ToolName = 'load_pattern' | 'load_preset' | 'list_presets' | 'get_current_state';
+// load_progression : écrit une progression d'accords dans le lead (timbre préservé).
+// velocities optionnel → 0.8 par pas. La cohérence de longueur avec le numSteps courant
+// est vérifiée au dispatch (renderer), pas ici.
+export const LoadProgressionInput = z.object({
+  notes: z.array(z.array(z.string())),
+  velocities: z.array(z.number().min(0).max(1)).optional(),
+  key: z.object({ root: z.enum(ROOT_NAMES), scale: z.enum(SCALE_NAMES) }),
+});
+
+export type ToolName = 'load_pattern' | 'load_preset' | 'list_presets' | 'get_current_state' | 'load_progression';
