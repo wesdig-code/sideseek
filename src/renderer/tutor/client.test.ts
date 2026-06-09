@@ -16,6 +16,19 @@ vi.mock('../presets/client', () => ({
           voice: INITIAL_PATTERN.tracks[3],
         },
       },
+      {
+        source: 'shipped',
+        preset: {
+          id: 'dnb-prog-32',
+          name: 'DnB Prog',
+          subGenre: 'drum-and-bass',
+          category: 'progression',
+          numSteps: 32,
+          notes: Array.from({ length: 32 }, () => []),
+          velocities: Array(32).fill(0.8),
+          key: { root: 'D', scale: 'minor' },
+        },
+      },
     ],
     invalid: [],
   })),
@@ -60,5 +73,31 @@ describe('dispatchTool', () => {
   it('load_preset id inconnu renvoie une erreur', async () => {
     const r = await dispatchTool('load_preset', { presetId: 'nope' });
     expect(r.isError).toBe(true);
+  });
+
+  it('load_progression valide écrit les notes dans le lead (16 pas)', async () => {
+    const notes = Array.from({ length: 16 }, (_, i) => (i % 4 === 0 ? ['A3', 'C4', 'E4'] : []));
+    const r = await dispatchTool('load_progression', { notes, key: { root: 'A', scale: 'minor' } });
+    expect(r.isError).toBe(false);
+    const lead = usePatternStore.getState().pattern.lead!;
+    expect(lead.notes[0]).toEqual(['A3', 'C4', 'E4']);
+    expect(lead.velocities[0]).toBe(0.8); // défaut appliqué
+  });
+
+  it('load_progression longueur ≠ numSteps courant → erreur, lead inchangé', async () => {
+    const before = usePatternStore.getState().pattern.lead;
+    const r = await dispatchTool('load_progression', {
+      notes: Array.from({ length: 32 }, () => []),
+      key: { root: 'A', scale: 'minor' },
+    });
+    expect(r.isError).toBe(true);
+    expect(usePatternStore.getState().pattern.lead).toBe(before);
+  });
+
+  it('load_preset progression incompatible (32 vs 16) → erreur', async () => {
+    const before = usePatternStore.getState().pattern.lead;
+    const r = await dispatchTool('load_preset', { presetId: 'dnb-prog-32' });
+    expect(r.isError).toBe(true);
+    expect(usePatternStore.getState().pattern.lead).toBe(before);
   });
 });
