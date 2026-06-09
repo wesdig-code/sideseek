@@ -87,8 +87,10 @@ export const PresetSchema = z
           message: 'la voix d\'un preset bass doit avoir le rôle bass',
         });
     } else if (p.category === 'progression') {
-      if (p.notes.length !== p.numSteps)
+      if (p.notes.length !== p.numSteps) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['notes'], message: `notes doit avoir ${p.numSteps} cases` });
+        return;
+      }
       if (p.velocities.length !== p.numSteps)
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['velocities'], message: `velocities doit avoir ${p.numSteps} cases` });
       for (const cell of p.notes)
