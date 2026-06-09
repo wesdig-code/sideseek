@@ -144,6 +144,7 @@ describe('applyPreset', () => {
   });
 
   it("progression incompatible (numSteps) → n'altère pas le lead", () => {
+    usePatternStore.getState().reset();
     // pattern initial = 16 pas (INITIAL_PATTERN embarque déjà un lead) ; prog 32 → no-op.
     const before = usePatternStore.getState().pattern.lead;
     const prog: Preset = {
