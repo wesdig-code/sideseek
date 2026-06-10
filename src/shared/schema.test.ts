@@ -146,3 +146,24 @@ describe('Pattern.lead', () => {
     expect(PatternSchema.safeParse(p).success).toBe(false);
   });
 });
+
+describe('LeadTrackSchema legato', () => {
+  const base = {
+    notes: Array.from({ length: 16 }, () => [] as string[]),
+    velocities: Array(16).fill(0.8),
+    key: { root: 'C', scale: 'minor' },
+    voiceType: 'supersaw',
+    synthParams: { cutoff: 0.5, reso: 0.5, detune: 0.5, release: 0.5 },
+    level: 0.7,
+    filter: { type: 'lp', cutoff: 4000, resonance: 0.2 },
+    sends: { reverb: 0.2, delay: 0.1 },
+  };
+
+  it('defaults legato to false when absent', () => {
+    expect(LeadTrackSchema.parse(base).legato).toBe(false);
+  });
+
+  it('preserves legato true', () => {
+    expect(LeadTrackSchema.parse({ ...base, legato: true }).legato).toBe(true);
+  });
+});

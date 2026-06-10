@@ -70,6 +70,7 @@ const lead: LeadTrack = {
   // Résonance basse (0.12 → Q ~1.4) pour éviter le pic agressif vers 4 kHz.
   filter: { type: 'lp', cutoff: 3000, resonance: 0.12 },
   sends: { reverb: 0.25, delay: 0.18 },
+  legato: false,
 };
 
 export const INITIAL_PATTERN: Pattern = {

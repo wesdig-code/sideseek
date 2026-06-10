@@ -90,6 +90,7 @@ export const LeadTrackSchema = z
       resonance: z.number().min(0).max(1),
     }),
     sends: z.object({ reverb: z.number().min(0).max(1), delay: z.number().min(0).max(1) }),
+    legato: z.boolean().default(false),
   })
   .superRefine((l, ctx) => {
     if (l.notes.length !== l.velocities.length) {
@@ -163,5 +164,6 @@ export function makeEmptyLead(numSteps: 16 | 32): LeadTrack {
     muted: false,
     filter: { type: 'lp' as const, cutoff: 4000, resonance: 0.2 },
     sends: { reverb: 0.2, delay: 0.15 },
+    legato: false,
   };
 }

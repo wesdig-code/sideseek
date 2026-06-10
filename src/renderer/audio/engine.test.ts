@@ -238,6 +238,7 @@ describe('AudioEngine — lead', () => {
       level: 0.7, muted: false,
       filter: { type: 'lp', cutoff: 4000, resonance: 0.2 },
       sends: { reverb: 0.2, delay: 0.1 },
+      legato: false,
     };
     return { ...INITIAL_PATTERN, lead } as typeof INITIAL_PATTERN;
   };
