@@ -2,22 +2,27 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const polyInstances: any[] = [];
 vi.mock('tone', () => {
-  class Filter {
-    connect = vi.fn().mockReturnThis(); dispose = vi.fn();
-    frequency = { value: 0 }; Q = { value: 0 }; type = 'lowpass';
-  }
-  class Synth {}
-  class FMSynth {}
+  class Filter { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); frequency = { value: 0 }; Q = { value: 0 }; type = 'lowpass'; }
+  class Gain { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); gain = { value: 1 }; }
+  class Panner { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); pan = { value: 0 }; }
+  class Distortion { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); distortion = 0; }
+  class MembraneSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; octaves = 6; pitchDecay = 0.05; }
+  class NoiseSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; }
+  class MonoSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); filter = { Q: { value: 0 } }; filterEnvelope = { baseFrequency: 0, octaves: 0 }; portamento = 0; }
+  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
+  class Synth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); portamento = 0; }
+  class FMSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn();
     triggerAttackRelease = vi.fn();
     voiceClass: any;
-    constructor(voiceClass: any, _opts?: any) { this.voiceClass = voiceClass; polyInstances.push(this); }
+    constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
-  return { Filter, Synth, FMSynth, PolySynth, Distortion: class {}, MembraneSynth: class {}, NoiseSynth: class {}, MonoSynth: class {}, Panner: class {} };
+  return { Filter, Gain, Panner, Distortion, MembraneSynth, NoiseSynth, MonoSynth, MetalSynth, Synth, FMSynth, PolySynth };
 });
 
-import { createLeadVoice } from './voices';
+import { createLeadVoice, createVoice } from './voices';
+import { ROLES, TRACK_VOICE_TYPES, trackParamKeys } from '../../shared/schema';
 
 beforeEach(() => { polyInstances.length = 0; });
 
@@ -68,5 +73,26 @@ describe('LeadVoice triggerChord duration', () => {
     v.triggerChord(['C4'], 0, 0.8, 1.5);
     const synth = polyInstances.at(-1);
     expect(synth.triggerAttackRelease).toHaveBeenCalledWith(['C4'], 1.5, 0, 0.8);
+  });
+});
+
+describe('createVoice factory (defaults)', () => {
+  it('builds the default engine for each role and exposes the Voice interface', () => {
+    for (const role of ROLES) {
+      const v = createVoice(role);
+      expect(v.out).toBeDefined();
+      expect(typeof v.trigger).toBe('function');
+      expect(typeof v.setParam).toBe('function');
+      expect(() => v.dispose()).not.toThrow();
+    }
+  });
+
+  it('accepts an explicit default voiceType', () => {
+    for (const role of ROLES) {
+      const def = TRACK_VOICE_TYPES[role][0];
+      const v = createVoice(role, def);
+      expect(() => trackParamKeys(role, def).forEach((k) => v.setParam(k, 0.5))).not.toThrow();
+      v.dispose();
+    }
   });
 });
