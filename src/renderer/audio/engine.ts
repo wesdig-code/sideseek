@@ -263,7 +263,13 @@ export class AudioEngine {
             }
           }
           const leadEv = leadEventsAt(p, step);
-          if (leadEv) this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity);
+          if (leadEv) {
+            const duration =
+              leadEv.durationSteps != null
+                ? Tone.Time('16n').toSeconds() * leadEv.durationSteps // 1 pas = 1 double-croche
+                : undefined; // legato OFF → défaut de la voix
+            this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity, duration);
+          }
           this.onStep?.(step);
         },
         indices,

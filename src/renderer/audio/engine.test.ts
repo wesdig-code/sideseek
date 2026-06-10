@@ -104,6 +104,7 @@ vi.mock('tone', () => {
     Reverb,
     PingPongDelay,
     Gain,
+    Time: (n: string) => ({ toSeconds: () => (n === '16n' ? 0.125 : 0) }),
   };
 });
 
@@ -312,5 +313,25 @@ describe('AudioEngine — lead', () => {
     await engine.start();
     engine.applyPattern({ ...INITIAL_PATTERN, lead });
     expect(polyInstances).toHaveLength(1); // pas de recréation
+  });
+
+  it('legato OFF → triggerChord garde la durée par défaut de la voix (16n)', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    const p = withLead(['C4'], 0);
+    engine.applyPattern({ ...p, lead: { ...p.lead!, legato: false } });
+    seqInstances.at(-1).callback(0, 0); // pas 0
+    expect(polyTriggers.at(-1)[1]).toBe('16n'); // duration = défaut voix
+  });
+
+  it('legato ON → triggerChord reçoit 16n × nombre de pas tenus', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    // accords aux pas 0 et 8 → l'accord du pas 0 tient 8 pas
+    const notes = Array.from({ length: 16 }, (_, i) => (i === 0 ? ['C4'] : i === 8 ? ['E4'] : []));
+    const p = withLead([], 0);
+    engine.applyPattern({ ...p, lead: { ...p.lead!, legato: true, notes } });
+    seqInstances.at(-1).callback(0, 0); // pas 0
+    expect(polyTriggers.at(-1)[1]).toBeCloseTo(0.125 * 8, 5); // 1.0 s
   });
 });
