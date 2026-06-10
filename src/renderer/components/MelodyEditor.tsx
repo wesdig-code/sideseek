@@ -32,6 +32,11 @@ const VOICE_LABELS: Record<LeadVoiceType, string> = {
   fmPiano: 'Piano FM',
   soft: 'Doux',
 };
+const VOICE_HINTS: Record<LeadVoiceType, string> = {
+  supersaw: 'Supersaw — nappe large et brillante (trance, big-room)',
+  fmPiano: 'Piano électrique FM — esprit Rhodes/DX7, percussif (chords)',
+  soft: 'Doux — onde triangle, nappe feutrée et discrète',
+};
 
 export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]) => void }) {
   const ensureLead = usePatternStore((s) => s.ensureLead);
@@ -66,6 +71,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           <span className="uppercase tracking-wide text-[10px]">Tonalité</span>
           <select
             aria-label="Tonalité"
+            title="Note fondamentale du morceau — toutes les notes du piano-roll s'y rapportent"
             value={lead.key.root}
             onChange={(e) => setLeadKey(e.target.value as RootName, lead.key.scale)}
             className="bg-deep border border-edge rounded px-2 h-8 text-txt font-mono text-[12px]"
@@ -77,6 +83,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           <span className="uppercase tracking-wide text-[10px]">Gamme</span>
           <select
             aria-label="Gamme"
+            title="Gamme — quelles notes sont « justes ». Mineur = sombre, majeur = lumineux"
             value={lead.key.scale}
             onChange={(e) => setLeadKey(lead.key.root, e.target.value as ScaleName)}
             className="bg-deep border border-edge rounded px-2 h-8 text-txt font-mono text-[12px]"
@@ -93,6 +100,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
                 <button
                   key={vt}
                   onClick={() => setLeadVoiceType(vt)}
+                  title={VOICE_HINTS[vt]}
                   aria-pressed={active}
                   className={
                     'h-8 px-2.5 rounded text-[11px] font-mono border transition ' +
@@ -112,6 +120,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           <PresetSelect
             value={selectedName}
             color={ACID}
+            hint="Choisir un preset de son pour le lead"
             options={options.map((o) => ({ id: o.id, name: o.name }))}
             onSelect={(id) => {
               const o = options.find((x) => x.id === id);
@@ -141,6 +150,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           <div className="flex gap-1 ml-1">
             <button
               onClick={toggleLeadMute}
+              title={lead.muted ? 'Réactiver LEAD' : 'Couper LEAD'}
               aria-label={lead.muted ? 'Réactiver LEAD' : 'Couper LEAD'}
               aria-pressed={lead.muted}
               className={
@@ -154,6 +164,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
             </button>
             <button
               onClick={() => toggleSolo(4)}
+              title={soloed ? 'Désactiver le solo LEAD' : 'Écouter LEAD seul (solo)'}
               aria-label={soloed ? 'Désactiver le solo LEAD' : 'Mettre LEAD en solo'}
               aria-pressed={soloed}
               className={
@@ -182,8 +193,8 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
           ))}
         </div>
         <div className="flex items-end gap-3 ml-auto">
-          <Fader value={lead.sends.reverb} label="Rev" height={58} onChange={(v) => setLeadSend('reverb', v)} />
-          <Fader value={lead.sends.delay} label="Dly" height={58} onChange={(v) => setLeadSend('delay', v)} />
+          <Fader value={lead.sends.reverb} label="Rev" hint="Envoi du lead vers la reverb du master" height={58} onChange={(v) => setLeadSend('reverb', v)} />
+          <Fader value={lead.sends.delay} label="Dly" hint="Envoi du lead vers le delay du master" height={58} onChange={(v) => setLeadSend('delay', v)} />
           <Knob
             value={lead.level}
             label="Vol"

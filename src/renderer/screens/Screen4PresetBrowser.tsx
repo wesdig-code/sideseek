@@ -104,6 +104,7 @@ function PresetRow({ item, catalog, numSteps }: { item: LoadedPreset; catalog: L
         <button
           onClick={() => !incompatible && applyPreset(preset, catalog)}
           disabled={incompatible}
+          title={incompatible ? `Ce preset nécessite un pattern ${preset.numSteps} pas` : `Charger « ${preset.name} » dans la sandbox`}
           className={
             'flex-1 h-8 rounded-lg text-[12px] font-semibold transition flex items-center justify-center gap-1.5 ' +
             (incompatible
@@ -180,6 +181,7 @@ export default function Screen4PresetBrowser() {
           <h2 className="text-[14px] font-semibold uppercase tracking-[0.16em] text-txt/90">Presets</h2>
           <button
             onClick={() => void openUserPresetDir()}
+            title="Ouvrir le dossier des presets perso — déposez-y vos fichiers .json"
             className="flex items-center gap-1.5 px-2.5 h-8 rounded-lg bg-acid/10 border border-acid/30 text-acid text-[12px] font-semibold hover:bg-acid/20 transition"
           >
             <IconPlus s={15} /> Importer
@@ -205,6 +207,7 @@ export default function Screen4PresetBrowser() {
             {FAMILIES.map((f) => (
               <button
                 key={f}
+                title={`Filtrer par famille ${f}${f === family ? ' (clic pour retirer le filtre)' : ''}`}
                 onClick={() => setFamily((cur) => (cur === f ? null : f))}
                 className={
                   'px-3 h-7 rounded-full text-[12px] font-medium transition ' +
@@ -223,6 +226,7 @@ export default function Screen4PresetBrowser() {
             {CATEGORIES.map((c) => (
               <button
                 key={c}
+                title={`Voir les presets de type ${c}`}
                 onClick={() => setCategory(c)}
                 className={
                   'transition pb-1 ' +

@@ -87,6 +87,7 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
       <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[12px]">
         <button
           onClick={() => onView('beat')}
+          title="Vue Beat — séquenceur rythmique (kick, clap, hat, bass)"
           aria-pressed={view === 'beat'}
           className={`px-3 h-9 font-semibold transition ${view === 'beat' ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
         >
@@ -94,6 +95,7 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
         </button>
         <button
           onClick={() => onView('melody')}
+          title="Vue Mélodie — piano roll pour la ligne lead / les accords"
           aria-pressed={view === 'melody'}
           className={`px-3 h-9 font-semibold transition ${view === 'melody' ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
         >
@@ -126,12 +128,14 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
       {/* numSteps toggle (label « Pas » superflu : 16/32 se comprend d'emblée) */}
       <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[13px]">
         <button
+          title="16 pas — une mesure (techno, hardcore, trance, psy)"
           className={`px-4 h-9 font-bold transition ${numSteps === 16 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
           onClick={() => setNumSteps(16)}
         >
           16
         </button>
         <button
+          title="32 pas — deux mesures, plus de résolution (drum'n'bass)"
           className={`px-4 h-9 font-bold transition ${numSteps === 32 ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated'}`}
           onClick={() => setNumSteps(32)}
         >
@@ -340,6 +344,7 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
       <PresetSelect
         value={selected}
         color={meta.color}
+        hint={`Choisir le son de la piste ${meta.name}`}
         options={options.map((o) => ({ id: o.id, name: o.name }))}
         onSelect={onSelectVoice}
       />
@@ -370,12 +375,14 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
           <Fader
             value={track.sends.reverb}
             label="Rev"
+            hint="Quantité de cette piste envoyée vers la reverb du master"
             height={58}
             onChange={(v) => setSend(trackIndex, 'reverb', v)}
           />
           <Fader
             value={track.sends.delay}
             label="Dly"
+            hint="Quantité de cette piste envoyée vers le delay du master"
             height={58}
             onChange={(v) => setSend(trackIndex, 'delay', v)}
           />

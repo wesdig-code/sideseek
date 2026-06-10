@@ -94,9 +94,11 @@ export interface FaderProps {
   label: string;
   color?: string;
   height?: number;
+  /** Infobulle (title) expliquant ce que règle le fader. */
+  hint?: string;
   onChange?: (v: number) => void;
 }
-export function Fader({ value = 0.6, label, color = ACID, height = 64, onChange }: FaderProps) {
+export function Fader({ value = 0.6, label, color = ACID, height = 64, hint, onChange }: FaderProps) {
   const draggingRef = React.useRef<{ startY: number; startV: number } | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     if (!onChange) return;
@@ -115,7 +117,7 @@ export function Fader({ value = 0.6, label, color = ACID, height = 64, onChange 
     if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
   };
   return (
-    <div className="group flex flex-col items-center gap-1.5">
+    <div className="group flex flex-col items-center gap-1.5" title={hint}>
       <div className="relative rounded-full bg-[#101019] border border-edge cursor-ns-resize" style={{ width: 6, height }} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp}>
         <div
           className="absolute bottom-0 left-0 right-0 rounded-full"
@@ -268,17 +270,20 @@ export interface PresetOption {
 export interface PresetSelectProps {
   value: string;
   color?: string;
+  /** Infobulle (title) expliquant ce que le sélecteur permet de choisir. */
+  hint?: string;
   /** Si fourni (avec onSelect), le sélecteur devient un vrai dropdown cliquable. */
   options?: PresetOption[];
   onSelect?: (id: string) => void;
 }
-export function PresetSelect({ value, color = ACID, options, onSelect }: PresetSelectProps) {
+export function PresetSelect({ value, color = ACID, hint, options, onSelect }: PresetSelectProps) {
   const [open, setOpen] = React.useState(false);
   const interactive = !!(options && onSelect);
   return (
     <div className="relative">
       <button
         type="button"
+        title={hint}
         aria-haspopup={interactive ? 'listbox' : undefined}
         aria-expanded={interactive ? open : undefined}
         onClick={interactive ? () => setOpen((o) => !o) : undefined}
