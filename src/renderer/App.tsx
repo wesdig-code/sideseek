@@ -30,7 +30,7 @@ export default function App() {
       />
       <div className="flex flex-1 min-h-0">
         {leftOpen && (
-          <div className="w-[280px] shrink-0 border-r border-edge overflow-hidden">
+          <div className="w-[320px] shrink-0 border-r border-edge overflow-hidden">
             <Screen4PresetBrowser />
           </div>
         )}
