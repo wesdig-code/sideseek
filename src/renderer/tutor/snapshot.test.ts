@@ -42,4 +42,16 @@ describe('serializeSnapshot', () => {
     const txt = serializeSnapshot({ ...INITIAL_PATTERN, lead });
     expect(txt).toContain('fmPiano');
   });
+
+  it('inclut le voiceType de chaque piste', () => {
+    const s = serializeSnapshot(INITIAL_PATTERN);
+    expect(s).toContain('909'); // kick par défaut
+    const p = {
+      ...INITIAL_PATTERN,
+      tracks: INITIAL_PATTERN.tracks.map((t, i) =>
+        i === 0 ? { ...t, voiceType: '808', synthParams: { tune: 0.5, decay: 0.5, sub: 0.5, drive: 0.5 } } : t,
+      ),
+    } as typeof INITIAL_PATTERN;
+    expect(serializeSnapshot(p)).toContain('808');
+  });
 });

@@ -1,4 +1,5 @@
 import type { Pattern } from '../../shared/schema';
+import { trackVoiceType } from '../../shared/schema';
 
 const grid = (steps: boolean[]) => steps.map((s) => (s ? 'x' : '.')).join('');
 
@@ -11,7 +12,7 @@ export function serializeSnapshot(p: Pattern): string {
     const filt =
       t.filter.type === 'off' ? 'filtre off' : `filtre ${t.filter.type} ${Math.round(t.filter.cutoff)}Hz`;
     const mute = t.muted ? ' [MUET]' : '';
-    return `  ${t.role}${mute}: ${grid(t.steps)} | ${params} | ${filt} | rev=${t.sends.reverb.toFixed(2)} dly=${t.sends.delay.toFixed(2)} lvl=${t.level.toFixed(2)}`;
+    return `  ${t.role}/${trackVoiceType(t)}${mute}: ${grid(t.steps)} | ${params} | ${filt} | rev=${t.sends.reverb.toFixed(2)} dly=${t.sends.delay.toFixed(2)} lvl=${t.level.toFixed(2)}`;
   });
   const lead = p.lead;
   const leadLine = !lead
