@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const polyInstances: any[] = [];
+const metalInstances: any[] = [];
 vi.mock('tone', () => {
   class Filter { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); frequency = { value: 0 }; Q = { value: 0 }; type = 'lowpass'; }
   class Gain { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); gain = { value: 1 }; }
@@ -9,7 +10,7 @@ vi.mock('tone', () => {
   class MembraneSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; octaves = 6; pitchDecay = 0.05; }
   class NoiseSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; }
   class MonoSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); filter = { Q: { value: 0 } }; filterEnvelope = { baseFrequency: 0, octaves: 0 }; portamento = 0; }
-  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
+  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; constructor() { metalInstances.push(this); } }
   class Synth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); portamento = 0; envelope = { decay: 0 }; }
   class FMSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); }
   class PolySynth {
@@ -24,7 +25,7 @@ vi.mock('tone', () => {
 import { createLeadVoice, createVoice } from './voices';
 import { ROLES, TRACK_VOICE_TYPES, trackParamKeys } from '../../shared/schema';
 
-beforeEach(() => { polyInstances.length = 0; });
+beforeEach(() => { polyInstances.length = 0; metalInstances.length = 0; });
 
 describe('createLeadVoice', () => {
   it('supersaw construit un PolySynth(Synth)', async () => {
@@ -107,5 +108,14 @@ describe('createVoice alternatives', () => {
       expect(() => v.trigger(0, 0.8)).not.toThrow();
       expect(() => v.dispose()).not.toThrow();
     }
+  });
+
+  it('hat metallic construit un MetalSynth (pas la voix closed)', () => {
+    metalInstances.length = 0;
+    createVoice('hat', 'metallic');
+    expect(metalInstances.length).toBe(1);
+    metalInstances.length = 0;
+    createVoice('hat'); // closed → pas de MetalSynth
+    expect(metalInstances.length).toBe(0);
   });
 });

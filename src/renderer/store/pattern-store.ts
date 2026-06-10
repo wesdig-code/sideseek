@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Pattern, Role, Track, LeadTrack, LeadVoiceType } from '../../shared/schema';
-import { makeEmptyLead, LEAD_PARAM_KEYS, trackParamKeys } from '../../shared/schema';
+import { makeEmptyLead, LEAD_PARAM_KEYS, trackParamKeys, TRACK_VOICE_TYPES } from '../../shared/schema';
 import type { RootName, ScaleName } from '../../shared/scales';
 import type { VoiceSound, LeadVoiceSound } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from './initial-pattern';
@@ -161,14 +161,19 @@ export const usePatternStore = create<PatternState>((set) => ({
     })),
 
   setTrackVoiceType: (track, voiceType) =>
-    set((s) => ({
-      pattern: mutTrack(s.pattern, track, (t) => ({
-        ...t,
-        voiceType,
-        // Les clés de synthParams dépendent du moteur → defaults du nouveau (mirroir setLeadVoiceType).
-        synthParams: Object.fromEntries(trackParamKeys(t.role, voiceType).map((k) => [k, 0.5])),
-      })),
-    })),
+    set((s) => {
+      const role = s.pattern.tracks[track].role;
+      return {
+        pattern: mutTrack(s.pattern, track, (t) => ({
+          ...t,
+          voiceType,
+          // Les clés de synthParams dépendent du moteur → defaults du nouveau (mirroir setLeadVoiceType).
+          synthParams: Object.fromEntries(trackParamKeys(t.role, voiceType).map((k) => [k, 0.5])),
+        })),
+        // Le son ne correspond plus au preset chargé → dropdown sur « Défaut ».
+        selectedPreset: { ...s.selectedPreset, [role]: null },
+      };
+    }),
 
   setFilter: (track, patch) =>
     set((s) => ({
@@ -237,6 +242,9 @@ export const usePatternStore = create<PatternState>((set) => ({
       return {
         pattern: mutTrack(s.pattern, idx, (t) => ({
           ...t,
+          // Les presets de son sont écrits pour le moteur par défaut du rôle → on y revient,
+          // sinon les clés de synthParams (moteur par défaut) seraient invalides sur un moteur alternatif.
+          voiceType: TRACK_VOICE_TYPES[role][0],
           synthParams: { ...sound.synthParams },
           level: sound.level,
           filter: { ...sound.filter },

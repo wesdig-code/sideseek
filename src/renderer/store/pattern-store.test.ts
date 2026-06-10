@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { usePatternStore } from './pattern-store';
-import { PatternSchema } from '../../shared/schema';
+import { PatternSchema, TrackSchema } from '../../shared/schema';
 import type { VoiceSound } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from './initial-pattern';
 
@@ -344,5 +344,32 @@ describe('setTrackVoiceType', () => {
     expect(kick.voiceType).toBe('808');
     expect(Object.keys(kick.synthParams).sort()).toEqual(['decay', 'drive', 'sub', 'tune']);
     expect(kick.synthParams.sub).toBe(0.5);
+  });
+});
+
+describe('applyVoiceSound × voiceType', () => {
+  beforeEach(() => usePatternStore.getState().reset());
+  const kickSound: VoiceSound = {
+    role: 'kick',
+    synthParams: { tune: 0.6, decay: 0.6, punch: 0.6, drive: 0.6 },
+    level: 0.8,
+    filter: { type: 'lp' as const, cutoff: 20000, resonance: 0.1 },
+    sends: { reverb: 0, delay: 0 },
+  };
+
+  it('charger un preset après un changement de moteur ramène la piste à un état valide', () => {
+    usePatternStore.getState().setTrackVoiceType(0, '808'); // kick → 808
+    usePatternStore.getState().applyVoiceSound('kick', kickSound, 'some-id');
+    const kick = usePatternStore.getState().pattern.tracks[0];
+    expect(kick.voiceType).toBe('909'); // revenu au moteur par défaut
+    expect(Object.keys(kick.synthParams).sort()).toEqual(['decay', 'drive', 'punch', 'tune']);
+    expect(TrackSchema.safeParse(kick).success).toBe(true); // état valide
+  });
+
+  it('changer de moteur remet la sélection de preset de la piste à null', () => {
+    usePatternStore.getState().applyVoiceSound('kick', kickSound, 'some-id');
+    expect(usePatternStore.getState().selectedPreset.kick).toBe('some-id');
+    usePatternStore.getState().setTrackVoiceType(0, '808');
+    expect(usePatternStore.getState().selectedPreset.kick).toBeNull();
   });
 });
