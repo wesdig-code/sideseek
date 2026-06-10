@@ -58,6 +58,7 @@ interface PatternState {
   setLeadVoiceType: (voiceType: LeadVoiceType) => void;
   setLeadLevel: (v: number) => void;
   toggleLeadMute: () => void;
+  toggleLeadLegato: () => void;
   setLeadFilter: (patch: Partial<LeadTrack['filter']>) => void;
   setLeadSend: (kind: 'reverb' | 'delay', v: number) => void;
   applyLeadSound: (sound: LeadVoiceSound, presetId?: string | null) => void;
@@ -282,6 +283,9 @@ export const usePatternStore = create<PatternState>((set) => ({
 
   toggleLeadMute: () =>
     set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, muted: !l.muted })) })),
+
+  toggleLeadLegato: () =>
+    set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, legato: !l.legato })) })),
 
   setLeadFilter: (patch) =>
     set((s) => ({ pattern: withLead(s.pattern, (l) => ({ ...l, filter: { ...l.filter, ...patch } })) })),

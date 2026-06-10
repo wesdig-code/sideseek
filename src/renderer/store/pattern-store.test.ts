@@ -314,3 +314,23 @@ describe('applyProgression', () => {
     expect(usePatternStore.getState().selectedLeadPreset).toBeNull();
   });
 });
+
+describe('toggleLeadLegato', () => {
+  beforeEach(() => usePatternStore.getState().reset());
+
+  it('flips lead.legato', () => {
+    const s = usePatternStore.getState();
+    s.ensureLead();
+    expect(usePatternStore.getState().pattern.lead!.legato).toBe(false);
+    usePatternStore.getState().toggleLeadLegato();
+    expect(usePatternStore.getState().pattern.lead!.legato).toBe(true);
+  });
+
+  it('creates the lead if absent then sets legato true', () => {
+    // force lead null
+    usePatternStore.setState((st) => ({ pattern: { ...st.pattern, lead: null } }));
+    usePatternStore.getState().toggleLeadLegato();
+    expect(usePatternStore.getState().pattern.lead).not.toBeNull();
+    expect(usePatternStore.getState().pattern.lead!.legato).toBe(true);
+  });
+});
