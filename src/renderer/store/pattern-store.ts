@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Pattern, Role, Track, LeadTrack, LeadVoiceType } from '../../shared/schema';
-import { makeEmptyLead, LEAD_PARAM_KEYS } from '../../shared/schema';
+import { makeEmptyLead, LEAD_PARAM_KEYS, trackParamKeys } from '../../shared/schema';
 import type { RootName, ScaleName } from '../../shared/scales';
 import type { VoiceSound, LeadVoiceSound } from '../../shared/preset-schema';
 import { INITIAL_PATTERN } from './initial-pattern';
@@ -36,6 +36,7 @@ interface PatternState {
   setSwing: (v: number) => void;
   setNumSteps: (n: 16 | 32) => void;
   setSynthParam: (track: number, key: string, v: number) => void;
+  setTrackVoiceType: (track: number, voiceType: string) => void;
   setFilter: (track: number, patch: Partial<Track['filter']>) => void;
   setSend: (track: number, kind: 'reverb' | 'delay', v: number) => void;
   setLevel: (track: number, v: number) => void;
@@ -156,6 +157,16 @@ export const usePatternStore = create<PatternState>((set) => ({
       pattern: mutTrack(s.pattern, track, (t) => ({
         ...t,
         synthParams: { ...t.synthParams, [key]: clamp(v, 0, 1) },
+      })),
+    })),
+
+  setTrackVoiceType: (track, voiceType) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({
+        ...t,
+        voiceType,
+        // Les clés de synthParams dépendent du moteur → defaults du nouveau (mirroir setLeadVoiceType).
+        synthParams: Object.fromEntries(trackParamKeys(t.role, voiceType).map((k) => [k, 0.5])),
       })),
     })),
 

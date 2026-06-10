@@ -334,3 +334,15 @@ describe('toggleLeadLegato', () => {
     expect(usePatternStore.getState().pattern.lead!.legato).toBe(true);
   });
 });
+
+describe('setTrackVoiceType', () => {
+  beforeEach(() => usePatternStore.getState().reset());
+
+  it('sets the track voiceType and resets synthParams to the engine defaults', () => {
+    usePatternStore.getState().setTrackVoiceType(0, '808'); // kick → 808
+    const kick = usePatternStore.getState().pattern.tracks[0];
+    expect(kick.voiceType).toBe('808');
+    expect(Object.keys(kick.synthParams).sort()).toEqual(['decay', 'drive', 'sub', 'tune']);
+    expect(kick.synthParams.sub).toBe(0.5);
+  });
+});
