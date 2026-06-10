@@ -107,36 +107,61 @@ export function createVoice(role: Role): Voice {
       };
     }
     case 'bass': {
+      // Basse 2 couches pour tuer le « pouet » nasal d'orgue :
+      //   1) SUB sinus pur sur la fondamentale → poids et rondeur propres, NON filtré
+      //      (il ne passe pas par le lowpass), donc le grave reste net quoi qu'on règle ;
+      //   2) couche de caractère : scie filtrée passe-bas, mixée discrètement, juste de quoi
+      //      donner du grain et de la présence sans ramener le médium nasillard.
+      const out = new Tone.Gain();
+      const subGain = new Tone.Gain(0.85).connect(out);
+      const sub = new Tone.Synth({
+        oscillator: { type: 'sine' },
+        envelope: { attack: 0.006, decay: 0.3, sustain: 0.85, release: 0.18 },
+      }).connect(subGain);
+
+      const charGain = new Tone.Gain(0.4).connect(out);
       const synth = new Tone.MonoSynth({
         oscillator: { type: 'sawtooth' },
         filter: { type: 'lowpass', rolloff: -24 },
         filterEnvelope: {
           attack: 0.005,
-          // Balayage de filtre plus doux (decay un peu plus long) → moins de « wah » nasal.
           decay: 0.22,
           sustain: 0.1,
           release: 0.2,
-          baseFrequency: 200,
-          octaves: 2.5,
+          // Base de cutoff plus basse (200 → 140 Hz) : le balayage ne monte plus dans le
+          // médium qui rendait le timbre nasal.
+          baseFrequency: 140,
+          octaves: 2,
         },
-        // Ampli moins tenu (sustain 0.6 → 0.3) : la note ne « drone » plus, elle a du corps
-        // mais retombe — basse ronde et nette plutôt que « pouet » d'orgue.
         envelope: { attack: 0.006, decay: 0.22, sustain: 0.3, release: 0.16 },
-      });
+      }).connect(charGain);
+
       return {
-        out: synth,
-        // Hauteur fixée à C2 — la gestion des notes (bassline mélodique) est hors scope M2.
-        trigger: (time, vel) => synth.triggerAttackRelease('C2', '16n', time, vel),
+        out,
+        // Hauteur fixée à C2 — la gestion des notes (bassline mélodique) est hors scope ici.
+        trigger: (time, vel) => {
+          sub.triggerAttackRelease('C2', '16n', time, vel);
+          synth.triggerAttackRelease('C2', '16n', time, vel);
+        },
         setParam: (key, v) => {
-          // Cutoff : plafond abaissé (2000 → 1500 Hz) pour rester chaud, hors zone nasale.
-          if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(70, 1500, v);
-          // Résonance : pic bien moins agressif (max 12 → 6) — c'est lui le « pouet ».
+          // Cutoff agit sur la couche de caractère uniquement (le sub reste pur).
+          if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(70, 1400, v);
+          // Résonance : pic doux (max 6) — c'est lui le « pouet » quand il monte.
           if (key === 'reso') synth.filter.Q.value = lerp(0.7, 6, v);
-          if (key === 'glide') synth.portamento = lerp(0, 0.1, v);
-          // Profondeur d'enveloppe : balayage plus mesuré (max 5 → 3.5 octaves).
+          if (key === 'glide') {
+            synth.portamento = lerp(0, 0.1, v);
+            sub.portamento = lerp(0, 0.1, v);
+          }
+          // Profondeur d'enveloppe de filtre (caractère), balayage mesuré.
           if (key === 'env') synth.filterEnvelope.octaves = lerp(0.8, 3.5, v);
         },
-        dispose: () => synth.dispose(),
+        dispose: () => {
+          sub.dispose();
+          subGain.dispose();
+          synth.dispose();
+          charGain.dispose();
+          out.dispose();
+        },
       };
     }
   }
