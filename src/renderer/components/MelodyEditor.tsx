@@ -50,6 +50,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
   const setLeadParam = usePatternStore((s) => s.setLeadParam);
   const setLeadLevel = usePatternStore((s) => s.setLeadLevel);
   const toggleLeadMute = usePatternStore((s) => s.toggleLeadMute);
+  const toggleLeadLegato = usePatternStore((s) => s.toggleLeadLegato);
   const toggleSolo = usePatternStore((s) => s.toggleSolo);
   const setLeadSend = usePatternStore((s) => s.setLeadSend);
   const soloed = usePatternStore((s) => s.soloed[4]);
@@ -175,6 +176,19 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
               }
             >
               S
+            </button>
+            <button
+              onClick={toggleLeadLegato}
+              title="Tenue (legato) — chaque accord sonne jusqu'au suivant"
+              aria-pressed={lead.legato}
+              className={
+                'h-6 px-2 rounded text-[10px] font-mono border transition ' +
+                (lead.legato
+                  ? 'bg-acid/20 border-acid/50 text-acid'
+                  : 'bg-deep border-edge text-muted hover:text-txt')
+              }
+            >
+              Tenue
             </button>
           </div>
         </div>

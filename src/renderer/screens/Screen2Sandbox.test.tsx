@@ -80,4 +80,12 @@ describe('Screen2Sandbox / SandboxBar', () => {
     expect(screen.getByLabelText(/Tonalité/i)).toBeInTheDocument();
     expect(screen.queryByText('KICK')).not.toBeInTheDocument();
   });
+
+  it('le toggle Tenue active le legato du lead', () => {
+    render(<Screen2Sandbox />);
+    fireEvent.click(screen.getByRole('button', { name: /Mélodie/i }));
+    expect(usePatternStore.getState().pattern.lead?.legato ?? false).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: /Tenue/i }));
+    expect(usePatternStore.getState().pattern.lead!.legato).toBe(true);
+  });
 });
