@@ -4,7 +4,7 @@ import { ACID, MAGENTA } from '../theme';
 import { IconBolt } from '../components/icons';
 import { Knob, Fader, StepCell, VuMeter, PresetSelect } from '../components/primitives';
 import { usePatternStore } from '../store/pattern-store';
-import { SYNTH_PARAM_KEYS } from '../../shared/schema';
+import { TRACK_VOICE_TYPES, trackVoiceType, trackParamKeys } from '../../shared/schema';
 import type { Role } from '../../shared/schema';
 import type { LoadedPreset } from '../../shared/preset-schema';
 import { useVoiceCatalog } from '../presets/useVoiceCatalog';
@@ -39,6 +39,7 @@ const SYNTH_LABELS: Record<string, string> = {
   tone: 'Tone', spread: 'Spread', body: 'Body',
   hpf: 'HPF', pan: 'Pan',
   cutoff: 'Cutoff', reso: 'Reso', glide: 'Glide', env: 'Env',
+  sub: 'Sub', snap: 'Snap', detune: 'Detune',
 };
 
 /* ---- Infobulles par paramètre (le même nom diffère selon la voix) ---- */
@@ -48,24 +49,28 @@ const SYNTH_HINTS: Record<Role, Record<string, string>> = {
     decay: 'Longueur du kick (court ↔ long, « boomy »)',
     punch: 'Claque/attaque — le « clic » de l’enveloppe de pitch',
     drive: 'Saturation/distorsion — plus agressif et présent',
+    sub: 'Longueur/rondeur du sub (chute de pitch)',
   },
   clap: {
     tone: 'Brillance du clap (filtre passe-bande)',
     decay: 'Longueur de la traîne du clap',
     spread: 'Écart entre les 3 couches (serré ↔ large)',
     body: 'Épaisseur/résonance du corps',
+    snap: 'Niveau du « tac » de bruit',
   },
   hat: {
     decay: 'Longueur (closed court ↔ open long)',
     tone: 'Couleur/brillance (résonance du passe-haut)',
     hpf: 'Coupe-bas — enlève le grave, hat plus fin',
     pan: 'Position stéréo (gauche ↔ droite)',
+    tune: 'Hauteur du cluster métallique',
   },
   bass: {
     cutoff: 'Ouverture du filtre — étouffé ↔ brillant',
     reso: 'Résonance du filtre — l’accent « acid » au point de coupure',
     glide: 'Glissando (portamento) entre les notes',
     env: 'Intensité du balayage du filtre par l’enveloppe',
+    detune: 'Désaccord des oscillateurs (épaisseur reese)',
   },
 };
 
@@ -284,7 +289,9 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
   const soloed = usePatternStore((s) => s.soloed[trackIndex]);
   const applyVoiceSound = usePatternStore((s) => s.applyVoiceSound);
   const meta = ROLE_META[track.role];
-  const synthKeys = SYNTH_PARAM_KEYS[track.role] as readonly string[];
+  const voiceType = trackVoiceType(track);
+  const synthKeys = trackParamKeys(track.role, voiceType);
+  const setTrackVoiceType = usePatternStore((s) => s.setTrackVoiceType);
 
   // Sons disponibles pour cette piste (kits pour kick/clap/hat, presets bass pour bass).
   const options = useMemo(() => voiceOptionsForRole(presets ?? [], track.role), [presets, track.role]);
@@ -338,6 +345,27 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
             S
           </button>
         </div>
+      </div>
+
+      {/* sélecteur de moteur (instrument) */}
+      <div role="group" aria-label={`Moteur ${meta.name}`} className="flex gap-1">
+        {TRACK_VOICE_TYPES[track.role].map((vt) => {
+          const active = vt === voiceType;
+          return (
+            <button
+              key={vt}
+              onClick={() => setTrackVoiceType(trackIndex, vt)}
+              title={`Moteur ${vt}`}
+              aria-pressed={active}
+              className={
+                'flex-1 h-7 rounded text-[10px] font-mono border transition ' +
+                (active ? 'bg-acid/20 border-acid/50 text-acid' : 'bg-deep border-edge text-muted hover:text-txt')
+              }
+            >
+              {vt}
+            </button>
+          );
+        })}
       </div>
 
       {/* sélecteur de son (kits / bass) */}

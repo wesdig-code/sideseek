@@ -88,4 +88,15 @@ describe('Screen2Sandbox / SandboxBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tenue/i }));
     expect(usePatternStore.getState().pattern.lead!.legato).toBe(true);
   });
+
+  it('changer le moteur d\'une piste met à jour le store et les knobs', () => {
+    render(<Screen2Sandbox />);
+    // vue Beat par défaut : les panneaux de piste sont visibles
+    expect(usePatternStore.getState().pattern.tracks[0].voiceType ?? '909').toBe('909');
+    fireEvent.click(screen.getByRole('button', { name: '808' })); // bouton moteur du kick
+    expect(usePatternStore.getState().pattern.tracks[0].voiceType).toBe('808');
+    // les knobs du 808 incluent "Sub", plus aucun "Punch"
+    expect(screen.getByText('Sub')).toBeInTheDocument();
+    expect(screen.queryByText('Punch')).not.toBeInTheDocument();
+  });
 });
