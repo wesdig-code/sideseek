@@ -401,10 +401,34 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
 }
 
 /* ============ MASTER RACK ============ */
+// Profondeur d'enveloppe de release UI (knob) : 20 → 600 ms couvre toute la plage utile
+// du sidechain (le schéma autorise jusqu'à 2000, mais on ne descend jamais aussi lent).
+const SC_REL_MIN = 20;
+const SC_REL_MAX = 600;
+
+// Tracé SVG d'UN cycle de ducking (par beat) reflétant l'état réel :
+//   - creux instantané à (1 - amount) → plus amount est grand, plus on plonge bas ;
+//   - remontée LINÉAIRE sur `releaseMs`, dont la largeur est rapportée à la durée du beat.
+// (Miroir exact de AudioEngine.applyDuck : setValueAtTime(1-amount) puis linearRamp→1.)
+export function duckPath(amount: number, releaseMs: number, bpm: number): string {
+  const topY = 4; // ligne « gain = 1 »
+  const usableH = 22;
+  const dipY = topY + usableH * Math.max(0, Math.min(1, amount));
+  const beatMs = 60000 / bpm;
+  const frac = Math.min(1, Math.max(0.04, releaseMs / beatMs));
+  const rampEndX = Math.min(30, 2 + 26 * frac);
+  return `M0 ${topY} L2 ${topY} L2 ${dipY.toFixed(1)} L${rampEndX.toFixed(1)} ${topY} L30 ${topY}`;
+}
+
 function MasterRack() {
   const master = usePatternStore((s) => s.pattern.master);
+  const bpm = usePatternStore((s) => s.pattern.bpm);
   const setSidechain = usePatternStore((s) => s.setSidechain);
   const setMaster = usePatternStore((s) => s.setMaster);
+
+  const releaseMs = master.sidechainRelease;
+  const relKnob = (releaseMs - SC_REL_MIN) / (SC_REL_MAX - SC_REL_MIN);
+  const scPath = duckPath(master.sidechainAmount, releaseMs, bpm);
 
   return (
     <div className="rounded-2xl bg-surface border border-edge p-5">
@@ -425,14 +449,23 @@ function MasterRack() {
             size={62}
             onChange={(v) => setSidechain(v)}
           />
+          <Knob
+            value={Math.max(0, Math.min(1, relKnob))}
+            label="Release"
+            hint="Temps de remontée du volume après le kick — court = pompage marqué, long = remontée douce"
+            display={`${Math.round(releaseMs)}ms`}
+            color={MAGENTA}
+            size={62}
+            onChange={(v) => setMaster({ sidechainRelease: Math.round(SC_REL_MIN + v * (SC_REL_MAX - SC_REL_MIN)) })}
+          />
           <div className="flex flex-col gap-2">
             <span className="font-mono text-[11px] uppercase tracking-wide text-magenta">Sidechain</span>
-            {/* ducking rythmé synchro kick */}
+            {/* ducking rythmé synchro kick — tracé calculé depuis amount + release réels */}
             <div className="flex items-end gap-2 h-10 px-2 py-1 rounded-lg bg-deep border border-edge">
               {[0, 1, 2, 3].map((b) => (
                 <svg key={b} width="30" height="30" viewBox="0 0 30 30" className="overflow-visible">
                   <path
-                    d="M0 6 L4 24 Q5 26 7 26 L23 26 Q26 26 26 14 L30 6"
+                    d={scPath}
                     fill="none"
                     stroke={MAGENTA}
                     strokeWidth="1.6"
@@ -442,7 +475,7 @@ function MasterRack() {
                 </svg>
               ))}
             </div>
-            <span className="text-[9px] text-muted">trig ← KICK · release 120ms</span>
+            <span className="text-[9px] text-muted">trig ← KICK · release {Math.round(releaseMs)}ms</span>
           </div>
         </div>
 
