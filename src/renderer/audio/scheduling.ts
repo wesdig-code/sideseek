@@ -28,6 +28,21 @@ export function kickTriggers(pattern: Pattern): number[] {
 export interface LeadEvent {
   notes: string[];
   velocity: number;
+  durationSteps?: number; // défini ssi lead.legato
+}
+
+/**
+ * Nombre de pas pendant lesquels l'accord posé à `step` est tenu en legato :
+ * distance jusqu'au prochain pas porteur de notes, en bouclant sur la mesure.
+ * Accord seul → toute la mesure. Pas sans notes → 0.
+ */
+export function legatoDurationSteps(notes: string[][], step: number, numSteps: number): number {
+  if (!notes[step] || notes[step].length === 0) return 0;
+  for (let d = 1; d <= numSteps; d++) {
+    const next = (step + d) % numSteps;
+    if (notes[next] && notes[next].length > 0) return d;
+  }
+  return numSteps;
 }
 
 /** Notes du lead au pas donné (null si pas de lead ou pas vide). */
@@ -36,5 +51,7 @@ export function leadEventsAt(pattern: Pattern, step: number): LeadEvent | null {
   if (!lead) return null;
   const notes = lead.notes[step];
   if (!notes || notes.length === 0) return null;
-  return { notes, velocity: lead.velocities[step] ?? 0.8 };
+  const ev: LeadEvent = { notes, velocity: lead.velocities[step] ?? 0.8 };
+  if (lead.legato) ev.durationSteps = legatoDurationSteps(lead.notes, step, pattern.numSteps);
+  return ev;
 }
