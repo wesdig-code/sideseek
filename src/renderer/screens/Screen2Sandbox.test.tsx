@@ -26,12 +26,22 @@ describe('Screen2Sandbox / SandboxBar', () => {
     expect(audition).toHaveBeenCalledWith(0);
   });
 
-  it('n’auditionne pas en désactivant un pas (effacement silencieux)', () => {
+  it('clic droit sur un pad actif le retire, en silence', () => {
     const audition = vi.fn();
     render(<Screen2Sandbox audition={audition} />);
     const cells = document.querySelectorAll('.aspect-square');
-    fireEvent.click(cells[0]); // kick, pas 1 — actif → désactivé : pas de son
+    expect(usePatternStore.getState().pattern.tracks[0].steps[0]).toBe(true); // kick pas 1 actif
+    fireEvent.contextMenu(cells[0]); // clic droit → retire
+    expect(usePatternStore.getState().pattern.tracks[0].steps[0]).toBe(false);
     expect(audition).not.toHaveBeenCalled();
+  });
+
+  it('clic gauche sur un pad déjà actif ne le désactive pas', () => {
+    render(<Screen2Sandbox />);
+    const cells = document.querySelectorAll('.aspect-square');
+    expect(usePatternStore.getState().pattern.tracks[0].steps[0]).toBe(true);
+    fireEvent.click(cells[0]); // clic gauche = ajouter → reste actif
+    expect(usePatternStore.getState().pattern.tracks[0].steps[0]).toBe(true);
   });
 
   it('n’auditionne pas pendant la lecture', () => {

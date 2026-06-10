@@ -138,9 +138,12 @@ export interface StepCellProps {
   color?: string;
   playhead?: boolean;
   dim?: boolean;
+  /** Clic gauche : active le pas. */
   onClick?: () => void;
+  /** Clic droit : retire le pas (le menu contextuel natif est supprimé). */
+  onRemove?: () => void;
 }
-export function StepCell({ active, accent, color = ACID, playhead, dim, onClick }: StepCellProps) {
+export function StepCell({ active, accent, color = ACID, playhead, dim, onClick, onRemove }: StepCellProps) {
   let cls = 'border-edge bg-[#16161f] hover:bg-[#20202c] hover:border-[#3a3a52]';
   let style: React.CSSProperties = {};
   if (active) {
@@ -156,6 +159,14 @@ export function StepCell({ active, accent, color = ACID, playhead, dim, onClick 
       className="relative flex-1 aspect-square rounded-[3px] border transition-all duration-75 cursor-pointer min-w-0"
       style={style}
       onClick={onClick}
+      onContextMenu={
+        onRemove
+          ? (e) => {
+              e.preventDefault();
+              onRemove();
+            }
+          : undefined
+      }
     >
       <div className={'absolute inset-0 rounded-[3px] ' + (active ? '' : cls)} />
       {playhead && (

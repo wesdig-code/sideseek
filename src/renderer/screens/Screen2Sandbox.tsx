@@ -144,14 +144,20 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
 
 /* ============ GRILLE ============ */
 function StepGrid({ audition }: { audition?: (trackIndex: number) => void }) {
-  const { pattern, currentStep, toggleStep, toggleMute, isPlaying } = usePatternStore();
+  const { pattern, currentStep, setStep, toggleMute, isPlaying } = usePatternStore();
   const { tracks, numSteps } = pattern;
 
-  // Clic sur un pad : (dé)active le pas et, hors lecture, auditionne l'instrument quand on
-  // l'active (placement → on entend ce qu'on pose ; effacer un pas reste silencieux).
-  const onCellClick = (trackIndex: number, stepIndex: number, wasActive: boolean) => {
-    toggleStep(trackIndex, stepIndex);
-    if (!isPlaying && !wasActive) audition?.(trackIndex);
+  // Clic GAUCHE : active le pas (idempotent) et, hors lecture, auditionne l'instrument quand
+  // on vient de le poser (placement → on entend ce qu'on dépose).
+  const onCellAdd = (trackIndex: number, stepIndex: number, wasActive: boolean) => {
+    if (wasActive) return;
+    setStep(trackIndex, stepIndex, true);
+    if (!isPlaying) audition?.(trackIndex);
+  };
+
+  // Clic DROIT : retire le pas (effacement silencieux).
+  const onCellRemove = (trackIndex: number, stepIndex: number) => {
+    setStep(trackIndex, stepIndex, false);
   };
 
   // Number of groups of 4
@@ -242,7 +248,8 @@ function StepGrid({ audition }: { audition?: (trackIndex: number) => void }) {
                             color={meta.color}
                             dim={isDim}
                             playhead={idx === currentStep}
-                            onClick={() => onCellClick(trackIndex, idx, !!track.steps[idx])}
+                            onClick={() => onCellAdd(trackIndex, idx, !!track.steps[idx])}
+                            onRemove={() => onCellRemove(trackIndex, idx)}
                           />
                         </div>
                       );
@@ -253,6 +260,10 @@ function StepGrid({ audition }: { audition?: (trackIndex: number) => void }) {
             </div>
           );
         })}
+      </div>
+      {/* aide d'interaction */}
+      <div className="mt-3 text-[10px] text-muted/60 text-right select-none">
+        Clic gauche : ajouter · clic droit : retirer
       </div>
     </div>
   );

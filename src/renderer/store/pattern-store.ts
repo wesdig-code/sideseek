@@ -30,6 +30,7 @@ interface PatternState {
 
   reset: () => void;
   toggleStep: (track: number, step: number) => void;
+  setStep: (track: number, step: number, active: boolean) => void;
   setVelocity: (track: number, step: number, v: number) => void;
   setBpm: (v: number) => void;
   setSwing: (v: number) => void;
@@ -107,6 +108,14 @@ export const usePatternStore = create<PatternState>((set) => ({
       pattern: mutTrack(s.pattern, track, (t) => ({
         ...t,
         steps: t.steps.map((v, i) => (i === step ? !v : v)),
+      })),
+    })),
+
+  setStep: (track, step, active) =>
+    set((s) => ({
+      pattern: mutTrack(s.pattern, track, (t) => ({
+        ...t,
+        steps: t.steps.map((v, i) => (i === step ? active : v)),
       })),
     })),
 
