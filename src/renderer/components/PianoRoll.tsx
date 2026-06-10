@@ -31,7 +31,8 @@ export function PianoRoll({
       if (!notes[s] || notes[s].length === 0) continue;
       const d = legatoDurationSteps(notes, s, numSteps);
       for (let k = 1; k < d; k++) {
-        const step = (s + k) % numSteps;
+        const step = s + k;
+        if (step >= numSteps) break; // la traîne visuelle s'arrête en fin de mesure (l'audio, lui, boucle)
         for (const pitch of notes[s]) {
           if (!notes[step]?.includes(pitch)) set.add(`${pitch}-${step}`);
         }

@@ -315,13 +315,14 @@ describe('AudioEngine — lead', () => {
     expect(polyInstances).toHaveLength(1); // pas de recréation
   });
 
-  it('legato OFF → triggerChord garde la durée par défaut de la voix (16n)', async () => {
+  it('legato OFF → triggerChord garde la durée par défaut de la voix (8n pour fmPiano)', async () => {
     const engine = new AudioEngine();
     await engine.start();
     const p = withLead(['C4'], 0);
-    engine.applyPattern({ ...p, lead: { ...p.lead!, legato: false } });
+    // fmPiano a un défaut de '8n' : si l'engine hardcodait une durée, ce test le verrait.
+    engine.applyPattern({ ...p, lead: { ...p.lead!, legato: false, voiceType: 'fmPiano' } });
     seqInstances.at(-1).callback(0, 0); // pas 0
-    expect(polyTriggers.at(-1)[1]).toBe('16n'); // duration = défaut voix
+    expect(polyTriggers.at(-1)[1]).toBe('8n'); // défaut de la voix fmPiano, pas une durée legato
   });
 
   it('legato ON → triggerChord reçoit 16n × nombre de pas tenus', async () => {

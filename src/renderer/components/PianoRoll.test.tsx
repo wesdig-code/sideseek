@@ -48,4 +48,15 @@ describe('PianoRoll', () => {
     render(<PianoRoll {...baseProps} notes={notes} />);
     expect(screen.getByTestId('cell-C4-1')).not.toHaveAttribute('data-legato-tail');
   });
+
+  it('la traîne legato ne boucle pas visuellement en fin de mesure', () => {
+    // un seul accord au pas 12 (16 pas) : tenu jusqu'au bout, mais la traîne
+    // ne doit PAS réapparaître sur les premiers pas (0..11).
+    const notes = baseProps.notes.map((c, i) => (i === 12 ? ['C4'] : c));
+    render(<PianoRoll {...baseProps} notes={notes} legato />);
+    expect(screen.getByTestId('cell-C4-13')).toHaveAttribute('data-legato-tail', 'true');
+    expect(screen.getByTestId('cell-C4-15')).toHaveAttribute('data-legato-tail', 'true');
+    expect(screen.getByTestId('cell-C4-0')).not.toHaveAttribute('data-legato-tail');
+    expect(screen.getByTestId('cell-C4-5')).not.toHaveAttribute('data-legato-tail');
+  });
 });
