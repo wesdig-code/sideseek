@@ -11,6 +11,31 @@ export const SYNTH_PARAM_KEYS = {
   bass: ['cutoff', 'reso', 'glide', 'env'],
 } as const satisfies Record<Role, readonly string[]>;
 
+export const TRACK_VOICE_TYPES = {
+  kick: ['909', '808'],
+  clap: ['analog', 'snare'],
+  hat: ['closed', 'metallic'],
+  bass: ['sub', 'reese'],
+} as const satisfies Record<Role, readonly string[]>;
+
+export const TRACK_PARAM_KEYS = {
+  kick: { '909': ['tune', 'decay', 'punch', 'drive'], '808': ['tune', 'decay', 'sub', 'drive'] },
+  clap: { analog: ['tone', 'decay', 'spread', 'body'], snare: ['tone', 'decay', 'snap', 'body'] },
+  hat: { closed: ['decay', 'tone', 'hpf', 'pan'], metallic: ['decay', 'tune', 'tone', 'pan'] },
+  bass: { sub: ['cutoff', 'reso', 'glide', 'env'], reese: ['cutoff', 'reso', 'detune', 'env'] },
+} as const satisfies Record<Role, Record<string, readonly string[]>>;
+
+/** voiceType effectif d'une piste (défaut = 1er type du rôle). */
+export function trackVoiceType(t: { role: Role; voiceType?: string }): string {
+  return t.voiceType ?? TRACK_VOICE_TYPES[t.role][0];
+}
+
+/** Clés de synthParams pour un (rôle, voiceType) ; fallback sur les clés par défaut du rôle. */
+export function trackParamKeys(role: Role, voiceType: string): readonly string[] {
+  const byType = TRACK_PARAM_KEYS[role] as Record<string, readonly string[]>;
+  return byType[voiceType] ?? SYNTH_PARAM_KEYS[role];
+}
+
 export const LEAD_VOICE_TYPES = ['supersaw', 'fmPiano', 'soft'] as const;
 export type LeadVoiceType = (typeof LEAD_VOICE_TYPES)[number];
 
@@ -50,6 +75,7 @@ export const TrackSchema = z
     steps: z.array(z.boolean()),
     velocities: z.array(z.number().min(0).max(1)),
     synthParams: z.record(z.string(), z.number().min(0).max(1)),
+    voiceType: z.string().optional(),
     level: z.number().min(0).max(1),
     // État mixer : piste coupée (gain forcé à 0). Optionnel en entrée (défaut false)
     // → rétro-compatible avec les patterns/presets existants et les tool_use du tuteur.
@@ -71,7 +97,10 @@ export const TrackSchema = z
         message: 'steps et velocities doivent avoir la même longueur',
       });
     }
-    validateSynthParamKeys(ctx, t.synthParams, SYNTH_PARAM_KEYS[t.role], t.role);
+    if (t.voiceType != null && !(TRACK_VOICE_TYPES[t.role] as readonly string[]).includes(t.voiceType)) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: `voiceType "${t.voiceType}" invalide pour ${t.role}` });
+    }
+    validateSynthParamKeys(ctx, t.synthParams, trackParamKeys(t.role, trackVoiceType(t)), t.role);
   });
 
 export const LeadTrackSchema = z

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack, LeadTrackSchema, makeEmptyLead, LEAD_PARAM_KEYS } from './schema';
+import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack, LeadTrackSchema, makeEmptyLead, LEAD_PARAM_KEYS, trackVoiceType, trackParamKeys } from './schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validTrack = (role: 'kick' | 'clap' | 'hat' | 'bass') => ({
@@ -165,5 +165,47 @@ describe('LeadTrackSchema legato', () => {
 
   it('preserves legato true', () => {
     expect(LeadTrackSchema.parse({ ...base, legato: true }).legato).toBe(true);
+  });
+});
+
+describe('Track voiceType', () => {
+  const baseKick = {
+    role: 'kick' as const,
+    steps: Array(16).fill(false),
+    velocities: Array(16).fill(0.8),
+    synthParams: { tune: 0.5, decay: 0.5, punch: 0.5, drive: 0.5 },
+    level: 0.8,
+    filter: { type: 'lp' as const, cutoff: 20000, resonance: 0.1 },
+    sends: { reverb: 0, delay: 0 },
+  };
+
+  it('trackVoiceType defaults to the first type of the role', () => {
+    expect(trackVoiceType({ role: 'kick' })).toBe('909');
+    expect(trackVoiceType({ role: 'bass' })).toBe('sub');
+    expect(trackVoiceType({ role: 'kick', voiceType: '808' })).toBe('808');
+  });
+
+  it('trackParamKeys returns per-engine keys, default keys match SYNTH_PARAM_KEYS', () => {
+    expect(trackParamKeys('kick', '909')).toEqual(['tune', 'decay', 'punch', 'drive']);
+    expect(trackParamKeys('kick', '808')).toEqual(['tune', 'decay', 'sub', 'drive']);
+    expect(trackParamKeys('bass', 'reese')).toEqual(['cutoff', 'reso', 'detune', 'env']);
+  });
+
+  it('a track without voiceType is valid (back-compat)', () => {
+    expect(TrackSchema.safeParse(baseKick).success).toBe(true);
+  });
+
+  it('accepts a valid voiceType with matching synthParams keys', () => {
+    const k808 = { ...baseKick, voiceType: '808', synthParams: { tune: 0.5, decay: 0.5, sub: 0.5, drive: 0.5 } };
+    expect(TrackSchema.safeParse(k808).success).toBe(true);
+  });
+
+  it('rejects a voiceType not allowed for the role', () => {
+    expect(TrackSchema.safeParse({ ...baseKick, voiceType: 'reese' }).success).toBe(false);
+  });
+
+  it('rejects synthParams keys that do not match the voiceType', () => {
+    const bad = { ...baseKick, voiceType: '808' }; // still has punch, missing sub
+    expect(TrackSchema.safeParse(bad).success).toBe(false);
   });
 });
