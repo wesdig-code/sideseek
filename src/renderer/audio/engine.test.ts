@@ -70,6 +70,9 @@ vi.mock('tone', () => {
   }
   class Synth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
+    // Le sub de la basse est un Tone.Synth déclenché à chaque pas → expose trigger + portamento.
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    portamento = 0;
   }
   class FMSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
@@ -144,7 +147,7 @@ describe('AudioEngine', () => {
     expect(delayInstances[0].wet.value).toBe(0);
     expect(delayInstances[0].feedback.value).toBe(0);
     // master reste ouvert pour permettre l'audition à l'arrêt
-    expect(gainInstances[0].gain.value).toBe(INITIAL_PATTERN.master.level);
+    expect((engine as any).master.gain.value).toBe(INITIAL_PATTERN.master.level);
   });
 
   it('start() restaure le wet FX coupé par un stop précédent', async () => {
@@ -173,21 +176,21 @@ describe('AudioEngine', () => {
       tracks: INITIAL_PATTERN.tracks.map((t, i) => (i === 0 ? { ...t, muted: true } : t)),
     } as typeof INITIAL_PATTERN;
     engine.applyPattern(muted);
-    // Ordre de construction des Gain : master[0], duck[1], puis par piste (gain, sendRev, sendDly).
-    // Le gain de la piste kick est donc gainInstances[2].
-    expect(gainInstances[2].gain.value).toBe(0);
+    // On vise directement engine.trackGains (robuste au nombre de Gain internes des voix).
+    expect((engine as any).trackGains[0].gain.value).toBe(0);
   });
 
   it('solo une piste → les autres pistes sont coupées (gain 0), la piste en solo garde son level', async () => {
     const engine = new AudioEngine();
     await engine.start();
-    // Solo sur la piste clap (index 1) → gains : kick[2], clap[5], hat[8], bass[11].
+    // Solo sur la piste clap (index 1).
     engine.setSolo([false, true, false, false]);
     engine.applyPattern(INITIAL_PATTERN);
-    expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
-    expect(gainInstances[2].gain.value).toBe(0); // kick coupé
-    expect(gainInstances[8].gain.value).toBe(0); // hat coupé
-    expect(gainInstances[11].gain.value).toBe(0); // bass coupé
+    const tg = (engine as any).trackGains;
+    expect(tg[1].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+    expect(tg[0].gain.value).toBe(0); // kick coupé
+    expect(tg[2].gain.value).toBe(0); // hat coupé
+    expect(tg[3].gain.value).toBe(0); // bass coupé
   });
 
   it('aucun solo actif → toutes les pistes non mutées gardent leur level', async () => {
@@ -195,8 +198,9 @@ describe('AudioEngine', () => {
     await engine.start();
     engine.setSolo([false, false, false, false]);
     engine.applyPattern(INITIAL_PATTERN);
-    expect(gainInstances[2].gain.value).toBe(INITIAL_PATTERN.tracks[0].level);
-    expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+    const tg = (engine as any).trackGains;
+    expect(tg[0].gain.value).toBe(INITIAL_PATTERN.tracks[0].level);
+    expect(tg[1].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
   });
 
   it('une piste mutée ET en solo reste muette (le mute prime)', async () => {
@@ -208,17 +212,18 @@ describe('AudioEngine', () => {
     } as typeof INITIAL_PATTERN;
     engine.setSolo([false, true, false, false]);
     engine.applyPattern(muted);
-    expect(gainInstances[5].gain.value).toBe(0);
+    expect((engine as any).trackGains[1].gain.value).toBe(0);
   });
 
   it('setSolo après applyPattern réapplique les gains immédiatement', async () => {
     const engine = new AudioEngine();
     await engine.start();
     engine.applyPattern(INITIAL_PATTERN);
-    expect(gainInstances[2].gain.value).toBe(INITIAL_PATTERN.tracks[0].level);
+    const tg = (engine as any).trackGains;
+    expect(tg[0].gain.value).toBe(INITIAL_PATTERN.tracks[0].level);
     engine.setSolo([false, true, false, false]);
-    expect(gainInstances[2].gain.value).toBe(0); // kick coupé sans nouvel applyPattern
-    expect(gainInstances[5].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+    expect(tg[0].gain.value).toBe(0); // kick coupé sans nouvel applyPattern
+    expect(tg[1].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
   });
 });
 
@@ -249,15 +254,14 @@ describe('AudioEngine — lead', () => {
     const engine = new AudioEngine();
     await engine.start();
     engine.applyPattern({ ...INITIAL_PATTERN, lead: null });
-    // Gains : master[0], duck[1], 4 pistes × 3 = [2..13], puis lead leadGain[14].
-    expect(gainInstances[14].gain.value).toBe(0);
+    expect((engine as any).leadGain.gain.value).toBe(0);
   });
 
   it('lead audible → gain = son level', async () => {
     const engine = new AudioEngine();
     await engine.start();
     engine.applyPattern(withLead([], 0));
-    expect(gainInstances[14].gain.value).toBe(0.7);
+    expect((engine as any).leadGain.gain.value).toBe(0.7);
   });
 
   it('lead muté → gain à 0', async () => {
@@ -265,7 +269,7 @@ describe('AudioEngine — lead', () => {
     await engine.start();
     const p = withLead([], 0);
     engine.applyPattern({ ...p, lead: { ...p.lead!, muted: true } });
-    expect(gainInstances[14].gain.value).toBe(0);
+    expect((engine as any).leadGain.gain.value).toBe(0);
   });
 
   it('solo sur le lead (index 4) coupe les pistes drum', async () => {
@@ -273,8 +277,8 @@ describe('AudioEngine — lead', () => {
     await engine.start();
     engine.setSolo([false, false, false, false, true]);
     engine.applyPattern(withLead([], 0));
-    expect(gainInstances[14].gain.value).toBe(0.7); // lead audible
-    expect(gainInstances[2].gain.value).toBe(0); // kick coupé
+    expect((engine as any).leadGain.gain.value).toBe(0.7); // lead audible
+    expect((engine as any).trackGains[0].gain.value).toBe(0); // kick coupé
   });
 
   it('hot-swap la voix lead quand le voiceType change', async () => {
