@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import type { Pattern, LeadVoiceType } from '../../shared/schema';
-import { ROLES } from '../../shared/schema';
+import { ROLES, trackVoiceType } from '../../shared/schema';
 import { createVoice, createLeadVoice, type Voice, type LeadVoice } from './voices';
 import { stepEvents, leadEventsAt } from './scheduling';
 
@@ -8,6 +8,7 @@ export class AudioEngine {
   private voices: Voice[] = [];
   private filters: Tone.Filter[] = [];
   private trackGains: Tone.Gain[] = [];
+  private trackVoiceTypes: string[] = [];
   private sendReverb: Tone.Gain[] = [];
   private sendDelay: Tone.Gain[] = [];
   private leadVoice!: LeadVoice;
@@ -84,6 +85,7 @@ export class AudioEngine {
       gain.connect(sr);
       gain.connect(sd);
       this.voices[i] = voice;
+      this.trackVoiceTypes[i] = trackVoiceType({ role });
       this.filters[i] = filter;
       this.trackGains[i] = gain;
       this.sendReverb[i] = sr;
@@ -170,6 +172,13 @@ export class AudioEngine {
     if (!this.built) return;
 
     pattern.tracks.forEach((t, i) => {
+      const vt = trackVoiceType(t);
+      if (vt !== this.trackVoiceTypes[i]) {
+        this.voices[i].dispose();
+        this.voices[i] = createVoice(t.role, vt);
+        this.voices[i].out.connect(this.filters[i]); // réutilise filtre → gain → master/duck + sends
+        this.trackVoiceTypes[i] = vt;
+      }
       // Apply synth params
       Object.entries(t.synthParams).forEach(([k, v]) => this.voices[i].setParam(k, v));
       // Send levels

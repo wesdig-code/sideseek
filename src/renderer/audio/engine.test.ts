@@ -77,6 +77,7 @@ vi.mock('tone', () => {
   class FMSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
   }
+  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     set = vi.fn();
@@ -98,6 +99,7 @@ vi.mock('tone', () => {
     MonoSynth,
     Synth,
     FMSynth,
+    MetalSynth,
     PolySynth,
     Filter,
     Panner,
@@ -225,6 +227,33 @@ describe('AudioEngine', () => {
     engine.setSolo([false, true, false, false]);
     expect(tg[0].gain.value).toBe(0); // kick coupé sans nouvel applyPattern
     expect(tg[1].gain.value).toBe(INITIAL_PATTERN.tracks[1].level);
+  });
+
+  it('change de voiceType sur une piste → recrée la voix de cette piste', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(INITIAL_PATTERN);
+    const kickVoiceBefore = (engine as any).voices[0];
+    const disposeSpy = vi.spyOn(kickVoiceBefore, 'dispose');
+    const p808 = {
+      ...INITIAL_PATTERN,
+      tracks: INITIAL_PATTERN.tracks.map((t, i) =>
+        i === 0 ? { ...t, voiceType: '808', synthParams: { tune: 0.5, decay: 0.5, sub: 0.5, drive: 0.5 } } : t,
+      ),
+    } as typeof INITIAL_PATTERN;
+    engine.applyPattern(p808);
+    const kickVoiceAfter = (engine as any).voices[0];
+    expect(kickVoiceAfter).not.toBe(kickVoiceBefore); // voix recréée
+    expect(disposeSpy).toHaveBeenCalled(); // ancienne libérée
+  });
+
+  it('voiceType inchangé → ne recrée pas la voix', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(INITIAL_PATTERN);
+    const before = (engine as any).voices[0];
+    engine.applyPattern(INITIAL_PATTERN);
+    expect((engine as any).voices[0]).toBe(before);
   });
 });
 
