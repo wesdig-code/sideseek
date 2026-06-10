@@ -1,5 +1,7 @@
+import { useMemo } from 'react';
 import { ACID } from '../theme';
 import { pitchRange, isInScale, type RootName, type ScaleName } from '../../shared/scales';
+import { legatoDurationSteps } from '../audio/scheduling';
 
 interface PianoRollProps {
   numSteps: 16 | 32;
@@ -10,14 +12,33 @@ interface PianoRollProps {
   onAudition: (pitch: string) => void;
   lowOctave?: number;
   highOctave?: number;
+  legato?: boolean;
 }
 
 export function PianoRoll({
-  numSteps, currentStep, notes, keyInfo, onToggle, onAudition, lowOctave = 2, highOctave = 5,
+  numSteps, currentStep, notes, keyInfo, onToggle, onAudition, lowOctave = 2, highOctave = 5, legato = false,
 }: PianoRollProps) {
   // Hauteurs aiguës en haut → on inverse l'ordre graves→aigus de pitchRange.
   const pitches = pitchRange(lowOctave, highOctave).reverse();
   const numGroups = numSteps / 4;
+
+  // Cellules « tenues » (traîne legato) : pour chaque accord, ses hauteurs prolongées
+  // jusqu'au prochain accord. Purement décoratif (n'altère pas notes/aria-pressed).
+  const tailCells = useMemo(() => {
+    const set = new Set<string>();
+    if (!legato) return set;
+    for (let s = 0; s < numSteps; s++) {
+      if (!notes[s] || notes[s].length === 0) continue;
+      const d = legatoDurationSteps(notes, s, numSteps);
+      for (let k = 1; k < d; k++) {
+        const step = (s + k) % numSteps;
+        for (const pitch of notes[s]) {
+          if (!notes[step]?.includes(pitch)) set.add(`${pitch}-${step}`);
+        }
+      }
+    }
+    return set;
+  }, [legato, notes, numSteps]);
 
   return (
     <div className="rounded-2xl bg-surface border border-edge p-3 overflow-auto max-h-[420px]">
@@ -45,6 +66,7 @@ export function PianoRoll({
                     {[0, 1, 2, 3].map((j) => {
                       const idx = g * 4 + j;
                       const active = notes[idx]?.includes(pitch) ?? false;
+                      const tail = !active && tailCells.has(`${pitch}-${idx}`);
                       const isPlayhead = idx === currentStep;
                       return (
                         <button
@@ -52,6 +74,7 @@ export function PianoRoll({
                           type="button"
                           data-testid={`cell-${pitch}-${idx}`}
                           aria-pressed={active}
+                          data-legato-tail={tail ? 'true' : undefined}
                           onClick={() => {
                             onToggle(idx, pitch, !active);
                             if (!active) onAudition(pitch);
@@ -66,7 +89,13 @@ export function PianoRoll({
                                   ? 'bg-deep border-edge/70 hover:border-acid/40'
                                   : 'bg-deep/40 border-edge/30 hover:border-edge')
                           }
-                          style={active ? { background: ACID, boxShadow: `0 0 6px ${ACID}88` } : undefined}
+                          style={
+                            active
+                              ? { background: ACID, boxShadow: `0 0 6px ${ACID}88` }
+                              : tail
+                                ? { background: `${ACID}22` }
+                                : undefined
+                          }
                         />
                       );
                     })}

@@ -137,6 +137,7 @@ export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]
         currentStep={currentStep}
         notes={lead.notes}
         keyInfo={lead.key}
+        legato={lead.legato}
         onToggle={setLeadNote}
         onAudition={(pitch) => auditionLead?.([pitch])}
         lowOctave={2}
