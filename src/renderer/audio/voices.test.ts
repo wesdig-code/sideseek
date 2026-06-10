@@ -54,3 +54,19 @@ describe('createLeadVoice', () => {
     expect(() => v.dispose()).not.toThrow();
   });
 });
+
+describe('LeadVoice triggerChord duration', () => {
+  it('uses the per-voice default duration when none is passed', () => {
+    const v = createLeadVoice('supersaw');
+    v.triggerChord(['C4'], 0, 0.8);
+    const synth = polyInstances.at(-1);
+    expect(synth.triggerAttackRelease).toHaveBeenCalledWith(['C4'], '16n', 0, 0.8);
+  });
+
+  it('forwards an explicit duration', () => {
+    const v = createLeadVoice('supersaw');
+    v.triggerChord(['C4'], 0, 0.8, 1.5);
+    const synth = polyInstances.at(-1);
+    expect(synth.triggerAttackRelease).toHaveBeenCalledWith(['C4'], 1.5, 0, 0.8);
+  });
+});

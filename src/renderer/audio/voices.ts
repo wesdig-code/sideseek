@@ -11,7 +11,7 @@ export interface Voice {
 
 export interface LeadVoice {
   out: Tone.ToneAudioNode;
-  triggerChord: (notes: string[], time: number, velocity: number) => void;
+  triggerChord: (notes: string[], time: number, velocity: number, duration?: Tone.Unit.Time) => void;
   setParam: (key: string, value: number) => void;
   dispose: () => void;
 }
@@ -178,7 +178,7 @@ function createSupersaw(): LeadVoice {
   synth.connect(filter);
   return {
     out: filter,
-    triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '16n', time, vel),
+    triggerChord: (notes, time, vel, duration = '16n') => synth.triggerAttackRelease(notes, duration, time, vel),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(200, 9000, v);
       if (key === 'reso') filter.Q.value = lerp(0.5, 5, v);
@@ -203,7 +203,7 @@ function createFmPiano(): LeadVoice {
   synth.connect(filter);
   return {
     out: filter,
-    triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '8n', time, vel),
+    triggerChord: (notes, time, vel, duration = '8n') => synth.triggerAttackRelease(notes, duration, time, vel),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(400, 12000, v);
       if (key === 'brightness') synth.set({ modulationIndex: lerp(1, 18, v) });
@@ -224,7 +224,7 @@ function createSoft(): LeadVoice {
   synth.connect(filter);
   return {
     out: filter,
-    triggerChord: (notes, time, vel) => synth.triggerAttackRelease(notes, '16n', time, vel),
+    triggerChord: (notes, time, vel, duration = '16n') => synth.triggerAttackRelease(notes, duration, time, vel),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(200, 8000, v);
       if (key === 'reso') filter.Q.value = lerp(0.5, 4, v);
