@@ -19,12 +19,11 @@ export interface LeadVoice {
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export function createVoice(role: Role, voiceType?: string): Voice {
-  void voiceType; // les alternatives par voiceType arrivent à la tâche suivante
   switch (role) {
-    case 'kick': return createKick909();
-    case 'clap': return createClapAnalog();
-    case 'hat': return createHatClosed();
-    case 'bass': return createBassSub();
+    case 'kick': return voiceType === '808' ? createKick808() : createKick909();
+    case 'clap': return voiceType === 'snare' ? createSnare() : createClapAnalog();
+    case 'hat': return voiceType === 'metallic' ? createHatMetallic() : createHatClosed();
+    case 'bass': return voiceType === 'reese' ? createBassReese() : createBassSub();
   }
 }
 
@@ -173,6 +172,88 @@ function createBassSub(): Voice {
       charGain.dispose();
       out.dispose();
     },
+  };
+}
+
+function createKick808(): Voice {
+  const dist = new Tone.Distortion(0.15);
+  const synth = new Tone.MembraneSynth({ octaves: 4, pitchDecay: 0.08 }).connect(dist);
+  let baseFreq = 38;
+  return {
+    out: dist,
+    trigger: (time, vel) => synth.triggerAttackRelease(baseFreq, '4n', time, vel), // '4n' long boom
+    setParam: (key, v) => {
+      if (key === 'tune') baseFreq = lerp(28, 55, v);
+      if (key === 'decay') synth.envelope.decay = lerp(0.3, 1.4, v);
+      if (key === 'sub') synth.pitchDecay = lerp(0.02, 0.25, v); // longueur de chute de pitch = rondeur du sub
+      if (key === 'drive') dist.distortion = v;
+    },
+    dispose: () => { synth.dispose(); dist.dispose(); },
+  };
+}
+
+function createSnare(): Voice {
+  const out = new Tone.Gain();
+  const noiseGain = new Tone.Gain(0.8).connect(out);
+  const noiseFilter = new Tone.Filter(2000, 'bandpass').connect(noiseGain);
+  const noise = new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.2, sustain: 0 } }).connect(noiseFilter);
+  const bodyGain = new Tone.Gain(0.5).connect(out);
+  const body = new Tone.Synth({ oscillator: { type: 'triangle' }, envelope: { attack: 0.001, decay: 0.18, sustain: 0 } }).connect(bodyGain);
+  return {
+    out,
+    trigger: (time, vel) => {
+      noise.triggerAttackRelease(0.02, time, vel);
+      body.triggerAttackRelease('D3', '16n', time, vel);
+    },
+    setParam: (key, v) => {
+      if (key === 'tone') noiseFilter.frequency.value = lerp(800, 5000, v);
+      if (key === 'decay') { noise.envelope.decay = lerp(0.05, 0.4, v); body.envelope.decay = lerp(0.05, 0.35, v); }
+      if (key === 'snap') noiseGain.gain.value = lerp(0.2, 1.2, v);
+      if (key === 'body') bodyGain.gain.value = lerp(0, 1, v);
+    },
+    dispose: () => { noise.dispose(); noiseFilter.dispose(); noiseGain.dispose(); body.dispose(); bodyGain.dispose(); out.dispose(); },
+  };
+}
+
+function createHatMetallic(): Voice {
+  const panner = new Tone.Panner(0);
+  const filter = new Tone.Filter(7000, 'highpass').connect(panner);
+  const metal = new Tone.MetalSynth({
+    envelope: { attack: 0.001, decay: 0.1, release: 0.01 },
+    harmonicity: 5.1,
+    resonance: 4000,
+    octaves: 1.5,
+  } as ConstructorParameters<typeof Tone.MetalSynth>[0]).connect(filter);
+  return {
+    out: panner,
+    trigger: (time, vel) => metal.triggerAttackRelease('32n', time, vel),
+    setParam: (key, v) => {
+      if (key === 'decay') metal.envelope.decay = lerp(0.02, 0.25, v);
+      if (key === 'tune') metal.frequency.value = lerp(200, 800, v);
+      if (key === 'tone') filter.frequency.value = lerp(4000, 12000, v);
+      if (key === 'pan') panner.pan.value = lerp(-1, 1, v);
+    },
+    dispose: () => { metal.dispose(); filter.dispose(); panner.dispose(); },
+  };
+}
+
+function createBassReese(): Voice {
+  const synth = new Tone.MonoSynth({
+    oscillator: { type: 'fatsawtooth', count: 3, spread: 30 },
+    filter: { type: 'lowpass', rolloff: -24 },
+    filterEnvelope: { attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.3, baseFrequency: 200, octaves: 2 },
+    envelope: { attack: 0.01, decay: 0.3, sustain: 0.8, release: 0.3 },
+  } as ConstructorParameters<typeof Tone.MonoSynth>[0]);
+  return {
+    out: synth,
+    trigger: (time, vel) => synth.triggerAttackRelease('C2', '8n', time, vel),
+    setParam: (key, v) => {
+      if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(80, 1800, v);
+      if (key === 'reso') synth.filter.Q.value = lerp(0.7, 8, v);
+      if (key === 'detune') synth.set({ oscillator: { type: 'fatsawtooth', spread: lerp(0, 60, v) } } as Parameters<typeof synth.set>[0]);
+      if (key === 'env') synth.filterEnvelope.octaves = lerp(0.5, 4, v);
+    },
+    dispose: () => synth.dispose(),
   };
 }
 

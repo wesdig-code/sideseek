@@ -10,7 +10,7 @@ vi.mock('tone', () => {
   class NoiseSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; }
   class MonoSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); filter = { Q: { value: 0 } }; filterEnvelope = { baseFrequency: 0, octaves: 0 }; portamento = 0; }
   class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
-  class Synth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); portamento = 0; }
+  class Synth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); portamento = 0; envelope = { decay: 0 }; }
   class FMSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn();
@@ -93,6 +93,19 @@ describe('createVoice factory (defaults)', () => {
       const v = createVoice(role, def);
       expect(() => trackParamKeys(role, def).forEach((k) => v.setParam(k, 0.5))).not.toThrow();
       v.dispose();
+    }
+  });
+});
+
+describe('createVoice alternatives', () => {
+  const alts: Array<[any, string]> = [['kick', '808'], ['clap', 'snare'], ['hat', 'metallic'], ['bass', 'reese']];
+  it('builds each alternative engine and setParam handles its keys', () => {
+    for (const [role, type] of alts) {
+      const v = createVoice(role, type);
+      expect(v.out).toBeDefined();
+      expect(() => trackParamKeys(role, type).forEach((k) => v.setParam(k, 0.7))).not.toThrow();
+      expect(() => v.trigger(0, 0.8)).not.toThrow();
+      expect(() => v.dispose()).not.toThrow();
     }
   });
 });
