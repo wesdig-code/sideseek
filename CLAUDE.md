@@ -117,6 +117,30 @@ progressivement. La **DnB family** utilise 32 pas ; les autres 16. BPM jusqu'à 
 - **Manuel** : patterns de référence par sous-genre Tier 1 (à l'oreille) + golden conversations par famille de genres.
 - **Hors scope** : couverture de code, benchmarks perf audio, régression visuelle.
 
+### Validation navigateur (Chrome DevTools MCP) — **par défaut, dès que c'est possible**
+
+> Après tout changement renderer (UI, layout, audio, store), **valider dans un vrai navigateur**
+> via le MCP `chrome-devtools`, en plus des tests Vitest. Le DOM réel attrape ce que jsdom rate
+> (layout, valeurs calculées, événements souris natifs, erreurs console). C'est le réflexe par défaut.
+
+Procédure :
+1. Lancer le dev server : `wsl -e bash -lic 'cd ~/dev/sideseek && npm run dev'` (en arrière-plan).
+   Electron est headless sous WSL, mais le **renderer Vite reste joignable** sur `http://localhost:5173`.
+2. `chrome-devtools` : `new_page` / `navigate_page` vers `http://localhost:5173`, puis
+   `take_screenshot` (vue d'ensemble), `list_console_messages` (erreurs), `evaluate_script`
+   (assertions DOM précises : largeurs, attributs `title`, paths SVG…), `click` + `evaluate_script`
+   pour rejouer une interaction et lire l'état résultant.
+3. Pour les events React commités de façon asynchrone (clic, contextmenu), **attendre un `requestAnimationFrame`**
+   avant de relire le DOM (sinon on lit avant le re-render).
+
+Ce que le navigateur **peut** valider : tout le renderer pur — layout, primitives, grille, knobs/faders,
+figures SVG, tooltips, comportement souris, graphe audio Tone (état du store).
+
+Ce qu'il **ne peut pas** valider (→ nécessite un vrai build Electron) : tout ce qui passe par l'**IPC**
+(presets, chat/tuteur, persistance projets, settings). Hors Electron le bridge est absent — l'erreur console
+`bridge … indisponible (hors Electron ?)` est **attendue**, de même que le warning AudioContext (autoplay)
+et le `404 favicon.ico` (bénins, à ignorer).
+
 ## Hors scope MVP
 
 Samples audio · EQ paramétrique / compresseurs / disto par piste · export audio/MIDI ·
