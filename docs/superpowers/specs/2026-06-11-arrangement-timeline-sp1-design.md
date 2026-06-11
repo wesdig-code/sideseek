@@ -251,3 +251,23 @@ leur câblage complet est en SP3.
   renderer/main) avant d'aller plus loin.
 - **Longueur de boucle DnB (32 pas)** : 32 pas = 2 mesures ; `clipFromPattern` produit donc des
   clips de 2 mesures pour la famille DnB — cohérent avec `STEPS_PER_BAR=16`.
+
+## Limites connues de SP1 (livrées telles quelles)
+
+État réel de l'implémentation livrée, pour éviter toute ambiguïté avec les sous-projets suivants :
+
+- **Édition de placement** : créer (« Envoyer la boucle »), sélectionner (clic), déplacer (drag,
+  snap mesure), **supprimer** (Suppr / Backspace) et **dupliquer** (Ctrl/Cmd + D) sont câblés à
+  l'UI (clavier pour suppr/dup, hint dans la barre d'état). Dessin libre, ciseaux, resize, snap
+  configurable et éditeur de pas par clip restent en **SP3**.
+- **Création de région bouclée** : la région s'affiche (règle + chip) si `song.loop` est défini,
+  et le moteur la respecte, mais **aucune UI ne permet encore d'en créer une** (drag sur la règle
+  → **SP3**, avec les autres outils).
+- **Solo en arrangement** : l'état solo (`song-store.soloed`) bascule visuellement mais n'est
+  **pas appliqué au gating audio** en mode arrangement (le mute, lui, fonctionne). Le solo audio
+  arrivera avec l'onglet **Mixage (SP4)**.
+- **BPM** : le contrôle BPM de la TopBar agit sur `pattern.bpm` ; en mode arrangement le transport
+  utilise `song.bpm` (égaux par défaut). Unifier la source BPM selon la vue → ultérieur.
+- **Sauvegarde projet nommé** : `saveProject` ne persiste **pas** le song (seule la **session**
+  de travail le fait, via `saveSession`). Câbler le song dans les projets nommés → ultérieur.
+- **Zoom / magnétisme « 1/4 »** : visuels en SP1 (snap réel = mesure).
