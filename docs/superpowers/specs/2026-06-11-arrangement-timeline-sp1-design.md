@@ -1,5 +1,14 @@
 # SP1 — Fondations d'arrangement jouables (Timeline)
 
+## Résumé
+
+- **Impact** — Nouvelle vue **Arrangement** (timeline) jouable, à côté de la Sandbox : enchaîner des clips par instrument pour composer un morceau (intro/build/drop…).
+- **Modèle de données** — Nouveaux schémas Zod `Song/Lane/Clip` (+ `LeadLane/LeadClip`) ; refacto **additive** `DrumVoice`/`LeadVoice` (type `Track`/`LeadTrack` **inchangé**) ; champ `song` nullable ajouté à `Session` et `Project`.
+- **Scripts** — `Aucun` (cycles habituels : `npm run typecheck` · `test` · `dev`).
+- **⚠ Sécurité** — `Aucun` (pas de secret ni d'appel réseau ; écriture JSON dans `userData/` déjà existante, restauration rétro-compatible des projets/sessions sans `song`).
+- **Librairies** — `Aucun` (Tone.js, Zustand, Zod déjà présents).
+- **Changements majeurs** — Refacto de schéma **non-breaking** (`z.infer` identique, à vérifier au typecheck) ; nouveau **mode audio « arrangement »** partageant le graphe existant ; navigation par **onglets** Sandbox/Arrangement.
+
 > Issue GitHub #4 — « Écran timeline pour composer un morceau complet ».
 > Maquette source : bundle `perso-music-design`, `Écran 7 - Timeline.html` + `timeline.jsx`
 > (claude.ai/design). Copie locale de travail : `.design-handoff/` (non commitée).
