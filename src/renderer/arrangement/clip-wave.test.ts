@@ -14,7 +14,7 @@ describe('clipHeights', () => {
     expect(h[0]).toBeLessThanOrEqual(1);
   });
   it('un pas allumé à vélocité 1 atteint le plafond (1)', () => {
-    expect(clipHeights([true], [1])[0]).toBeCloseTo(1);
+    expect(clipHeights([true], [1])[0]).toBe(1);
   });
 });
 

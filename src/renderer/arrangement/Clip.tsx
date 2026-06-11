@@ -14,16 +14,24 @@ function ClipWave({ color, heights, center }: { color: string; heights: number[]
   );
 }
 
-export function Clip({ clip, color, selected, dim, label, center = false, heights, onMouseDown }: {
-  clip: Pick<ClipModel, 'startBar' | 'lengthBars'> & Partial<ClipModel>;
-  color: string; selected?: boolean; dim?: boolean; label: string; center?: boolean;
-  // Hauteurs de forme d'onde précalculées (clips lead) ; sinon dérivées de clip.steps.
-  heights?: number[];
+type ClipGeom = Pick<ClipModel, 'startBar' | 'lengthBars'>;
+interface SharedClipProps {
+  color: string;
+  selected?: boolean;
+  dim?: boolean;
+  label: string;
+  center?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
-}) {
+}
+type DrumClipProps = SharedClipProps & { clip: ClipModel; heights?: never };
+type LeadClipProps = SharedClipProps & { clip: ClipGeom; heights: number[] };
+type ClipProps = DrumClipProps | LeadClipProps;
+
+export function Clip(props: ClipProps) {
+  const { clip, heights, color, selected, dim, label, center = false, onMouseDown } = props;
   const left = clip.startBar * BAR_W;
   const width = clip.lengthBars * BAR_W;
-  const bars = heights ?? clipHeights(clip.steps ?? [], clip.velocities ?? []);
+  const bars = heights ?? clipHeights((clip as ClipModel).steps, (clip as ClipModel).velocities);
   return (
     <div onMouseDown={onMouseDown}
       className="absolute top-[5px] rounded-[6px] overflow-hidden cursor-pointer group/clip transition-shadow"
