@@ -11,7 +11,7 @@ beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'sideseek-store-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 const project = (id: string, name = id, savedAt = '2026-01-01T00:00:00.000Z'): Project => ({
-  id, name, savedAt, pattern: INITIAL_PATTERN,
+  id, name, savedAt, pattern: INITIAL_PATTERN, song: null,
 });
 
 describe('storage core', () => {
@@ -44,7 +44,7 @@ describe('storage core', () => {
   it('session round-trip + corrompue -> null', () => {
     const path = join(dir, 'session.json');
     expect(readSession(path)).toBeNull();
-    writeSession(path, { pattern: INITIAL_PATTERN, currentProject: { id: 'a-1', name: 'Alpha' } });
+    writeSession(path, { pattern: INITIAL_PATTERN, currentProject: { id: 'a-1', name: 'Alpha' }, song: null });
     expect(readSession(path)?.currentProject?.id).toBe('a-1');
     writeFileSync(path, 'corrompu', 'utf-8');
     expect(readSession(path)).toBeNull();

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ProjectSchema, SessionSchema, ProjectMetaSchema } from './project-schema';
+import { makeEmptySong } from './song-schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 describe('project-schema', () => {
@@ -26,5 +27,17 @@ describe('project-schema', () => {
   it('ProjectMetaSchema rejette un id non filename-safe', () => {
     expect(ProjectMetaSchema.safeParse({ id: '../evil', name: 'x', savedAt: 't' }).success).toBe(false);
     expect(ProjectMetaSchema.safeParse({ id: 'ok-123', name: 'x', savedAt: 't' }).success).toBe(true);
+  });
+});
+
+describe('SessionSchema — song optionnel', () => {
+  it('accepte une session sans song (rétro-compat) → song null', () => {
+    const r = SessionSchema.safeParse({ pattern: INITIAL_PATTERN, currentProject: null });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.song).toBeNull();
+  });
+  it('accepte une session avec song', () => {
+    const r = SessionSchema.safeParse({ pattern: INITIAL_PATTERN, currentProject: null, song: makeEmptySong() });
+    expect(r.success).toBe(true);
   });
 });

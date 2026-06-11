@@ -26,7 +26,7 @@ beforeEach(() => {
 describe('projects actions', () => {
   it('openProject charge le pattern, pose currentProject et arme suppressDirty', async () => {
     const pattern = { ...INITIAL_PATTERN, bpm: 174 };
-    vi.mocked(client.openProject).mockResolvedValue({ id: 'a-1', name: 'Alpha', savedAt: 't', pattern });
+    vi.mocked(client.openProject).mockResolvedValue({ id: 'a-1', name: 'Alpha', savedAt: 't', pattern, song: null });
     await openProject('a-1');
     expect(usePatternStore.getState().pattern.bpm).toBe(174);
     expect(useProjectStore.getState().currentProject).toEqual({ id: 'a-1', name: 'Alpha' });
@@ -70,7 +70,7 @@ describe('projects actions', () => {
 
   it('restoreSession charge le pattern et le projet, et arme suppressDirty', async () => {
     const pattern = { ...INITIAL_PATTERN, bpm: 150 };
-    vi.mocked(client.loadSession).mockResolvedValue({ pattern, currentProject: { id: 'a-1', name: 'Alpha' } });
+    vi.mocked(client.loadSession).mockResolvedValue({ pattern, currentProject: { id: 'a-1', name: 'Alpha' }, song: null });
     await restoreSession();
     expect(usePatternStore.getState().pattern.bpm).toBe(150);
     expect(useProjectStore.getState().currentProject).toEqual({ id: 'a-1', name: 'Alpha' });

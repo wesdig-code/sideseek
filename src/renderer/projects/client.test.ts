@@ -39,9 +39,9 @@ describe('projects client', () => {
     session.load.mockResolvedValue(null);
     session.save.mockResolvedValue(undefined);
     await loadSession();
-    await saveSession({ pattern: INITIAL_PATTERN, currentProject: null });
+    await saveSession({ pattern: INITIAL_PATTERN, currentProject: null, song: null });
     expect(session.load).toHaveBeenCalledOnce();
-    expect(session.save).toHaveBeenCalledWith({ pattern: INITIAL_PATTERN, currentProject: null });
+    expect(session.save).toHaveBeenCalledWith({ pattern: INITIAL_PATTERN, currentProject: null, song: null });
   });
 
   it('lève si le bridge est absent (hors Electron)', async () => {

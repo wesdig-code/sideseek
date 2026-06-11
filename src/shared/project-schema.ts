@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { PatternSchema } from './schema';
+import { SongSchema } from './song-schema';
 
 // Métadonnées légères (liste de projets, sans le pattern complet).
 export const ProjectMetaSchema = z.object({
@@ -9,9 +10,10 @@ export const ProjectMetaSchema = z.object({
 });
 export type ProjectMeta = z.infer<typeof ProjectMetaSchema>;
 
-// Projet complet sur disque.
+// Projet complet sur disque (song nullable pour forward-compat).
 export const ProjectSchema = ProjectMetaSchema.extend({
   pattern: PatternSchema,
+  song: SongSchema.nullable().default(null),
 });
 export type Project = z.infer<typeof ProjectSchema>;
 
@@ -19,5 +21,6 @@ export type Project = z.infer<typeof ProjectSchema>;
 export const SessionSchema = z.object({
   pattern: PatternSchema,
   currentProject: z.object({ id: z.string(), name: z.string() }).nullable(),
+  song: SongSchema.nullable().default(null),
 });
 export type Session = z.infer<typeof SessionSchema>;

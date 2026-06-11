@@ -1,5 +1,6 @@
 import { usePatternStore } from '../store/pattern-store';
 import { useProjectStore } from '../store/project-store';
+import { useSongStore } from '../arrangement/song-store';
 import * as client from './client';
 import type { ProjectMeta } from '../../shared/project-schema';
 
@@ -66,5 +67,11 @@ export async function restoreSession(): Promise<void> {
   if (!session) return;
   suppressNext = true;
   usePatternStore.getState().loadPattern(session.pattern);
+  // Charger le song dans la même fenêtre de suppression : on réarme suppressNext pour que
+  // l'abonné song du hook ne marque pas le projet dirty après un restore.
+  if (session.song) {
+    suppressNext = true;
+    useSongStore.getState().loadSong(session.song);
+  }
   if (session.currentProject) useProjectStore.getState().setSaved(session.currentProject);
 }
