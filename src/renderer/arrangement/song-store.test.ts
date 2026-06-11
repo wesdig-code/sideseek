@@ -51,4 +51,26 @@ describe('songStore', () => {
     useSongStore.getState().toggleMute(1);
     expect(useSongStore.getState().song.lanes[1].muted).toBe(true);
   });
+
+  it('duplicateClip est un no-op si aucune place libre après le clip', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0);           // clip kick len 1 à la mesure 0
+    st.moveClip(0, 0, 31);                                 // pousse le clip kick à la dernière mesure (song 32 mesures)
+    const before = useSongStore.getState().song.lanes[0].clips.length;
+    useSongStore.getState().duplicateClip(0, 0);
+    expect(useSongStore.getState().song.lanes[0].clips.length).toBe(before); // aucune place après → no-op
+  });
+
+  it('setLevel clampe la valeur dans [0,1]', () => {
+    useSongStore.getState().setLevel(0, 2);
+    expect(useSongStore.getState().song.lanes[0].level).toBe(1);
+    useSongStore.getState().setLevel(0, -1);
+    expect(useSongStore.getState().song.lanes[0].level).toBe(0);
+  });
+
+  it("toggleMute('lead') bascule le mute du lead", () => {
+    expect(useSongStore.getState().song.lead?.muted).toBe(false);
+    useSongStore.getState().toggleMute('lead');
+    expect(useSongStore.getState().song.lead?.muted).toBe(true);
+  });
 });
