@@ -141,8 +141,8 @@ export const LeadTrackSchema = LeadVoiceSchema.extend({
   validateSynthParamKeys(ctx, l.synthParams, LEAD_PARAM_KEYS[l.voiceType], 'lead');
 });
 
-export type DrumVoice = z.infer<typeof DrumVoiceSchema>;
-export type LeadVoice = z.infer<typeof LeadVoiceSchema>;
+export type DrumVoiceState = z.infer<typeof DrumVoiceSchema>;
+export type LeadVoiceState = z.infer<typeof LeadVoiceSchema>;
 
 export const PatternSchema = z
   .object({
