@@ -6,11 +6,26 @@ App **desktop Electron** mono-utilisateur pour apprendre la production de musiqu
 Deux surfaces couplées :
 
 - **Tuteur IA** — chat avec un LLM spécialisé prod électronique. Connaît FL Studio et
-  17 sous-genres. Peut piloter la sandbox via tool use.
-- **Sandbox** — step sequencer 4 pistes × 16 ou 32 pas, synthés, FX, presets par sous-genre.
+  17 sous-genres. Pilote la sandbox via tool use (`load_pattern`, `load_preset`, …).
+- **Sandbox** — step sequencer 4 pistes rythmiques (kick, clap, hat, bass) × 16 ou 32 pas
+  + piste **lead** mélodique avec éditeur piano-roll, synthés, FX par piste, master rack
+  (sidechain · reverb · delay), presets par sous-genre.
 
 Le tuteur reçoit en contexte un snapshot du pattern courant à chaque message : il « voit »
 toujours le morceau en cours.
+
+## État
+
+Boucle cœur **jouable** et systèmes principaux câblés (renderer + IPC) :
+
+- ✅ Sandbox jouable — séquenceur, AudioEngine Tone.js (transport, synthés, FX, sidechain, playhead)
+- ✅ Piste lead + éditeur Mélodie (piano-roll)
+- ✅ Presets par sous-genre (Tier 1 shippés) + import de presets perso
+- ✅ Tuteur IA câblé (streaming, tool use, boucle agentique côté renderer)
+- ✅ Persistance des projets (buffer de session auto-sauvé + bibliothèque de patterns nommés)
+
+Validation à l'oreille (Windows) et test live du tuteur (Ollama) encore en cours. Suivi des
+améliorations ouvertes : voir les [issues GitHub](https://github.com/wesdig-code/sideseek/issues).
 
 ## Stack
 
@@ -20,7 +35,7 @@ toujours le morceau en cours.
 - **Zustand** — store du pattern
 - **Zod** — validation runtime (tools, patterns, presets)
 - **Tailwind CSS** — styling
-- SDK LLM selon provider : `@anthropic-ai/sdk`, `ollama`, `openai` (défaut : Ollama, local)
+- SDK LLM selon provider : **Ollama** (local, gratuit, défaut) + **Anthropic** (`@anthropic-ai/sdk`)
 
 ## Prérequis
 
