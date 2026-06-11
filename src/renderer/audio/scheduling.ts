@@ -1,4 +1,6 @@
 import type { Pattern, Role } from '../../shared/schema';
+import { STEPS_PER_BAR } from '../../shared/schema';
+import type { Song, Clip, LeadClip } from '../../shared/song-schema';
 
 export interface StepEvent {
   role: Role;
@@ -54,4 +56,39 @@ export function leadEventsAt(pattern: Pattern, step: number): LeadEvent | null {
   const ev: LeadEvent = { notes, velocity: lead.velocities[step] ?? 0.8 };
   if (lead.legato) ev.durationSteps = legatoDurationSteps(lead.notes, step, pattern.numSteps);
   return ev;
+}
+
+// Clip d'une voix couvrant la mesure `bar` (clips supposés non chevauchants).
+function clipAtBar<T extends { startBar: number; lengthBars: number }>(clips: T[], bar: number): T | undefined {
+  return clips.find((c) => bar >= c.startBar && bar < c.startBar + c.lengthBars);
+}
+
+// Index de pas DANS le clip pour un pas absolu de la timeline.
+function localStep(clip: { startBar: number }, absStep: number): number {
+  return absStep - clip.startBar * STEPS_PER_BAR;
+}
+
+export function songStepEvents(song: Song, absStep: number): StepEvent[] {
+  const bar = Math.floor(absStep / STEPS_PER_BAR);
+  const events: StepEvent[] = [];
+  song.lanes.forEach((lane, trackIndex) => {
+    const clip = clipAtBar<Clip>(lane.clips, bar);
+    if (!clip) return;
+    const i = localStep(clip, absStep);
+    if (clip.steps[i]) events.push({ role: lane.role, trackIndex, velocity: clip.velocities[i] ?? 0.8 });
+  });
+  return events;
+}
+
+export function songLeadEventAt(song: Song, absStep: number): LeadEvent | null {
+  const lead = song.lead;
+  if (!lead) return null;
+  const bar = Math.floor(absStep / STEPS_PER_BAR);
+  const clip = clipAtBar<LeadClip>(lead.clips, bar);
+  if (!clip) return null;
+  const i = localStep(clip, absStep);
+  const notes = clip.notes[i];
+  if (!notes || notes.length === 0) return null;
+  return { notes, velocity: clip.velocities[i] ?? 0.8 };
+  // Legato inter-clip hors scope SP1 (durée par défaut de la voix).
 }
