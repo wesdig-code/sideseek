@@ -21,3 +21,6 @@ npm-debug.log*
 
 # TS build artifacts
 *.tsbuildinfo
+
+# Copie locale de travail du bundle de design (handoff claude.ai/design)
+.design-handoff/
