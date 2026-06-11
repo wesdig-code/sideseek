@@ -2,8 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { TopBar } from './TopBar';
 import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
 
-beforeEach(() => usePatternStore.getState().reset());
+beforeEach(() => {
+  usePatternStore.getState().reset();
+  useUiStore.setState({ view: 'sandbox' });
+});
 afterEach(() => cleanup());
 
 function setup(overrides: Partial<Parameters<typeof TopBar>[0]> = {}) {
@@ -58,6 +62,13 @@ describe('TopBar', () => {
   it("n'a plus de bouton stop dédié (le bouton principal fait play/pause)", () => {
     setup();
     expect(screen.queryByLabelText('Stop')).toBeNull();
+  });
+
+  it("l'onglet Arrangement bascule la vue dans le ui-store", () => {
+    setup();
+    expect(useUiStore.getState().view).toBe('sandbox');
+    fireEvent.click(screen.getByText('Arrangement'));
+    expect(useUiStore.getState().view).toBe('arrangement');
   });
 
   it('les boutons +/- ajustent le BPM par pas de 1/2/4', () => {

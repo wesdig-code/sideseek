@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { stepEvents, kickTriggers, leadEventsAt, legatoDurationSteps } from './scheduling';
+import { stepEvents, kickTriggers, leadEventsAt, legatoDurationSteps, songStepEvents, songLeadEventAt } from './scheduling';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
 import { makeEmptyLead } from '../../shared/schema';
+import { makeEmptySong } from '../../shared/song-schema';
 
 describe('stepEvents', () => {
   it('retourne une entree par piste active au step donne', () => {
@@ -86,5 +87,42 @@ describe('leadEventsAt durationSteps', () => {
   });
   it('sets durationSteps when legato is on', () => {
     expect(leadEventsAt(pattern(true), 0)?.durationSteps).toBe(8);
+  });
+});
+
+describe('songStepEvents', () => {
+  it('ne déclenche rien hors d\'un clip', () => {
+    const song = makeEmptySong(8, 'hard-techno');
+    expect(songStepEvents(song, 0)).toEqual([]);
+  });
+  it('déclenche la voix sur un pas allumé du clip couvrant', () => {
+    const song = makeEmptySong(8, 'hard-techno');
+    const steps = Array(16).fill(false); steps[0] = true;
+    song.lanes[0].clips.push({ startBar: 2, lengthBars: 1, steps, velocities: Array(16).fill(0.9) });
+    const ev = songStepEvents(song, 32); // mesure 2, pas local 0
+    expect(ev.map((e) => e.role)).toEqual(['kick']);
+    expect(ev[0].velocity).toBeCloseTo(0.9);
+    expect(songStepEvents(song, 33)).toEqual([]); // pas local 1, éteint
+  });
+  it('respecte les frontières : juste après le clip, plus rien', () => {
+    const song = makeEmptySong(8, 'hard-techno');
+    const steps = Array(16).fill(true);
+    song.lanes[0].clips.push({ startBar: 0, lengthBars: 1, steps, velocities: Array(16).fill(0.8) });
+    expect(songStepEvents(song, 15).length).toBe(1);
+    expect(songStepEvents(song, 16).length).toBe(0);
+  });
+});
+
+describe('songLeadEventAt', () => {
+  it('retourne null hors clip lead', () => {
+    expect(songLeadEventAt(makeEmptySong(4, 'hard-techno'), 0)).toBeNull();
+  });
+  it('retourne les notes au bon pas absolu', () => {
+    const song = makeEmptySong(4, 'hard-techno');
+    const notes: string[][] = Array.from({ length: 16 }, () => []); notes[3] = ['C4', 'G4'];
+    song.lead!.clips.push({ startBar: 1, lengthBars: 1, notes, velocities: Array(16).fill(0.7) });
+    const ev = songLeadEventAt(song, 16 + 3);
+    expect(ev?.notes).toEqual(['C4', 'G4']);
+    expect(ev?.velocity).toBeCloseTo(0.7);
   });
 });

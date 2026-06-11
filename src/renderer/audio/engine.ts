@@ -2,7 +2,8 @@ import * as Tone from 'tone';
 import type { Pattern, LeadVoiceType } from '../../shared/schema';
 import { ROLES, trackVoiceType } from '../../shared/schema';
 import { createVoice, createLeadVoice, type Voice, type LeadVoice } from './voices';
-import { stepEvents, leadEventsAt } from './scheduling';
+import { stepEvents, leadEventsAt, songStepEvents, songLeadEventAt } from './scheduling';
+import type { Song } from '../../shared/song-schema';
 
 export class AudioEngine {
   private voices: Voice[] = [];
@@ -25,6 +26,8 @@ export class AudioEngine {
   private seq: Tone.Sequence<number> | null = null;
   private seqLength = 0;
   private pattern: Pattern | null = null;
+  private mode: 'sandbox' | 'arrangement' = 'sandbox';
+  private song: Song | null = null;
   /** État solo transient (par index de piste). Hors Pattern : non persisté, géré côté mixer. */
   private soloed: boolean[] = [false, false, false, false, false];
   private onStep?: (i: number) => void;
@@ -118,14 +121,17 @@ export class AudioEngine {
     this.build();
     // À la première construction, pousse le sound-design courant dans les voix/FX
     // (avant le 1er build, applyPattern ne fait que mémoriser le pattern).
-    if (justBuilt && this.pattern) this.applyPattern(this.pattern);
+    if (justBuilt) {
+      if (this.mode === 'arrangement' && this.song) this.applySong(this.song);
+      else if (this.pattern) this.applyPattern(this.pattern);
+    }
   }
 
   /** Démarre la lecture (à appeler sur une interaction utilisateur — init AudioContext). */
   async start() {
     await this.ensureGraph();
-    // Réapplique : restaure le wet FX coupé par un stop précédent + resynchronise la Sequence.
-    if (this.pattern) this.applyPattern(this.pattern);
+    if (this.mode === 'arrangement' && this.song) this.applySong(this.song);
+    else if (this.pattern) this.applyPattern(this.pattern);
     Tone.getTransport().start();
   }
 
@@ -167,6 +173,7 @@ export class AudioEngine {
     transport.bpm.value = pattern.bpm;
     transport.swing = pattern.swing;
     transport.swingSubdivision = '16n';
+    transport.loop = false;
 
     // Graph not yet built (before first Play) — store pattern and return.
     if (!this.built) return;
@@ -280,6 +287,97 @@ export class AudioEngine {
             this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity, duration);
           }
           this.onStep?.(step);
+        },
+        indices,
+        '16n',
+      ).start(0);
+    }
+  }
+
+  setMode(mode: 'sandbox' | 'arrangement') {
+    if (mode === this.mode) return;
+    this.mode = mode;
+    // Repart d'une séquence propre pour le nouveau mode.
+    this.seq?.stop().dispose();
+    this.seq = null;
+    this.seqLength = 0;
+    if (!this.built) return;
+    if (mode === 'arrangement' && this.song) this.applySong(this.song);
+    else if (mode === 'sandbox' && this.pattern) this.applyPattern(this.pattern);
+  }
+
+  applySong(song: Song) {
+    this.song = song;
+    const transport = Tone.getTransport();
+    transport.bpm.value = song.bpm;
+    transport.swing = song.swing;
+    transport.swingSubdivision = '16n';
+    if (!this.built || this.mode !== 'arrangement') return;
+
+    // Sound-design par lane (hot-swap voiceType identique à applyPattern).
+    song.lanes.forEach((lane, i) => {
+      const vt = trackVoiceType(lane);
+      if (vt !== this.trackVoiceTypes[i]) {
+        this.voices[i].dispose();
+        this.voices[i] = createVoice(lane.role, vt);
+        this.voices[i].out.connect(this.filters[i]);
+        this.trackVoiceTypes[i] = vt;
+      }
+      Object.entries(lane.synthParams).forEach(([k, v]) => this.voices[i].setParam(k, v));
+      this.sendReverb[i].gain.value = lane.sends.reverb;
+      this.sendDelay[i].gain.value = lane.sends.delay;
+      const f = this.filters[i];
+      if (lane.filter.type === 'off') f.frequency.value = 20000;
+      else { f.type = lane.filter.type === 'hp' ? 'highpass' : 'lowpass'; f.frequency.value = lane.filter.cutoff; f.Q.value = lane.filter.resonance * 12; }
+      this.trackGains[i].gain.value = lane.muted ? 0 : lane.level;
+    });
+    if (song.lead) {
+      const l = song.lead;
+      if (l.voiceType !== this.leadVoiceType) {
+        this.leadVoice.dispose();
+        this.leadVoice = createLeadVoice(l.voiceType);
+        this.leadVoice.out.connect(this.leadFilter);
+        this.leadVoiceType = l.voiceType;
+      }
+      Object.entries(l.synthParams).forEach(([k, v]) => this.leadVoice.setParam(k, v));
+      this.leadSendReverb.gain.value = l.sends.reverb;
+      this.leadSendDelay.gain.value = l.sends.delay;
+      if (l.filter.type === 'off') this.leadFilter.frequency.value = 20000;
+      else { this.leadFilter.type = l.filter.type === 'hp' ? 'highpass' : 'lowpass'; this.leadFilter.frequency.value = l.filter.cutoff; this.leadFilter.Q.value = l.filter.resonance * 12; }
+      this.leadGain.gain.value = l.muted ? 0 : l.level;
+    }
+
+    // Bus FX + master (identique au mode sandbox).
+    this.reverb.wet.value = song.master.reverbBus.mix;
+    this.delay.feedback.value = song.master.delayBus.feedback;
+    this.delay.wet.value = song.master.delayBus.mix;
+    this.master.gain.value = song.master.level;
+    const rb = song.master.reverbBus;
+    if (rb.decay !== this.lastReverbDecay) { this.reverb.decay = rb.decay; this.lastReverbDecay = rb.decay; }
+    if (rb.size !== this.lastReverbSize) { this.reverb.preDelay = rb.size * 0.1; this.lastReverbSize = rb.size; }
+    const db = song.master.delayBus;
+    if (db.time !== this.lastDelayTime) { this.delay.delayTime.value = db.time as unknown as number; this.lastDelayTime = db.time; }
+
+    // Région bouclée (en mesures → '<n>m'); sinon boucle sur tout le morceau.
+    const totalSteps = song.lengthBars * 16;
+    if (song.loop) { transport.loop = true; transport.loopStart = `${song.loop.start}m`; transport.loopEnd = `${song.loop.end}m`; }
+    else { transport.loop = true; transport.loopStart = 0; transport.loopEnd = `${song.lengthBars}m`; }
+
+    // (Re)crée la séquence des pas absolus quand la longueur change.
+    if (!this.seq || this.seqLength !== totalSteps) {
+      this.seq?.stop().dispose();
+      this.seqLength = totalSteps;
+      const indices = Array.from({ length: totalSteps }, (_, i) => i);
+      this.seq = new Tone.Sequence<number>(
+        (time, absStep) => {
+          const s = this.song!;
+          for (const e of songStepEvents(s, absStep)) {
+            this.voices[e.trackIndex].trigger(time, e.velocity);
+            if (e.role === 'kick') this.applyDuck(time, s.master.sidechainAmount, s.master.sidechainRelease);
+          }
+          const leadEv = songLeadEventAt(s, absStep);
+          if (leadEv) this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity);
+          this.onStep?.(absStep);
         },
         indices,
         '16n',

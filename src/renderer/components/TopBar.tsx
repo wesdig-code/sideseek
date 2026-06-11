@@ -1,4 +1,5 @@
 import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
 import { IconPlay, IconStop, IconPanelL, IconPanelR, IconGear } from './icons';
 import { ProjectMenu } from './ProjectMenu';
 
@@ -81,6 +82,12 @@ export function TopBar({
   onToggleRight,
 }: TopBarProps) {
   const subGenre = usePatternStore((s) => s.pattern.subGenre);
+  const view = useUiStore((s) => s.view);
+  const setView = useUiStore((s) => s.setView);
+  const tabCls = (active: boolean) =>
+    active
+      ? 'px-3 h-7 rounded-md bg-elevated text-acid border border-acid/30'
+      : 'px-3 h-7 rounded-md text-muted hover:text-txt hover:bg-elevated transition';
   return (
     <header className="h-14 shrink-0 flex items-center gap-5 px-4 bg-surface border-b border-edge">
       {/* logo */}
@@ -97,6 +104,19 @@ export function TopBar({
       <div className="flex items-center gap-2 text-sm text-muted">
         <ProjectMenu />
         <span className="font-mono text-[11px] text-acid">· {subGenre.replace(/-/g, ' ')}</span>
+      </div>
+
+      {/* onglets de vue */}
+      <div className="flex items-center gap-1 font-mono text-[11px]">
+        <button onClick={() => setView('sandbox')} className={tabCls(view === 'sandbox')}>
+          Sandbox
+        </button>
+        <button onClick={() => setView('arrangement')} className={tabCls(view === 'arrangement')}>
+          Arrangement
+        </button>
+        <button disabled className="px-3 h-7 rounded-md text-muted/40 cursor-not-allowed">
+          Mixage
+        </button>
       </div>
 
       <div className="flex-1" />
