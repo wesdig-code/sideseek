@@ -85,7 +85,7 @@ vi.mock('tone', () => {
     voiceClass: any;
     constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
-  const Transport = { bpm: { value: 120 }, swing: 0, swingSubdivision: '16n', start: vi.fn(), stop: vi.fn(), position: 0 };
+  const Transport = { bpm: { value: 120 }, swing: 0, swingSubdivision: '16n', start: vi.fn(), stop: vi.fn(), position: 0, loop: false, loopStart: 0, loopEnd: 0 };
   return {
     Sequence,
     getTransport: () => Transport,
@@ -379,5 +379,57 @@ describe('AudioEngine — mode arrangement', () => {
     eng.applySong(song);
     const seq = seqInstances.at(-1);
     expect(seq.events).toHaveLength(8 * 16); // 128 pas absolus
+  });
+
+  it('setMode sandbox dispose la séquence arrangement', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+    const song = makeEmptySong(8, 'hard-techno');
+    await eng.start();
+    eng.applySong(song);
+    // Capture la séquence arrangement créée (128 pas).
+    const arrSeq = seqInstances.at(-1);
+    expect(arrSeq.events).toHaveLength(128);
+
+    // Bascule en sandbox → la séquence arrangement doit être disposée.
+    eng.setMode('sandbox');
+    expect(arrSeq.dispose).toHaveBeenCalled();
+  });
+
+  it('callback arrangement déclenche la voix kick et notifie onStep au pas absolu', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+
+    // Song 8 mesures : clip kick à la mesure 2 (bar 2), step local 0 actif, vélocité 0.9.
+    const song = makeEmptySong(8, 'hard-techno');
+    const stepsPerBar = 16;
+    const kickClip = {
+      startBar: 2,
+      lengthBars: 1,
+      steps: Array.from({ length: stepsPerBar }, (_, i) => i === 0), // step 0 ON
+      velocities: Array.from({ length: stepsPerBar }, (_, i) => (i === 0 ? 0.9 : 0.8)),
+    };
+    song.lanes[0] = { ...song.lanes[0], clips: [kickClip] };
+
+    const onStepSpy = vi.fn();
+    eng.setOnStep(onStepSpy);
+
+    await eng.start();
+    eng.applySong(song);
+
+    // absStep 32 = bar 2 (32 / 16 = 2), pas local 0 → kick doit se déclencher.
+    const arrSeq = seqInstances.at(-1);
+    triggers.length = 0; // remet à zéro pour n'observer que ce callback
+    arrSeq.callback(0, 32);
+
+    // onStep doit avoir reçu le pas absolu 32.
+    expect(onStepSpy).toHaveBeenCalledWith(32);
+
+    // La voix kick (MembraneSynth via createKick909) pousse dans triggers.
+    expect(triggers.length).toBeGreaterThan(0);
   });
 });
