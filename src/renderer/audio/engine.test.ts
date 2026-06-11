@@ -365,3 +365,19 @@ describe('AudioEngine — lead', () => {
     expect(polyTriggers.at(-1)[1]).toBeCloseTo(0.125 * 8, 5); // 1.0 s
   });
 });
+
+describe('AudioEngine — mode arrangement', () => {
+  beforeEach(() => { seqInstances.length = 0; });
+
+  it('applySong en mode arrangement crée une séquence longue (lengthBars*16)', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+    const song = makeEmptySong(8, 'hard-techno');
+    await eng.start();           // construit le graphe + lance le transport
+    eng.applySong(song);
+    const seq = seqInstances.at(-1);
+    expect(seq.events).toHaveLength(8 * 16); // 128 pas absolus
+  });
+});
