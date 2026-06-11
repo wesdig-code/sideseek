@@ -1,0 +1,76 @@
+import React from 'react';
+import { useSongStore } from './song-store';
+import { ACID } from '../theme';
+import { LANES } from './lanes';
+import { Ruler } from './Ruler';
+import { Lane } from './Lane';
+import { TrackHeader } from './TrackHeader';
+import { ArrangeToolbar } from './ArrangeToolbar';
+import { StatusBar } from './StatusBar';
+import { IconAddTrack } from './icons';
+import { BAR_W, RULER_H, HEADER_W } from './constants';
+
+// Zone de travail : grille collante (en-têtes + règle figés) et playhead qui défile avec le contenu.
+function ArrangeZone() {
+  const lengthBars = useSongStore((s) => s.song.lengthBars);
+  const playheadBar = useSongStore((s) => s.playheadBar);
+  const tlW = BAR_W * lengthBars;
+
+  return (
+    <div className="flex-1 min-h-0 overflow-auto relative bg-deep dotgrid">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: `${HEADER_W}px ${tlW}px`,
+          gridAutoRows: 'min-content',
+          position: 'relative',
+          width: HEADER_W + tlW,
+        }}
+      >
+        {/* coin haut-gauche */}
+        <div
+          className="sticky top-0 left-0 z-40 bg-surface border-b border-r border-edge flex items-center justify-between px-3"
+          style={{ height: RULER_H }}
+        >
+          <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">Pistes · {LANES.length}</span>
+          <button disabled className="text-muted/50 cursor-not-allowed" title="Ajouter une piste (à venir)">
+            <IconAddTrack s={16} />
+          </button>
+        </div>
+        {/* règle */}
+        <div className="z-30" style={{ position: 'sticky', top: 0 }}>
+          <Ruler />
+        </div>
+        {/* pistes */}
+        {LANES.map((meta, i) => (
+          <React.Fragment key={String(meta.ref)}>
+            <TrackHeader meta={meta} idx={i} />
+            <Lane meta={meta} />
+          </React.Fragment>
+        ))}
+
+        {/* playhead (scrolle avec le contenu) */}
+        <div className="absolute z-[35] pointer-events-none" style={{ left: HEADER_W + playheadBar * BAR_W, top: 0, bottom: 0 }}>
+          <div className="absolute top-0 bottom-0 w-px" style={{ background: ACID, boxShadow: `0 0 8px ${ACID}` }}></div>
+          <div className="absolute -left-[5px]" style={{ top: 0 }}>
+            <div
+              className="w-0 h-0 border-l-[5px] border-r-[5px] border-t-[7px] border-l-transparent border-r-transparent"
+              style={{ borderTopColor: ACID }}
+            ></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// Vue Arrangement complète : toolbar · zone de travail · barre d'état.
+export default function ArrangementView() {
+  return (
+    <div className="h-full flex flex-col">
+      <ArrangeToolbar />
+      <ArrangeZone />
+      <StatusBar />
+    </div>
+  );
+}

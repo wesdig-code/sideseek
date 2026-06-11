@@ -1,12 +1,11 @@
 import React from 'react';
 import { clipHeights } from './clip-wave';
+import { BAR_W, ROW_H } from './constants';
 import type { Clip as ClipModel } from '../../shared/song-schema';
-
-const BAR_W = 76, ROW_H = 66;
 
 function ClipWave({ color, heights, center }: { color: string; heights: number[]; center: boolean }) {
   return (
-    <div className={'flex items-stretch gap-[1.5px] w-full h-full ' + (center ? 'items-center' : 'items-end')}>
+    <div className={'flex gap-[1.5px] w-full h-full ' + (center ? 'items-center' : 'items-end')}>
       {heights.map((h, i) => (
         <div key={i} className="flex-1 min-w-0 rounded-[1px]"
           style={{ height: center ? `${h * 78}%` : `${h * 92}%`, alignSelf: center ? 'center' : 'flex-end', background: color, opacity: 0.32 + h * 0.5 }} />
@@ -15,12 +14,16 @@ function ClipWave({ color, heights, center }: { color: string; heights: number[]
   );
 }
 
-export function Clip({ clip, color, selected, dim, label, center = false, onMouseDown }: {
-  clip: ClipModel; color: string; selected?: boolean; dim?: boolean; label: string; center?: boolean;
+export function Clip({ clip, color, selected, dim, label, center = false, heights, onMouseDown }: {
+  clip: Pick<ClipModel, 'startBar' | 'lengthBars'> & Partial<ClipModel>;
+  color: string; selected?: boolean; dim?: boolean; label: string; center?: boolean;
+  // Hauteurs de forme d'onde précalculées (clips lead) ; sinon dérivées de clip.steps.
+  heights?: number[];
   onMouseDown?: (e: React.MouseEvent) => void;
 }) {
   const left = clip.startBar * BAR_W;
   const width = clip.lengthBars * BAR_W;
+  const bars = heights ?? clipHeights(clip.steps ?? [], clip.velocities ?? []);
   return (
     <div onMouseDown={onMouseDown}
       className="absolute top-[5px] rounded-[6px] overflow-hidden cursor-pointer group/clip transition-shadow"
@@ -32,7 +35,7 @@ export function Clip({ clip, color, selected, dim, label, center = false, onMous
         <span className="font-mono text-[9px] tracking-wide truncate" style={{ color }}>{label}</span>
       </div>
       <div className="absolute left-[5px] right-[3px] bottom-[3px] top-[16px]">
-        <ClipWave color={color} heights={clipHeights(clip.steps, clip.velocities)} center={center} />
+        <ClipWave color={color} heights={bars} center={center} />
       </div>
     </div>
   );
