@@ -26,6 +26,14 @@ export async function openProject(id: string): Promise<void> {
   if (!project) return;
   suppressNext = true;
   usePatternStore.getState().loadPattern(project.pattern);
+  // Synchroniser le song-store avec le projet chargé (même logique que restoreSession).
+  if (project.song) {
+    suppressNext = true;
+    useSongStore.getState().loadSong(project.song);
+  } else {
+    suppressNext = true;
+    useSongStore.getState().reset();
+  }
   useProjectStore.getState().setSaved({ id: project.id, name: project.name });
 }
 
@@ -53,6 +61,8 @@ export async function removeProject(id: string): Promise<{ ok: true } | { error:
 export function newProject(): void {
   suppressNext = true;
   usePatternStore.getState().reset();
+  suppressNext = true;
+  useSongStore.getState().reset();
   useProjectStore.getState().newProject();
 }
 

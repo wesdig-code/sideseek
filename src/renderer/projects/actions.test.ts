@@ -11,6 +11,8 @@ import * as client from './client';
 import { openProject, saveProject, newProject, removeProject, restoreSession, consumeSuppressDirty } from './actions';
 import { usePatternStore } from '../store/pattern-store';
 import { useProjectStore } from '../store/project-store';
+import { useSongStore } from '../arrangement/song-store';
+import { makeEmptySong } from '../../shared/song-schema';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
 
 beforeEach(() => {
@@ -20,6 +22,7 @@ beforeEach(() => {
   vi.mocked(client.loadSession).mockReset();
   usePatternStore.getState().reset();
   useProjectStore.getState().newProject();
+  useSongStore.getState().reset();
   consumeSuppressDirty(); // vide un éventuel drapeau résiduel
 });
 
@@ -30,6 +33,19 @@ describe('projects actions', () => {
     await openProject('a-1');
     expect(usePatternStore.getState().pattern.bpm).toBe(174);
     expect(useProjectStore.getState().currentProject).toEqual({ id: 'a-1', name: 'Alpha' });
+    expect(consumeSuppressDirty()).toBe(true);
+    // song: null → le song-store doit être réinitialisé (aucun clip)
+    const song = useSongStore.getState().song;
+    expect(song.lanes.every((l) => l.clips.length === 0)).toBe(true);
+  });
+
+  it('openProject avec song non-null charge le song-store', async () => {
+    const pattern = { ...INITIAL_PATTERN, bpm: 140 };
+    const song = { ...makeEmptySong(), lengthBars: 64 };
+    vi.mocked(client.openProject).mockResolvedValue({ id: 'a-2', name: 'Beta', savedAt: 't', pattern, song });
+    await openProject('a-2');
+    expect(useSongStore.getState().song.lengthBars).toBe(64);
+    // Le projet ne doit pas être dirty (aucun arm résiduel non consommé)
     expect(consumeSuppressDirty()).toBe(true);
   });
 
@@ -59,6 +75,9 @@ describe('projects actions', () => {
     newProject();
     expect(useProjectStore.getState().currentProject).toBeNull();
     expect(consumeSuppressDirty()).toBe(true);
+    // Le song-store doit être vide (aucun clip)
+    const song = useSongStore.getState().song;
+    expect(song.lanes.every((l) => l.clips.length === 0)).toBe(true);
   });
 
   it('removeProject vide currentProject si on supprime le projet courant', async () => {
