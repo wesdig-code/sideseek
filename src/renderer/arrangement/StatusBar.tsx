@@ -26,6 +26,7 @@ export function StatusBar() {
       <span className="text-muted/50">·</span>
       <span>
         Clip sélectionné : <span className="text-txt/80">{selDesc}</span>
+        {selected && <span className="text-muted/40 ml-2">· Suppr / Ctrl+D</span>}
       </span>
       <div className="flex-1"></div>
       <span>Snap 1/4</span>

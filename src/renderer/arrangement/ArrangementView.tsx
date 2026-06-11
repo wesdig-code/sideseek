@@ -9,6 +9,7 @@ import { ArrangeToolbar } from './ArrangeToolbar';
 import { StatusBar } from './StatusBar';
 import { IconAddTrack } from './icons';
 import { BAR_W, RULER_H, HEADER_W } from './constants';
+import { useClipKeyboard } from './useClipKeyboard';
 
 // Zone de travail : grille collante (en-têtes + règle figés) et playhead qui défile avec le contenu.
 function ArrangeZone() {
@@ -66,6 +67,7 @@ function ArrangeZone() {
 
 // Vue Arrangement complète : toolbar · zone de travail · barre d'état.
 export default function ArrangementView() {
+  useClipKeyboard();
   return (
     <div className="h-full flex flex-col">
       <ArrangeToolbar />
