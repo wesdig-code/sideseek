@@ -1,13 +1,23 @@
 import { useEffect, useRef } from 'react';
 import { AudioEngine } from './engine';
 import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
+import { useSongStore } from '../arrangement/song-store';
 
 export function useAudioEngine() {
   const engineRef = useRef<AudioEngine | null>(null);
 
   useEffect(() => {
     const engine = new AudioEngine();
-    engine.setOnStep((i) => usePatternStore.getState().setCurrentStep(i));
+    // En mode arrangement, le pas absolu pilote le playhead (1 barre = 16 pas) ;
+    // sinon il pilote le pas courant du pattern de la sandbox.
+    engine.setOnStep((i) => {
+      if (useUiStore.getState().view === 'arrangement') {
+        useSongStore.getState().setPlayheadBar(Math.floor(i / 16));
+      } else {
+        usePatternStore.getState().setCurrentStep(i);
+      }
+    });
     engineRef.current = engine;
 
     let lastPattern = usePatternStore.getState().pattern;
@@ -25,8 +35,31 @@ export function useAudioEngine() {
       }
     });
 
+    // Bascule de vue → mode moteur (setMode reconstruit la séquence du mode actif).
+    let lastView = useUiStore.getState().view;
+    engine.setMode(lastView === 'arrangement' ? 'arrangement' : 'sandbox');
+    const unsubView = useUiStore.subscribe((s) => {
+      if (s.view !== lastView) {
+        lastView = s.view;
+        engine.setMode(s.view === 'arrangement' ? 'arrangement' : 'sandbox');
+      }
+    });
+
+    // Song → moteur. En mode sandbox, applySong ne fait que mémoriser le song
+    // + régler les params transport et retourne tôt (inoffensif à l'init).
+    let lastSong = useSongStore.getState().song;
+    engine.applySong(lastSong);
+    const unsubSong = useSongStore.subscribe((s) => {
+      if (s.song !== lastSong) {
+        lastSong = s.song;
+        engine.applySong(s.song);
+      }
+    });
+
     return () => {
       unsub();
+      unsubView();
+      unsubSong();
       engine.dispose();
       engineRef.current = null;
     };
