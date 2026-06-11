@@ -2,11 +2,12 @@ import { z } from 'zod';
 import {
   STEPS_PER_BAR, DrumVoiceSchema, LeadVoiceSchema, ROLES,
   trackParamKeys, trackVoiceType, validateSynthParamKeys, LEAD_PARAM_KEYS, TRACK_VOICE_TYPES,
+  MasterSchema,
 } from './schema';
 import { parsePitch } from './scales';
 import type { Pattern } from './schema';
 
-const lenForBars = (bars: number) => bars * STEPS_PER_BAR;
+const stepsForBars = (bars: number) => bars * STEPS_PER_BAR;
 
 export const ClipSchema = z
   .object({
@@ -16,7 +17,7 @@ export const ClipSchema = z
     velocities: z.array(z.number().min(0).max(1)),
   })
   .superRefine((c, ctx) => {
-    const n = lenForBars(c.lengthBars);
+    const n = stepsForBars(c.lengthBars);
     if (c.steps.length !== n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `steps doit avoir ${n} cases` });
     if (c.velocities.length !== n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `velocities doit avoir ${n} cases` });
   });
@@ -29,7 +30,7 @@ export const LeadClipSchema = z
     velocities: z.array(z.number().min(0).max(1)),
   })
   .superRefine((c, ctx) => {
-    const n = lenForBars(c.lengthBars);
+    const n = stepsForBars(c.lengthBars);
     if (c.notes.length !== n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `notes doit avoir ${n} cases` });
     if (c.velocities.length !== n) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `velocities doit avoir ${n} cases` });
     for (const cell of c.notes)
@@ -37,6 +38,7 @@ export const LeadClipSchema = z
         if (!parsePitch(pitch)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `hauteur invalide : "${pitch}"` });
   });
 
+// Étend DrumVoiceSchema (et non TrackSchema) : steps/velocities appartiennent aux clips ici, pas à la lane.
 export const LaneSchema = DrumVoiceSchema.extend({ clips: z.array(ClipSchema) }).superRefine((l, ctx) => {
   if (l.voiceType != null && !(TRACK_VOICE_TYPES[l.role] as readonly string[]).includes(l.voiceType))
     ctx.addIssue({ code: z.ZodIssueCode.custom, message: `voiceType "${l.voiceType}" invalide pour ${l.role}` });
@@ -45,14 +47,6 @@ export const LaneSchema = DrumVoiceSchema.extend({ clips: z.array(ClipSchema) })
 
 export const LeadLaneSchema = LeadVoiceSchema.extend({ clips: z.array(LeadClipSchema) }).superRefine((l, ctx) => {
   validateSynthParamKeys(ctx, l.synthParams, LEAD_PARAM_KEYS[l.voiceType], 'lead');
-});
-
-const MasterSchema = z.object({
-  sidechainAmount: z.number().min(0).max(1),
-  sidechainRelease: z.number().min(0).max(2000),
-  reverbBus: z.object({ size: z.number().min(0).max(1), decay: z.number().min(0.1).max(30), mix: z.number().min(0).max(1) }),
-  delayBus: z.object({ time: z.string(), feedback: z.number().min(0).max(1), mix: z.number().min(0).max(1) }),
-  level: z.number().min(0).max(1),
 });
 
 export const SongSchema = z

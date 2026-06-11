@@ -144,6 +144,14 @@ export const LeadTrackSchema = LeadVoiceSchema.extend({
 export type DrumVoiceState = z.infer<typeof DrumVoiceSchema>;
 export type LeadVoiceState = z.infer<typeof LeadVoiceSchema>;
 
+export const MasterSchema = z.object({
+  sidechainAmount: z.number().min(0).max(1),
+  sidechainRelease: z.number().min(0).max(2000),
+  reverbBus: z.object({ size: z.number().min(0).max(1), decay: z.number().min(0.1).max(30), mix: z.number().min(0).max(1) }),
+  delayBus: z.object({ time: z.string(), feedback: z.number().min(0).max(1), mix: z.number().min(0).max(1) }),
+  level: z.number().min(0).max(1),
+});
+
 export const PatternSchema = z
   .object({
     bpm: z.number().min(60).max(250),
@@ -151,17 +159,7 @@ export const PatternSchema = z
     numSteps: z.union([z.literal(16), z.literal(32)]),
     subGenre: z.string(),
     tracks: z.tuple([TrackSchema, TrackSchema, TrackSchema, TrackSchema]),
-    master: z.object({
-      sidechainAmount: z.number().min(0).max(1),
-      sidechainRelease: z.number().min(0).max(2000),
-      reverbBus: z.object({ size: z.number().min(0).max(1), decay: z.number().min(0.1).max(30), mix: z.number().min(0).max(1) }),
-      delayBus: z.object({
-        time: z.string(),
-        feedback: z.number().min(0).max(1),
-        mix: z.number().min(0).max(1),
-      }),
-      level: z.number().min(0).max(1),
-    }),
+    master: MasterSchema,
     lead: LeadTrackSchema.nullable().default(null),
   })
   .refine((p) => p.tracks.every((t) => t.steps.length === p.numSteps), {
