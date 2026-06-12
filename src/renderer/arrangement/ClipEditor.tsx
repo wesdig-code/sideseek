@@ -45,6 +45,7 @@ export function ClipEditor() {
 
   const color = meta.color;
   const headerLabel = `${meta.name} · mesures ${clip.startBar + 1}–${clip.startBar + clip.lengthBars}`;
+  const steps = 'steps' in clip ? (clip as { steps: boolean[] }).steps : null;
 
   return (
     <div className="shrink-0 h-[210px] border-t border-edge bg-surface flex flex-col">
@@ -53,39 +54,37 @@ export function ClipEditor() {
         <button
           onClick={close}
           className="text-muted hover:text-txt text-[13px]"
-          title="Fermer l'editeur"
-          aria-label="Fermer l'editeur"
+          title="Fermer l'éditeur"
+          aria-label="Fermer l'éditeur"
         >
           &#x2715;
         </button>
       </div>
       <div className="flex-1 min-h-0 overflow-auto p-3">
-        {'steps' in clip && (
+        {steps && (
           <div className="flex gap-[3px]">
-            {(clip as { steps: boolean[]; startBar: number; lengthBars: number }).steps.map((on, i) => {
-              const steps = (clip as { steps: boolean[] }).steps;
-              return (
-                <div
-                  key={i}
-                  className={
-                    'flex-1 min-w-0' +
-                    ((i + 1) % 16 === 0 && i + 1 < steps.length
-                      ? ' mr-2'
-                      : (i + 1) % 4 === 0
-                        ? ' mr-1'
-                        : '')
-                  }
-                >
-                  <StepCell
-                    active={on}
-                    color={color}
-                    onClick={() => setClipStep(lane, index, i, !on)}
-                  />
-                </div>
-              );
-            })}
+            {steps.map((on, i) => (
+              <div
+                key={i}
+                className={
+                  'flex-1 min-w-0' +
+                  ((i + 1) % 16 === 0 && i + 1 < steps.length
+                    ? ' mr-2'
+                    : (i + 1) % 4 === 0
+                      ? ' mr-1'
+                      : '')
+                }
+              >
+                <StepCell
+                  active={on}
+                  color={color}
+                  onClick={() => setClipStep(lane, index, i, !on)}
+                />
+              </div>
+            ))}
           </div>
         )}
+        {/* song.lead garanti non-null ici (le clip vient de song.lead.clips) ; garde défensive pour le typage */}
         {'notes' in clip && song.lead && (
           <PianoRoll
             numSteps={(clip as { notes: string[][]; lengthBars: number }).lengthBars * 16}

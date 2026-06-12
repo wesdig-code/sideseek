@@ -28,4 +28,15 @@ describe('ClipEditor', () => {
     expect(document.body.textContent).toMatch(/Riser/i);
     expect(document.body.textContent).toMatch(/Impact/i);
   });
+  it('rend le sélecteur d\'accord pour un clip pad', () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip({ aux: 1 }, 0, 1); // aux[1] = pad
+    s.openClipEditor({ aux: 1 }, 0);
+    render(<ClipEditor />);
+    // 24 hauteurs chromatiques (octaves 3-4) en boutons
+    expect(document.body.textContent).toMatch(/Accord/);
+    // au moins une note de l'accord par défaut (triade mineure de C) est affichée
+    expect(document.body.textContent).toMatch(/C3/);
+  });
 });
