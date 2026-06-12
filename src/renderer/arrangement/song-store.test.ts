@@ -202,6 +202,42 @@ describe('éditeur de clip (open/close)', () => {
   });
 });
 
+describe('édition du contenu de clip', () => {
+  beforeEach(() => useSongStore.getState().reset());
+  it('setClipStep toggle le bon pas du bon clip drum, song reste valide', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1); // clip drum vide (16 pas)
+    s.setClipStep(0, 0, 4, true);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps[4]).toBe(true);
+    expect(clip.steps[3]).toBe(false);
+    expect(clip.steps).toHaveLength(16);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('setClipNote ajoute puis retire une note dans le lead', () => {
+    const s = useSongStore.getState();
+    s.drawClip('lead', 0, 1);
+    s.setClipNote('lead', 0, 0, 'C4', true);
+    expect(useSongStore.getState().song.lead!.clips[0].notes[0]).toContain('C4');
+    s.setClipNote('lead', 0, 0, 'C4', false);
+    expect(useSongStore.getState().song.lead!.clips[0].notes[0]).not.toContain('C4');
+  });
+  it('setClipChord remplace l\'accord d\'un clip pad', () => {
+    const s = useSongStore.getState();
+    s.drawClip({ aux: 1 }, 0, 1);
+    s.setClipChord({ aux: 1 }, 0, ['A3', 'C4', 'E4']);
+    const clip = useSongStore.getState().song.aux[1].clips[0] as { chord: string[] };
+    expect(clip.chord).toEqual(['A3', 'C4', 'E4']);
+  });
+  it('setClipFxKind change le type d\'un clip fx', () => {
+    const s = useSongStore.getState();
+    s.drawClip({ aux: 2 }, 0, 2);
+    s.setClipFxKind({ aux: 2 }, 0, 'impact');
+    const clip = useSongStore.getState().song.aux[2].clips[0] as { fxKind: string };
+    expect(clip.fxKind).toBe('impact');
+  });
+});
+
 describe('clips des lanes aux', () => {
   beforeEach(reset);
 

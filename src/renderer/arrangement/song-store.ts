@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { Song, Clip, LeadClip, AuxLane } from '../../shared/song-schema';
+import type { FxKind } from '../audio/voices';
 import { makeEmptySong, clipFromPattern, makeDefaultAuxClip, makeEmptyDrumClip, makeEmptyLeadClip, makeAuxClip } from '../../shared/song-schema';
 import type { Pattern } from '../../shared/schema';
 
@@ -31,6 +32,10 @@ interface SongState {
   resizeClip: (lane: LaneRef, index: number, newStartBar: number, newLengthBars: number) => void;
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
+  setClipStep: (lane: LaneRef, index: number, step: number, on: boolean) => void;
+  setClipNote: (lane: LaneRef, index: number, step: number, pitch: string, on: boolean) => void;
+  setClipChord: (lane: LaneRef, index: number, chord: string[]) => void;
+  setClipFxKind: (lane: LaneRef, index: number, fxKind: FxKind) => void;
   selectClip: (lane: LaneRef, index: number) => void;
   openClipEditor: (lane: LaneRef, index: number) => void;
   closeClipEditor: () => void;
@@ -263,6 +268,44 @@ export const useSongStore = create<SongState>((set) => ({
         }
       }
       return {}; // pas de place
+    }),
+
+  setClipStep: (lane, index, step, on) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { steps?: boolean[] } | undefined;
+      if (!clip?.steps || step < 0 || step >= clip.steps.length) return {};
+      const steps = clip.steps.map((v, i) => (i === step ? on : v));
+      const next = clips.map((c, i) => (i === index ? { ...c, steps } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  setClipNote: (lane, index, step, pitch, on) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { notes?: string[][] } | undefined;
+      if (!clip?.notes || step < 0 || step >= clip.notes.length) return {};
+      const cell = clip.notes[step] ?? [];
+      const nextCell = on ? (cell.includes(pitch) ? cell : [...cell, pitch]) : cell.filter((p) => p !== pitch);
+      const notes = clip.notes.map((c, i) => (i === step ? nextCell : c));
+      const next = clips.map((c, i) => (i === index ? { ...c, notes } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  setClipChord: (lane, index, chord) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      if (!clips[index]) return {};
+      const next = clips.map((c, i) => (i === index ? { ...c, chord } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  setClipFxKind: (lane, index, fxKind) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      if (!clips[index]) return {};
+      const next = clips.map((c, i) => (i === index ? { ...c, fxKind } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
     }),
 
   selectClip: (lane, index) => set({ selectedClip: { lane, index } }),
