@@ -78,6 +78,7 @@ vi.mock('tone', () => {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
   }
   class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
+  class Noise { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); start = vi.fn().mockReturnThis(); stop = vi.fn().mockReturnThis(); }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     set = vi.fn();
@@ -106,7 +107,9 @@ vi.mock('tone', () => {
     Reverb,
     PingPongDelay,
     Gain,
+    Noise,
     Time: (n: string) => ({ toSeconds: () => (n === '16n' ? 0.125 : 0) }),
+    Frequency: vi.fn((_val: any, _unit?: string) => ({ toNote: vi.fn().mockReturnValue('C1') })),
   };
 });
 
@@ -363,6 +366,21 @@ describe('AudioEngine — lead', () => {
     engine.applyPattern({ ...p, lead: { ...p.lead!, legato: true, notes } });
     seqInstances.at(-1).callback(0, 0); // pas 0
     expect(polyTriggers.at(-1)[1]).toBeCloseTo(0.125 * 8, 5); // 1.0 s
+  });
+});
+
+describe('AudioEngine — voix aux', () => {
+  it('applySong crée une voix par lane aux et rejoue sans erreur', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong, makeDefaultAuxClip } = await import('../../shared/song-schema');
+    const engine = new AudioEngine();
+    engine.setMode('arrangement');
+    const song = makeEmptySong();
+    song.aux[0].clips = [makeDefaultAuxClip('rumble', 0, song)] as never;
+    await engine.start();          // construit le graphe (Tone mocké)
+    expect(() => engine.applySong(song)).not.toThrow();
+    expect(engine.auxVoiceCount()).toBe(3); // getter de test
+    engine.dispose();
   });
 });
 
