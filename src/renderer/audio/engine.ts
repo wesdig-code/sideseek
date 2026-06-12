@@ -33,7 +33,6 @@ export class AudioEngine {
   private auxVoices: (Voice | LeadVoice | FxVoice)[] = [];
   private auxFilters: Tone.Filter[] = [];
   private auxGains: Tone.Gain[] = [];
-  private auxKinds: AuxKind[] = [];
   private auxSendReverb: Tone.Gain[] = [];
   private auxSendDelay: Tone.Gain[] = [];
   private onStep?: (i: number) => void;
@@ -358,27 +357,25 @@ export class AudioEngine {
       this.leadGain.gain.value = l.muted ? 0 : l.level;
     }
 
-    // Voix aux : aligne le tableau sur song.aux (création/hot-swap par kind).
+    // Voix aux : créées une fois par index (le kind d'une lane aux est fixe dans le morceau),
+    // puis on réapplique le sound-design à chaque apply. Routage : rumble sidechainé (duck) ;
+    // pad/fx → master direct ; sends reverb/delay en parallèle (comme les pistes drum).
     song.aux.forEach((lane: AuxLane, i) => {
-      if (this.auxKinds[i] !== lane.kind) {
-        this.auxVoices[i]?.dispose();
+      if (!this.auxVoices[i]) {
         const voice = this.makeAuxVoice(lane.kind);
-        const filter = this.auxFilters[i] ?? new Tone.Filter(20000, 'lowpass');
-        const gain = this.auxGains[i] ?? new Tone.Gain(0.6);
+        const filter = new Tone.Filter(20000, 'lowpass');
+        const gain = new Tone.Gain(lane.level);
         voice.out.connect(filter);
-        if (!this.auxFilters[i]) {
-          filter.connect(gain);
-          // rumble sidechainé (duck) ; pad/fx → master direct.
-          gain.connect(lane.kind === 'rumble' ? this.duck : this.master);
-          const sr = new Tone.Gain(0).connect(this.reverb);
-          const sd = new Tone.Gain(0).connect(this.delay);
-          gain.connect(sr); gain.connect(sd);
-          this.auxSendReverb[i] = sr; this.auxSendDelay[i] = sd;
-        }
+        filter.connect(gain);
+        gain.connect(lane.kind === 'rumble' ? this.duck : this.master);
+        const sr = new Tone.Gain(0).connect(this.reverb);
+        const sd = new Tone.Gain(0).connect(this.delay);
+        gain.connect(sr); gain.connect(sd);
         this.auxVoices[i] = voice;
         this.auxFilters[i] = filter;
         this.auxGains[i] = gain;
-        this.auxKinds[i] = lane.kind;
+        this.auxSendReverb[i] = sr;
+        this.auxSendDelay[i] = sd;
       }
       Object.entries(lane.synthParams).forEach(([k, v]) => this.auxVoices[i].setParam(k, v));
       this.auxSendReverb[i].gain.value = lane.sends.reverb;
