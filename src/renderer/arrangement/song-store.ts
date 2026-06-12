@@ -49,6 +49,8 @@ interface SongState {
   setLoop: (loop: Song['loop']) => void;
   toggleMute: (lane: LaneRef) => void;
   toggleSolo: (lane: LaneRef) => void;
+  setMute: (lane: LaneRef, on: boolean) => void;
+  setSolo: (lane: LaneRef, on: boolean) => void;
   setLevel: (lane: LaneRef, v: number) => void;
   setBpm: (v: number) => void;
   setLaneSend: (lane: LaneRef, bus: 'reverb' | 'delay', v: number) => void;
@@ -355,6 +357,34 @@ export const useSongStore = create<SongState>((set) => ({
       const idx = soloIndex(lane);
       if (idx < 0 || idx >= s.soloed.length) return {};
       return { soloed: s.soloed.map((v, i) => (i === idx ? !v : v)) };
+    }),
+
+  setMute: (lane, on) =>
+    set((s) => {
+      if (isAux(lane)) {
+        return {
+          song: {
+            ...s.song,
+            aux: s.song.aux.map((l, i) => (i === lane.aux ? ({ ...l, muted: on } as AuxLane) : l)),
+          },
+        };
+      }
+      if (lane === 'lead') {
+        return s.song.lead ? { song: { ...s.song, lead: { ...s.song.lead, muted: on } } } : {};
+      }
+      return {
+        song: {
+          ...s.song,
+          lanes: s.song.lanes.map((l, i) => (i === lane ? { ...l, muted: on } : l)) as Song['lanes'],
+        },
+      };
+    }),
+
+  setSolo: (lane, on) =>
+    set((s) => {
+      const idx = soloIndex(lane);
+      if (idx < 0 || idx >= s.soloed.length) return {};
+      return { soloed: s.soloed.map((v, i) => (i === idx ? on : v)) };
     }),
 
   setLevel: (lane, v) =>
