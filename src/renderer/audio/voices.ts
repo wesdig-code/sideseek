@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import type { Role, LeadVoiceType } from '../../shared/schema';
+import type { FX_KINDS } from '../../shared/song-schema';
 
 export interface Voice {
   /** Nœud de sortie de la voix (à connecter au filtre de piste). */
@@ -16,7 +17,7 @@ export interface LeadVoice {
   dispose: () => void;
 }
 
-export type FxKind = 'riser' | 'impact' | 'downlifter';
+export type FxKind = (typeof FX_KINDS)[number];
 export interface FxVoice {
   out: Tone.ToneAudioNode;
   triggerFx: (kind: FxKind, time: number, velocity: number, durationSec: number) => void;

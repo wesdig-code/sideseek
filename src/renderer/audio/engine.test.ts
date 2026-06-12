@@ -382,6 +382,20 @@ describe('AudioEngine — voix aux', () => {
     expect(engine.auxVoiceCount()).toBe(3); // getter de test
     engine.dispose();
   });
+
+  it('lane aux mutée → son gain aux est forcé à 0', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const engine = new AudioEngine();
+    engine.setMode('arrangement');
+    const song = makeEmptySong();
+    song.aux[0] = { ...song.aux[0], muted: true };
+    await engine.start();
+    engine.applySong(song);
+    // Miroir du test drum-mute : on accède à auxGains via any (privé).
+    expect((engine as any).auxGains[0].gain.value).toBe(0);
+    engine.dispose();
+  });
 });
 
 describe('AudioEngine — mode arrangement', () => {
