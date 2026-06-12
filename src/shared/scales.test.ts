@@ -39,7 +39,7 @@ describe('minorTriad', () => {
   it('C → triade mineure C/D#/G en octave 3', () => {
     expect(minorTriad('C')).toEqual(['C3', 'D#3', 'G3']);
   });
-  it('A → A/C/E', () => {
+  it("A → A3/C4/E4 (wrap d'octave)", () => {
     expect(minorTriad('A')).toEqual(['A3', 'C4', 'E4']);
   });
 });

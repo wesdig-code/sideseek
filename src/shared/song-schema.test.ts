@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SongSchema, ClipSchema, makeEmptySong, clipFromPattern, AuxLaneSchema, AUX_PARAM_KEYS, makeDefaultAuxClip } from './song-schema';
+import { SongSchema, ClipSchema, makeEmptySong, clipFromPattern, AuxLaneSchema, AUX_PARAM_KEYS, makeDefaultAuxClip, type PadClip } from './song-schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validClip = { startBar: 0, lengthBars: 1, steps: Array(16).fill(false), velocities: Array(16).fill(0.8) };
@@ -84,7 +84,7 @@ describe('Song.aux', () => {
   });
   it('makeDefaultAuxClip(pad) → accord mineur sur la racine du lead', () => {
     const song = makeEmptySong(); // lead key root = C
-    const clip = makeDefaultAuxClip('pad', 0, song) as { chord: string[] };
+    const clip = makeDefaultAuxClip('pad', 0, song) as PadClip;
     expect(clip.chord).toEqual(['C3', 'D#3', 'G3']);
   });
 });
