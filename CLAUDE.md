@@ -125,7 +125,9 @@ progressivement. La **DnB family** utilise 32 pas ; les autres 16. BPM jusqu'à 
 
 Procédure :
 1. Lancer le dev server : `wsl -e bash -lic 'cd ~/dev/sideseek && npm run dev'` (en arrière-plan).
-   Electron est headless sous WSL, mais le **renderer Vite reste joignable** sur `http://localhost:5173`.
+   Le **renderer Vite est joignable** sur `http://localhost:5173` (ou 5174 si le port est pris).
+   `npm run dev` ouvre **aussi** une vraie fenêtre Electron via WSLg (cf. plus bas) — pour le pur
+   renderer, le navigateur suffit ; pour l'IPC, passer par la fenêtre Electron.
 2. `chrome-devtools` : `new_page` / `navigate_page` vers `http://localhost:5173`, puis
    `take_screenshot` (vue d'ensemble), `list_console_messages` (erreurs), `evaluate_script`
    (assertions DOM précises : largeurs, attributs `title`, paths SVG…), `click` + `evaluate_script`
@@ -136,10 +138,24 @@ Procédure :
 Ce que le navigateur **peut** valider : tout le renderer pur — layout, primitives, grille, knobs/faders,
 figures SVG, tooltips, comportement souris, graphe audio Tone (état du store).
 
-Ce qu'il **ne peut pas** valider (→ nécessite un vrai build Electron) : tout ce qui passe par l'**IPC**
-(presets, chat/tuteur, persistance projets, settings). Hors Electron le bridge est absent — l'erreur console
-`bridge … indisponible (hors Electron ?)` est **attendue**, de même que le warning AudioContext (autoplay)
-et le `404 favicon.ico` (bénins, à ignorer).
+Ce qu'il **ne peut pas** valider (→ nécessite la fenêtre Electron, cf. ci-dessous) : tout ce qui passe
+par l'**IPC** (presets, chat/tuteur, persistance projets, settings). Dans le navigateur seul le bridge est
+absent — l'erreur console `bridge … indisponible (hors Electron ?)` est **attendue**, de même que le warning
+AudioContext (autoplay) et le `404 favicon.ico` (bénins, à ignorer).
+
+### Validation Electron complète (fenêtre GUI via WSLg) — **pour tout ce qui touche l'IPC**
+
+> WSLg (Windows 11) fournit un display (`DISPLAY=:0`, Wayland) **et** PulseAudio à WSL. `npm run dev`
+> ouvre donc une **vraie fenêtre Electron** avec son audible jusqu'à Windows — l'app complète (chat tuteur,
+> chargement presets, persistance projets, settings, audio) devient testable manuellement, pas seulement
+> le renderer. La fenêtre est mappée par Weston (`appId:sideseek` dans `/mnt/wslg/weston.log`).
+
+- Dès qu'un changement touche l'**IPC ou l'audio réel**, valider dans la fenêtre Electron, pas seulement
+  dans le navigateur. La skill projet **`/sideseek-debug`** décrit la procédure complète (lancement, checks,
+  pièges) — l'invoquer pour ce type de debug.
+- Réserve bénigne : `Exiting GPU process … initialization` → Electron bascule sur SwiftShader (rendu GL
+  logiciel). Normal sous WSLg, sans impact sur l'IPC ni l'audio.
+- Repo **unique** sur le FS WSL — pas de clone Windows natif (la toolchain reste nvm v24 côté WSL).
 
 ## Hors scope MVP
 
