@@ -1,5 +1,6 @@
 import { usePatternStore } from '../store/pattern-store';
 import { useUiStore } from '../store/ui-store';
+import { useSongStore } from '../arrangement/song-store';
 import { IconPlay, IconStop, IconPanelL, IconPanelR, IconGear } from './icons';
 import { ProjectMenu } from './ProjectMenu';
 
@@ -26,8 +27,14 @@ function BpmStep({ delta, onClick }: { delta: number; onClick: () => void }) {
 // Play/Pause (toggle) + BPM réglable par boutons +1/+2/+4 et -1/-2/-4.
 function TransportControls({ play, stop }: TransportControlsProps) {
   const isPlaying = usePatternStore((s) => s.isPlaying);
-  const bpm = usePatternStore((s) => s.pattern.bpm);
-  const setBpm = usePatternStore((s) => s.setBpm);
+  const view = useUiStore((s) => s.view);
+  const patternBpm = usePatternStore((s) => s.pattern.bpm);
+  const setPatternBpm = usePatternStore((s) => s.setBpm);
+  const songBpm = useSongStore((s) => s.song.bpm);
+  const setSongBpm = useSongStore((s) => s.setBpm);
+  const inArrangement = view !== 'sandbox';
+  const bpm = inArrangement ? songBpm : patternBpm;
+  const setBpm = inArrangement ? setSongBpm : setPatternBpm;
   const nudge = (d: number) => setBpm(bpm + d);
 
   return (
