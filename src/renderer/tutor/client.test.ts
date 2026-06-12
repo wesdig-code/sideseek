@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { dispatchTool, TutorClient } from './client';
 import { usePatternStore } from '../store/pattern-store';
 import { useChatStore } from '../store/chat-store';
@@ -140,6 +140,11 @@ describe('TutorClient view-aware (surface selon la vue)', () => {
     useChatStore.getState().reset();
     usePatternStore.getState().reset();
     useSongStore.getState().reset();
+    useUiStore.setState({ view: 'sandbox' });
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { sideseek?: unknown }).sideseek;
   });
 
   function mockBridge() {
@@ -166,7 +171,6 @@ describe('TutorClient view-aware (surface selon la vue)', () => {
     await new TutorClient().send('salut');
     expect(calls[0].surface).toBe('pattern');
     expect(calls[0].snapshot).toContain('pas');
-    delete (window as unknown as { sideseek?: unknown }).sideseek;
   });
 
   it('vue arrangement → surface song + snapshot song', async () => {
@@ -175,6 +179,5 @@ describe('TutorClient view-aware (surface selon la vue)', () => {
     await new TutorClient().send('salut');
     expect(calls[0].surface).toBe('song');
     expect(calls[0].snapshot).toContain('mesures');
-    delete (window as unknown as { sideseek?: unknown }).sideseek;
   });
 });

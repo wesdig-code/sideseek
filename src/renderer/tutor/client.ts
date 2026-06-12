@@ -1,4 +1,4 @@
-import type { ContentBlock, ToolUseBlock, ChatStartSurface } from '../../shared/chat-schema';
+import type { ContentBlock, ToolUseBlock, ChatStartSurface, SongToolName } from '../../shared/chat-schema';
 import { LoadPatternInput, LoadPresetInput, ListPresetsInput, LoadProgressionInput } from '../../shared/chat-schema';
 import { usePatternStore } from '../store/pattern-store';
 import { useChatStore } from '../store/chat-store';
@@ -12,13 +12,13 @@ import { dispatchSongTool } from '../arrangement/song-tutor';
 
 export interface ToolOutcome { content: string; isError: boolean }
 
-const SONG_TOOL_NAMES = new Set([
+const SONG_TOOL_NAMES = new Set<SongToolName>([
   'add_loop', 'add_clip', 'move_clip', 'delete_clip', 'duplicate_clip',
   'set_song_bpm', 'set_lane_mix', 'set_master', 'get_song_state',
 ]);
 
 export async function dispatchTool(name: string, input: unknown): Promise<ToolOutcome> {
-  if (SONG_TOOL_NAMES.has(name)) return dispatchSongTool(name, input);
+  if (SONG_TOOL_NAMES.has(name as SongToolName)) return dispatchSongTool(name, input);
   switch (name) {
     case 'load_pattern': {
       const r = LoadPatternInput.safeParse(input);
