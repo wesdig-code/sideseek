@@ -10,6 +10,7 @@ import {
   writeSession,
 } from '../storage/storage';
 import { ProjectSchema, SessionSchema, type Project, type ProjectMeta, type Session } from '../../shared/project-schema';
+import type { Song } from '../../shared/song-schema';
 
 const patternsDir = (): string => join(app.getPath('userData'), 'patterns');
 const sessionPath = (): string => join(app.getPath('userData'), 'session.json');
@@ -39,11 +40,11 @@ export function registerStorageHandlers(): void {
 
   ipcMain.handle(
     'projects:save',
-    (_e, payload: { name: string; pattern: unknown; id?: string }): { ok: true; meta: ProjectMeta } | { error: string } => {
+    (_e, payload: { name: string; pattern: unknown; song?: Song | null; id?: string }): { ok: true; meta: ProjectMeta } | { error: string } => {
       try {
         const id = payload.id ?? makeId(payload.name);
         const savedAt = new Date().toISOString();
-        const project = ProjectSchema.parse({ id, name: payload.name, savedAt, pattern: payload.pattern });
+        const project = ProjectSchema.parse({ id, name: payload.name, savedAt, pattern: payload.pattern, song: payload.song ?? null });
         writeProject(patternsDir(), project);
         return { ok: true, meta: { id, name: project.name, savedAt } };
       } catch (e) {

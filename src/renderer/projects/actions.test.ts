@@ -52,7 +52,7 @@ describe('projects actions', () => {
   it('saveProject(nom) appelle le client sans id et pose setSaved sur ok', async () => {
     vi.mocked(client.saveProject).mockResolvedValue({ ok: true, meta: { id: 'b-2', name: 'Beta', savedAt: 't' } });
     const res = await saveProject('Beta');
-    expect(client.saveProject).toHaveBeenCalledWith({ id: undefined, name: 'Beta', pattern: usePatternStore.getState().pattern });
+    expect(client.saveProject).toHaveBeenCalledWith(expect.objectContaining({ id: undefined, name: 'Beta', pattern: usePatternStore.getState().pattern }));
     expect('ok' in res && res.ok).toBe(true);
     expect(useProjectStore.getState().currentProject).toEqual({ id: 'b-2', name: 'Beta' });
   });
@@ -67,7 +67,7 @@ describe('projects actions', () => {
     useProjectStore.getState().setSaved({ id: 'b-2', name: 'Beta' });
     vi.mocked(client.saveProject).mockResolvedValue({ ok: true, meta: { id: 'b-2', name: 'Beta', savedAt: 't2' } });
     await saveProject();
-    expect(client.saveProject).toHaveBeenCalledWith({ id: 'b-2', name: 'Beta', pattern: usePatternStore.getState().pattern });
+    expect(client.saveProject).toHaveBeenCalledWith(expect.objectContaining({ id: 'b-2', name: 'Beta', pattern: usePatternStore.getState().pattern }));
   });
 
   it('newProject reset le pattern, vide currentProject et arme suppressDirty', () => {
@@ -119,5 +119,14 @@ describe('projects actions', () => {
     vi.mocked(client.saveProject).mockResolvedValue({ ok: true, meta: { id: 'b-2', name: 'Beta', savedAt: 't' } });
     await saveProject('Beta');
     expect(consumeSuppressDirty()).toBe(false);
+  });
+
+  it('saveProject transmet le song courant au client', async () => {
+    vi.mocked(client.saveProject).mockResolvedValue({ ok: true, meta: { id: 'b-3', name: 'Gamma', savedAt: 't' } });
+    const song = useSongStore.getState().song;
+    await saveProject('Gamma');
+    expect(client.saveProject).toHaveBeenCalledWith(
+      expect.objectContaining({ song }),
+    );
   });
 });

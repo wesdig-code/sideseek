@@ -4,6 +4,7 @@ import type { ChatChunk, Message } from '../shared/chat-schema';
 import type { Settings } from '../shared/settings-schema';
 import type { Project, ProjectMeta, Session } from '../shared/project-schema';
 import type { Pattern } from '../shared/schema';
+import type { Song } from '../shared/song-schema';
 
 const api = {
   versions: {
@@ -44,7 +45,7 @@ const api = {
     list: (): Promise<ProjectMeta[]> => ipcRenderer.invoke('projects:list'),
     open: (id: string): Promise<Project | null> => ipcRenderer.invoke('projects:open', id),
     save: (
-      payload: { name: string; pattern: Pattern; id?: string },
+      payload: { name: string; pattern: Pattern; song?: Song | null; id?: string },
     ): Promise<{ ok: true; meta: ProjectMeta } | { error: string }> => ipcRenderer.invoke('projects:save', payload),
     delete: (id: string): Promise<{ ok: true } | { error: string }> => ipcRenderer.invoke('projects:delete', id),
   },
