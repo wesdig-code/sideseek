@@ -81,10 +81,10 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
   const setSwing = usePatternStore((s) => s.setSwing);
   const setNumSteps = usePatternStore((s) => s.setNumSteps);
 
-  // Preset le plus proche de la valeur courante → mis en évidence (repère visuel).
-  const activeSwing = SWING_PRESETS.reduce((best, p) =>
-    Math.abs(p.value - swing) < Math.abs(best.value - swing) ? p : best,
-  );
+  // On ne surligne un preset que si la valeur courante lui correspond EXACTEMENT
+  // (le « plus proche » mentait : 0.26 surlignait Groove à 30 %, cf. issue #12).
+  // Sinon (valeur custom, p. ex. réglée par le tuteur), on affiche le % réel.
+  const matchedSwing = SWING_PRESETS.find((p) => p.value === swing);
 
   return (
     <div className="flex items-center gap-5 px-6 h-16 rounded-2xl bg-surface border border-edge">
@@ -113,7 +113,7 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
       {/* swing — presets de groove (les noms se passent de label ; valeur en tooltip) */}
       <div className="flex items-center rounded-lg bg-deep border border-edge overflow-hidden font-mono text-[11px]">
         {SWING_PRESETS.map((p) => {
-          const active = p.name === activeSwing.name;
+          const active = p.value === swing;
           return (
             <button
               key={p.name}
@@ -127,6 +127,16 @@ function SandboxBar({ view, onView }: { view: 'beat' | 'melody'; onView: (v: 'be
           );
         })}
       </div>
+
+      {/* Valeur réelle quand elle ne tombe pas pile sur un preset (sinon le nom du preset suffit). */}
+      {!matchedSwing && (
+        <span
+          className="font-mono text-[11px] text-acid/90"
+          title={`Swing personnalisé ${Math.round(swing * 100)} % (hors presets)`}
+        >
+          ~{Math.round(swing * 100)} %
+        </span>
+      )}
 
       <div className="flex-1" />
 
