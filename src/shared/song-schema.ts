@@ -209,6 +209,29 @@ export function makeDefaultAuxClip(kind: AuxKind, atBar: number, song: Song): Au
   return { startBar: atBar, lengthBars: 2, fxKind: 'riser' };
 }
 
+export function makeEmptyDrumClip(startBar: number, lengthBars: number): Clip {
+  const n = lengthBars * STEPS_PER_BAR;
+  return { startBar, lengthBars, steps: Array(n).fill(false) as boolean[], velocities: Array(n).fill(0.8) as number[] };
+}
+
+export function makeEmptyLeadClip(startBar: number, lengthBars: number): LeadClip {
+  const n = lengthBars * STEPS_PER_BAR;
+  return { startBar, lengthBars, notes: Array.from({ length: n }, () => [] as string[]), velocities: Array(n).fill(0.8) as number[] };
+}
+
+// Clip aux de longueur arbitraire : rumble = steps vides ; pad = accord (clé du lead) ; fx = riser.
+export function makeAuxClip(kind: AuxKind, startBar: number, lengthBars: number, song: Song): AuxClip {
+  if (kind === 'rumble') {
+    const n = lengthBars * STEPS_PER_BAR;
+    return { startBar, lengthBars, steps: Array(n).fill(false) as boolean[], velocities: Array(n).fill(0.8) as number[] };
+  }
+  if (kind === 'pad') {
+    const root = song.lead?.key.root ?? 'C';
+    return { startBar, lengthBars, chord: minorTriad(root) };
+  }
+  return { startBar, lengthBars, fxKind: 'riser' };
+}
+
 // Convertit le pattern courant en clips (un par voix), posés à `atBar`.
 // Longueur du clip = numSteps / STEPS_PER_BAR (16 pas → 1 mesure, 32 → 2 mesures).
 export function clipFromPattern(pattern: Pattern, atBar: number): { lanes: Clip[]; lead: LeadClip | null } {

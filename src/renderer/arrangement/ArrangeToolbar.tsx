@@ -1,16 +1,18 @@
 import React from 'react';
 import { useSongStore } from './song-store';
 import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
 import { IconCursor, IconPencil, IconScissors, IconHand, IconMagnet, IconLoop, IconZoomIn, IconZoomOut } from './icons';
 import { IconChevron } from '../components/icons';
 
-function ToolBtn({ children, active, disabled, title }: {
-  children: React.ReactNode; active?: boolean; disabled?: boolean; title: string;
+function ToolBtn({ children, active, disabled, title, onClick }: {
+  children: React.ReactNode; active?: boolean; disabled?: boolean; title: string; onClick?: () => void;
 }) {
   return (
     <button
       title={title}
       disabled={disabled}
+      onClick={onClick}
       className={
         'w-8 h-8 rounded-md grid place-items-center transition ' +
         (active ? 'bg-acid text-deep' : 'text-muted hover:text-txt hover:bg-elevated') +
@@ -22,11 +24,18 @@ function ToolBtn({ children, active, disabled, title }: {
   );
 }
 
-// Barre d'outils de l'arrangement : envoi de la boucle courante, outils (sélection active,
-// les autres en SP3), magnétisme/zoom visuels, chip de région bouclée, longueur du projet.
+// Barre d'outils de l'arrangement : envoi de la boucle, outils (sélection/crayon/ciseaux/main),
+// snap configurable (1/2/4 mes.), chip de région bouclée, longueur du projet, zoom.
 export function ArrangeToolbar() {
   const loop = useSongStore((s) => s.song.loop);
   const lengthBars = useSongStore((s) => s.song.lengthBars);
+  const zoom = useUiStore((s) => s.zoom);
+  const setZoom = useUiStore((s) => s.setZoom);
+  const tool = useUiStore((s) => s.tool);
+  const setTool = useUiStore((s) => s.setTool);
+  const snapBars = useUiStore((s) => s.snapBars);
+  const setSnapBars = useUiStore((s) => s.setSnapBars);
+  const cycleSnap = () => setSnapBars(snapBars === 1 ? 2 : snapBars === 2 ? 4 : 1);
 
   const sendLoop = () => {
     useSongStore
@@ -47,15 +56,15 @@ export function ArrangeToolbar() {
       <div className="w-px h-6 bg-edge"></div>
       {/* outils */}
       <div className="flex items-center gap-1 p-1 rounded-lg bg-deep border border-edge">
-        <ToolBtn active title="Sélection"><IconCursor s={16} /></ToolBtn>
-        <ToolBtn disabled title="Dessiner un clip (à venir)"><IconPencil s={16} /></ToolBtn>
-        <ToolBtn disabled title="Couper (à venir)"><IconScissors s={16} /></ToolBtn>
-        <ToolBtn disabled title="Main / défilement (à venir)"><IconHand s={16} /></ToolBtn>
+        <ToolBtn active={tool === 'select'} onClick={() => setTool('select')} title="Sélection"><IconCursor s={16} /></ToolBtn>
+        <ToolBtn active={tool === 'draw'} onClick={() => setTool('draw')} title="Dessiner un clip"><IconPencil s={16} /></ToolBtn>
+        <ToolBtn active={tool === 'cut'} onClick={() => setTool('cut')} title="Couper"><IconScissors s={16} /></ToolBtn>
+        <ToolBtn active={tool === 'hand'} onClick={() => setTool('hand')} title="Main / défilement"><IconHand s={16} /></ToolBtn>
       </div>
-      {/* snap (visuel) */}
-      <button className="flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-deep border border-edge text-acid hover:border-acid/40 transition" title="Magnétisme">
+      {/* snap */}
+      <button onClick={cycleSnap} className="flex items-center gap-1.5 h-8 px-2.5 rounded-md bg-deep border border-edge text-acid hover:border-acid/40 transition" title="Magnétisme — clic pour changer">
         <IconMagnet s={15} />
-        <span className="font-mono text-[11px]">1/4</span>
+        <span className="font-mono text-[11px]">{snapBars} mes.</span>
         <IconChevron s={13} className="text-muted" />
       </button>
       <div className="w-px h-6 bg-edge"></div>
@@ -70,14 +79,20 @@ export function ArrangeToolbar() {
       {/* longueur projet */}
       <span className="font-mono text-[11px] text-muted">{lengthBars} mesures</span>
       <div className="w-px h-6 bg-edge"></div>
-      {/* zoom (visuel) */}
+      {/* zoom */}
       <div className="flex items-center gap-2 text-muted">
-        <button className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition"><IconZoomOut s={16} /></button>
-        <div className="w-24 h-1 rounded-full bg-edge relative">
-          <div className="absolute left-0 top-0 bottom-0 w-[46%] rounded-full bg-acid"></div>
-          <div className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-txt" style={{ left: '46%' }}></div>
-        </div>
-        <button className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition"><IconZoomIn s={16} /></button>
+        <button onClick={() => setZoom(zoom - 0.25)} className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition" title="Dézoomer"><IconZoomOut s={16} /></button>
+        <input
+          type="range"
+          min={0.5}
+          max={2}
+          step={0.25}
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+          aria-label="Zoom"
+          className="w-24 accent-acid"
+        />
+        <button onClick={() => setZoom(zoom + 0.25)} className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition" title="Zoomer"><IconZoomIn s={16} /></button>
       </div>
     </div>
   );

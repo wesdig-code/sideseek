@@ -119,6 +119,60 @@ describe('songStore', () => {
   });
 });
 
+describe('drawClip (crayon)', () => {
+  beforeEach(() => useSongStore.getState().reset());
+  it('dessine un clip vide sur une lane drum', () => {
+    useSongStore.getState().drawClip(0, 2, 2);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.startBar).toBe(2);
+    expect(clip.lengthBars).toBe(2);
+    expect(clip.steps.every((s) => s === false)).toBe(true);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('dessine un clip pad (accord) sur une lane aux', () => {
+    useSongStore.getState().drawClip({ aux: 1 }, 0, 4);
+    const clip = useSongStore.getState().song.aux[1].clips[0] as { chord: string[]; lengthBars: number };
+    expect(clip.lengthBars).toBe(4);
+    expect(clip.chord).toEqual(['C3', 'D#3', 'G3']);
+  });
+  it('refuse le chevauchement', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 2);
+    s.drawClip(0, 1, 2); // chevauche → no-op
+    expect(useSongStore.getState().song.lanes[0].clips).toHaveLength(1);
+  });
+});
+
+describe('splitClip (ciseaux)', () => {
+  beforeEach(() => useSongStore.getState().reset());
+  it('coupe un clip drum de 2 mesures à la mesure 1 → deux clips de 1 mesure', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 2);
+    s.splitClip(0, 0, 1);
+    const clips = useSongStore.getState().song.lanes[0].clips;
+    expect(clips).toHaveLength(2);
+    expect(clips.map((c) => [c.startBar, c.lengthBars])).toEqual([[0, 1], [1, 1]]);
+    expect(clips[0].steps).toHaveLength(16);
+    expect(clips[1].steps).toHaveLength(16);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('no-op si la coupe n\'est pas strictement à l\'intérieur', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 2);
+    s.splitClip(0, 0, 0);
+    expect(useSongStore.getState().song.lanes[0].clips).toHaveLength(1);
+  });
+  it('coupe un clip pad : accord dupliqué dans les deux moitiés', () => {
+    const s = useSongStore.getState();
+    s.drawClip({ aux: 1 }, 0, 2);
+    s.splitClip({ aux: 1 }, 0, 1);
+    const clips = useSongStore.getState().song.aux[1].clips as { chord: string[] }[];
+    expect(clips).toHaveLength(2);
+    expect(clips[0].chord).toEqual(['C3', 'D#3', 'G3']);
+    expect(clips[1].chord).toEqual(['C3', 'D#3', 'G3']);
+  });
+});
+
 describe('clips des lanes aux', () => {
   beforeEach(reset);
 

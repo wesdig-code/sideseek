@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import type { Song, Clip, LeadClip, AuxLane } from '../../shared/song-schema';
-import { makeEmptySong, clipFromPattern, makeDefaultAuxClip } from '../../shared/song-schema';
+import { makeEmptySong, clipFromPattern, makeDefaultAuxClip, makeEmptyDrumClip, makeEmptyLeadClip, makeAuxClip } from '../../shared/song-schema';
 import type { Pattern } from '../../shared/schema';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -24,6 +24,8 @@ interface SongState {
   loadSong: (s: Song) => void;
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
   addDefaultClip: (lane: { aux: number }, atBar: number) => void;
+  drawClip: (lane: LaneRef, startBar: number, lengthBars: number) => void;
+  splitClip: (lane: LaneRef, index: number, atBar: number) => void;
   moveClip: (lane: LaneRef, index: number, toBar: number) => void;
   resizeClip: (lane: LaneRef, index: number, newStartBar: number, newLengthBars: number) => void;
   deleteClip: (lane: LaneRef, index: number) => void;
@@ -99,6 +101,31 @@ function resizeClipContent(
   return base; // pad (chord) / fx (fxKind) : contenu inchangé, seule la durée varie
 }
 
+// Sépare le contenu d'un clip à la frontière de mesure `atBar` en deux clips adjacents.
+function splitClipContent(
+  clip: { startBar: number; lengthBars: number; steps?: boolean[]; velocities?: number[]; notes?: string[][]; chord?: string[]; fxKind?: string },
+  atBar: number,
+): [unknown, unknown] {
+  const leftLen = atBar - clip.startBar;
+  const rightLen = clip.startBar + clip.lengthBars - atBar;
+  const cut = leftLen * STEPS_PER_BAR;
+  const baseL = { ...clip, startBar: clip.startBar, lengthBars: leftLen };
+  const baseR = { ...clip, startBar: atBar, lengthBars: rightLen };
+  if (clip.steps) {
+    return [
+      { ...baseL, steps: clip.steps.slice(0, cut), velocities: clip.velocities!.slice(0, cut) },
+      { ...baseR, steps: clip.steps.slice(cut), velocities: clip.velocities!.slice(cut) },
+    ];
+  }
+  if (clip.notes) {
+    return [
+      { ...baseL, notes: clip.notes.slice(0, cut), velocities: clip.velocities!.slice(0, cut) },
+      { ...baseR, notes: clip.notes.slice(cut), velocities: clip.velocities!.slice(cut) },
+    ];
+  }
+  return [baseL, baseR]; // pad (chord) / fx (fxKind) : dupliqués (champs copiés par le spread)
+}
+
 export const useSongStore = create<SongState>((set) => ({
   song: makeEmptySong(),
   playheadBar: 0,
@@ -149,6 +176,38 @@ export const useSongStore = create<SongState>((set) => ({
           ) as Song['aux'],
         },
       };
+    }),
+
+  drawClip: (lane, startBar, lengthBars) =>
+    set((s) => {
+      const len = Math.max(1, Math.round(lengthBars));
+      const start = clamp(Math.round(startBar), 0, s.song.lengthBars - len);
+      const clips = readClips(s.song, lane);
+      if (overlaps(clips, start, len, -1)) return {};
+      let clip: unknown;
+      if (isAux(lane)) {
+        const k = s.song.aux[lane.aux]?.kind;
+        if (!k) return {};
+        clip = makeAuxClip(k, start, len, s.song);
+      } else if (lane === 'lead') {
+        if (!s.song.lead) return {};
+        clip = makeEmptyLeadClip(start, len);
+      } else {
+        clip = makeEmptyDrumClip(start, len);
+      }
+      return { song: writeClips(s.song, lane, [...clips, clip] as typeof clips) };
+    }),
+
+  splitClip: (lane, index, atBar) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as Parameters<typeof splitClipContent>[0] | undefined;
+      if (!clip) return {};
+      const cut = Math.round(atBar);
+      if (cut <= clip.startBar || cut >= clip.startBar + clip.lengthBars) return {};
+      const [left, right] = splitClipContent(clip, cut);
+      const next = clips.flatMap((c, i) => (i === index ? [left, right] : [c]));
+      return { song: writeClips(s.song, lane, next as typeof clips), selectedClip: null };
     }),
 
   moveClip: (lane, index, toBar) =>
