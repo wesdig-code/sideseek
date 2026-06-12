@@ -17,6 +17,7 @@ interface SongState {
   song: Song;
   playheadBar: number;
   selectedClip: { lane: LaneRef; index: number } | null;
+  editingClip: { lane: LaneRef; index: number } | null;
   // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead + 5-7 = aux[0-2].
   soloed: boolean[];
 
@@ -31,6 +32,8 @@ interface SongState {
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
   selectClip: (lane: LaneRef, index: number) => void;
+  openClipEditor: (lane: LaneRef, index: number) => void;
+  closeClipEditor: () => void;
   setPlayheadBar: (bar: number) => void;
   setLoop: (loop: Song['loop']) => void;
   toggleMute: (lane: LaneRef) => void;
@@ -130,6 +133,7 @@ export const useSongStore = create<SongState>((set) => ({
   song: makeEmptySong(),
   playheadBar: 0,
   selectedClip: null,
+  editingClip: null,
   soloed: Array(SOLOED_LENGTH).fill(false),
 
   reset: () =>
@@ -137,11 +141,12 @@ export const useSongStore = create<SongState>((set) => ({
       song: makeEmptySong(),
       playheadBar: 0,
       selectedClip: null,
+      editingClip: null,
       soloed: Array(SOLOED_LENGTH).fill(false),
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
+    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -207,7 +212,7 @@ export const useSongStore = create<SongState>((set) => ({
       if (cut <= clip.startBar || cut >= clip.startBar + clip.lengthBars) return {};
       const [left, right] = splitClipContent(clip, cut);
       const next = clips.flatMap((c, i) => (i === index ? [left, right] : [c]));
-      return { song: writeClips(s.song, lane, next as typeof clips), selectedClip: null };
+      return { song: writeClips(s.song, lane, next as typeof clips), selectedClip: null, editingClip: null };
     }),
 
   moveClip: (lane, index, toBar) =>
@@ -243,6 +248,7 @@ export const useSongStore = create<SongState>((set) => ({
         readClips(s.song, lane).filter((_, i) => i !== index),
       ),
       selectedClip: null,
+      editingClip: null,
     })),
 
   duplicateClip: (lane, index) =>
@@ -260,6 +266,8 @@ export const useSongStore = create<SongState>((set) => ({
     }),
 
   selectClip: (lane, index) => set({ selectedClip: { lane, index } }),
+  openClipEditor: (lane, index) => set({ editingClip: { lane, index }, selectedClip: { lane, index } }),
+  closeClipEditor: () => set({ editingClip: null }),
   setPlayheadBar: (bar) => set({ playheadBar: bar }),
   setLoop: (loop) => set((s) => ({ song: { ...s.song, loop } })),
 

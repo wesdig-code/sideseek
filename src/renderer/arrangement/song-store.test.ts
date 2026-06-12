@@ -173,6 +173,35 @@ describe('splitClip (ciseaux)', () => {
   });
 });
 
+describe('éditeur de clip (open/close)', () => {
+  beforeEach(() => useSongStore.getState().reset());
+  it('openClipEditor pose editingClip (et sélectionne le clip)', () => {
+    useSongStore.getState().openClipEditor(0, 0);
+    expect(useSongStore.getState().editingClip).toEqual({ lane: 0, index: 0 });
+    expect(useSongStore.getState().selectedClip).toEqual({ lane: 0, index: 0 });
+  });
+  it('closeClipEditor remet à null', () => {
+    const s = useSongStore.getState();
+    s.openClipEditor(0, 0);
+    s.closeClipEditor();
+    expect(useSongStore.getState().editingClip).toBeNull();
+  });
+  it('deleteClip ferme l\'éditeur', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);
+    s.openClipEditor(0, 0);
+    s.deleteClip(0, 0);
+    expect(useSongStore.getState().editingClip).toBeNull();
+  });
+  it('splitClip ferme l\'éditeur', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 2);
+    s.openClipEditor(0, 0);
+    s.splitClip(0, 0, 1);
+    expect(useSongStore.getState().editingClip).toBeNull();
+  });
+});
+
 describe('clips des lanes aux', () => {
   beforeEach(reset);
 
