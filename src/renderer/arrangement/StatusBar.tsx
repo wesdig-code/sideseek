@@ -1,10 +1,12 @@
 import { useSongStore } from './song-store';
+import { useUiStore } from '../store/ui-store';
 import { LANES } from './lanes';
 
 // Barre d'état basse : nombre de pistes, total de clips, description du clip sélectionné, snap, BPM.
 export function StatusBar() {
   const song = useSongStore((s) => s.song);
   const selected = useSongStore((s) => s.selectedClip);
+  const snapBars = useUiStore((s) => s.snapBars);
 
   const clipCount =
     song.lanes.reduce((n, l) => n + l.clips.length, 0) +
@@ -41,7 +43,7 @@ export function StatusBar() {
         {selected && <span className="text-muted/40 ml-2">· Suppr / Ctrl+D</span>}
       </span>
       <div className="flex-1"></div>
-      <span>Snap 1/4</span>
+      <span>Snap {snapBars} mes.</span>
       <span className="text-muted/50">·</span>
       <span>4/4 · {song.bpm} BPM</span>
     </footer>
