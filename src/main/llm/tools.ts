@@ -5,7 +5,7 @@ const synthKeysDoc = Object.entries(SYNTH_PARAM_KEYS)
   .map(([role, keys]) => `${role}: ${keys.join(', ')}`)
   .join(' ; ');
 
-export const TOOLS: ToolDef[] = [
+export const PATTERN_TOOLS: ToolDef[] = [
   {
     name: 'load_pattern',
     description:
@@ -62,6 +62,125 @@ export const TOOLS: ToolDef[] = [
   {
     name: 'get_current_state',
     description: "Retourne l'état courant de la sandbox (pattern chargé). Aucun argument.",
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+const LANE_DOC =
+  'lane (slug) parmi : kick, clap, hats, sub_bass, lead, rumble, pad, fx.';
+
+export const SONG_TOOLS: ToolDef[] = [
+  {
+    name: 'add_loop',
+    description:
+      "Pose la BOUCLE courante de la sandbox (toutes les pistes du pattern) comme clips dans " +
+      "l'arrangement, à partir de la mesure atBar (0 = première mesure). Équivaut au bouton " +
+      "« Envoyer la boucle ». Échoue (no-op signalé) si ça chevauche des clips existants.",
+    inputSchema: {
+      type: 'object',
+      properties: { atBar: { type: 'integer', minimum: 0, description: 'mesure de début (0-indexée)' } },
+      required: ['atBar'],
+    },
+  },
+  {
+    name: 'add_clip',
+    description:
+      'Crée un clip VIDE (par défaut pour la lane) sur une seule lane, à atBar, de lengthBars mesures. ' +
+      `${LANE_DOC} Le contenu fin (pas/notes) s'édite dans la sandbox. No-op si chevauchement / pas de place.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'string', enum: ['kick', 'clap', 'hats', 'sub_bass', 'lead', 'rumble', 'pad', 'fx'] },
+        atBar: { type: 'integer', minimum: 0 },
+        lengthBars: { type: 'integer', minimum: 1 },
+      },
+      required: ['lane', 'atBar', 'lengthBars'],
+    },
+  },
+  {
+    name: 'move_clip',
+    description:
+      'Déplace le clip d’index `index` d’une lane vers la mesure toBar. ' +
+      `${LANE_DOC} index = position du clip dans sa lane (cf. get_song_state). No-op si chevauchement.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'string', enum: ['kick', 'clap', 'hats', 'sub_bass', 'lead', 'rumble', 'pad', 'fx'] },
+        index: { type: 'integer', minimum: 0 },
+        toBar: { type: 'integer', minimum: 0 },
+      },
+      required: ['lane', 'index', 'toBar'],
+    },
+  },
+  {
+    name: 'delete_clip',
+    description: `Supprime le clip d’index index d’une lane. ${LANE_DOC}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'string', enum: ['kick', 'clap', 'hats', 'sub_bass', 'lead', 'rumble', 'pad', 'fx'] },
+        index: { type: 'integer', minimum: 0 },
+      },
+      required: ['lane', 'index'],
+    },
+  },
+  {
+    name: 'duplicate_clip',
+    description: `Duplique le clip d’index index d’une lane juste après lui (premier emplacement libre). ${LANE_DOC}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'string', enum: ['kick', 'clap', 'hats', 'sub_bass', 'lead', 'rumble', 'pad', 'fx'] },
+        index: { type: 'integer', minimum: 0 },
+      },
+      required: ['lane', 'index'],
+    },
+  },
+  {
+    name: 'set_song_bpm',
+    description: 'Règle le tempo du morceau (60-250 BPM).',
+    inputSchema: {
+      type: 'object',
+      properties: { bpm: { type: 'number', minimum: 60, maximum: 250 } },
+      required: ['bpm'],
+    },
+  },
+  {
+    name: 'set_lane_mix',
+    description:
+      'Règle le mixage d’une lane : level, muted, solo, reverbSend, delaySend (tous optionnels, 0-1 sauf bool). ' +
+      `${LANE_DOC}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        lane: { type: 'string', enum: ['kick', 'clap', 'hats', 'sub_bass', 'lead', 'rumble', 'pad', 'fx'] },
+        level: { type: 'number', minimum: 0, maximum: 1 },
+        muted: { type: 'boolean' },
+        solo: { type: 'boolean' },
+        reverbSend: { type: 'number', minimum: 0, maximum: 1 },
+        delaySend: { type: 'number', minimum: 0, maximum: 1 },
+      },
+      required: ['lane'],
+    },
+  },
+  {
+    name: 'set_master',
+    description:
+      'Règle le bus master : sidechainAmount, sidechainRelease, level, reverbMix, delayMix (tous optionnels, 0-1).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        sidechainAmount: { type: 'number', minimum: 0, maximum: 1 },
+        sidechainRelease: { type: 'number', minimum: 0, maximum: 1 },
+        level: { type: 'number', minimum: 0, maximum: 1 },
+        reverbMix: { type: 'number', minimum: 0, maximum: 1 },
+        delayMix: { type: 'number', minimum: 0, maximum: 1 },
+      },
+    },
+  },
+  {
+    name: 'get_song_state',
+    description: "Retourne l’état courant de l’arrangement (song : lanes, clips, mixage). Aucun argument.",
     inputSchema: { type: 'object', properties: {} },
   },
 ];

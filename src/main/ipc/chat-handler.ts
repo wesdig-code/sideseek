@@ -1,7 +1,7 @@
 import { ipcMain, type IpcMainEvent } from 'electron';
 import type { ChatChunk, Message } from '../../shared/chat-schema';
 import type { LLMProvider } from '../llm/types';
-import { TOOLS } from '../llm/tools';
+import { PATTERN_TOOLS } from '../llm/tools';
 import { buildSystemPrompt } from '../llm/system-prompt';
 import { loadLLMConfig, anthropicApiKey } from '../llm/config';
 import { OllamaProvider } from '../llm/providers/ollama';
@@ -53,7 +53,7 @@ export function registerChatHandlers(): void {
       const stream = provider.chat({
         system: buildSystemPrompt(),
         messages: withSnapshot(messages, snapshot),
-        tools: TOOLS,
+        tools: PATTERN_TOOLS,
         signal: ctrl.signal,
       });
       for await (const chunk of stream) send(chunk);
