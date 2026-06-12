@@ -7,13 +7,25 @@ export function StatusBar() {
   const selected = useSongStore((s) => s.selectedClip);
 
   const clipCount =
-    song.lanes.reduce((n, l) => n + l.clips.length, 0) + (song.lead?.clips.length ?? 0);
+    song.lanes.reduce((n, l) => n + l.clips.length, 0) +
+    (song.lead?.clips.length ?? 0) +
+    song.aux.reduce((n, l) => n + l.clips.length, 0);
 
   let selDesc = 'aucun';
   if (selected) {
-    const meta = LANES.find((l) => l.ref === selected.lane);
-    const clips = selected.lane === 'lead' ? (song.lead?.clips ?? []) : song.lanes[selected.lane].clips;
-    const clip = clips[selected.index];
+    const meta = LANES.find((l) => {
+      if (typeof l.ref === 'object' && typeof selected.lane === 'object') return l.ref.aux === selected.lane.aux;
+      return l.ref === selected.lane;
+    });
+    let clip: { startBar: number; lengthBars: number } | undefined;
+    if (selected.lane === 'lead') {
+      clip = (song.lead?.clips ?? [])[selected.index];
+    } else if (typeof selected.lane === 'number') {
+      clip = song.lanes[selected.lane].clips[selected.index];
+    } else {
+      // aux lane
+      clip = song.aux[selected.lane.aux]?.clips[selected.index];
+    }
     if (meta && clip) selDesc = `${meta.name} · ${clip.lengthBars}m · mesures ${clip.startBar + 1}–${clip.startBar + clip.lengthBars}`;
   }
 

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { stepEvents, kickTriggers, leadEventsAt, legatoDurationSteps, songStepEvents, songLeadEventAt } from './scheduling';
+import { stepEvents, kickTriggers, leadEventsAt, legatoDurationSteps, songStepEvents, songLeadEventAt, songAuxStepEvents, songAuxClipStart } from './scheduling';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
-import { makeEmptyLead } from '../../shared/schema';
-import { makeEmptySong } from '../../shared/song-schema';
+import { makeEmptyLead, STEPS_PER_BAR } from '../../shared/schema';
+import { makeEmptySong, makeDefaultAuxClip } from '../../shared/song-schema';
 
 describe('stepEvents', () => {
   it('retourne une entree par piste active au step donne', () => {
@@ -124,5 +124,30 @@ describe('songLeadEventAt', () => {
     const ev = songLeadEventAt(song, 16 + 3);
     expect(ev?.notes).toEqual(['C4', 'G4']);
     expect(ev?.velocity).toBeCloseTo(0.7);
+  });
+});
+
+function songWithAuxClips() {
+  const s = makeEmptySong();
+  s.aux[0].clips = [makeDefaultAuxClip('rumble', 0, s)] as never; // rumble : steps sur chaque temps
+  s.aux[1].clips = [makeDefaultAuxClip('pad', 0, s)] as never;    // pad : accord tenu 1 mesure
+  s.aux[2].clips = [makeDefaultAuxClip('fx', 0, s)] as never;     // fx : riser 2 mesures
+  return s;
+}
+
+describe('scheduling aux', () => {
+  it('rumble : événement de pas sur le 1er pas (step 0)', () => {
+    expect(songAuxStepEvents(songWithAuxClips(), 0).some((e) => e.auxIndex === 0)).toBe(true);
+  });
+  it('rumble : pas d\'événement sur un pas éteint (step 1)', () => {
+    expect(songAuxStepEvents(songWithAuxClips(), 1).some((e) => e.auxIndex === 0)).toBe(false);
+  });
+  it('pad : démarrage de clip détecté au 1er pas du clip uniquement', () => {
+    const s = songWithAuxClips();
+    expect(songAuxClipStart(s, 1, 0)).toMatchObject({ kind: 'pad' }); // aux[1], absStep 0
+    expect(songAuxClipStart(s, 1, 1)).toBeNull();                      // pas le 1er pas
+  });
+  it('fx : démarrage de clip → fxKind + durée en pas', () => {
+    expect(songAuxClipStart(songWithAuxClips(), 2, 0)).toMatchObject({ kind: 'fx', fxKind: 'riser', lengthSteps: 2 * STEPS_PER_BAR });
   });
 });

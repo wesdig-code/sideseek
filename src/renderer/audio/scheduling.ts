@@ -1,6 +1,7 @@
 import type { Pattern, Role } from '../../shared/schema';
 import { STEPS_PER_BAR } from '../../shared/schema';
-import type { Song, Clip, LeadClip } from '../../shared/song-schema';
+import type { Song, Clip, LeadClip, AuxLane, RumbleClip, PadClip, FxClip } from '../../shared/song-schema';
+import type { FxKind } from './voices';
 
 export interface StepEvent {
   role: Role;
@@ -91,4 +92,46 @@ export function songLeadEventAt(song: Song, absStep: number): LeadEvent | null {
   if (!notes || notes.length === 0) return null;
   return { notes, velocity: clip.velocities[i] ?? 0.8 };
   // Legato inter-clip hors scope SP1 (durée par défaut de la voix).
+}
+
+export interface AuxStepEvent { auxIndex: number; velocity: number; }
+
+/** Lanes aux 'rumble' actives (pas allumé) au pas absolu donné. */
+export function songAuxStepEvents(song: Song, absStep: number): AuxStepEvent[] {
+  const bar = Math.floor(absStep / STEPS_PER_BAR);
+  const events: AuxStepEvent[] = [];
+  song.aux.forEach((lane, auxIndex) => {
+    if (lane.kind !== 'rumble') return;
+    const clip = clipAtBar<RumbleClip>(lane.clips as RumbleClip[], bar);
+    if (!clip) return;
+    const i = localStep(clip, absStep);
+    if (clip.steps[i]) events.push({ auxIndex, velocity: clip.velocities[i] ?? 0.8 });
+  });
+  return events;
+}
+
+export type AuxClipStart =
+  | { kind: 'pad'; notes: string[]; lengthSteps: number }
+  | { kind: 'fx'; fxKind: FxKind; lengthSteps: number };
+
+/**
+ * Pour une lane aux 'pad' ou 'fx', retourne l'amorce si `absStep` est le PREMIER pas
+ * d'un clip (déclenchement unique : accord tenu / one-shot), sinon null.
+ */
+export function songAuxClipStart(song: Song, auxIndex: number, absStep: number): AuxClipStart | null {
+  const lane = song.aux[auxIndex] as AuxLane | undefined;
+  if (!lane) return null;
+  const bar = Math.floor(absStep / STEPS_PER_BAR);
+  if (absStep % STEPS_PER_BAR !== 0) return null; // les clips démarrent sur une frontière de mesure
+  if (lane.kind === 'pad') {
+    const clip = (lane.clips as PadClip[]).find((c) => c.startBar === bar);
+    if (!clip) return null;
+    return { kind: 'pad', notes: clip.chord, lengthSteps: clip.lengthBars * STEPS_PER_BAR };
+  }
+  if (lane.kind === 'fx') {
+    const clip = (lane.clips as FxClip[]).find((c) => c.startBar === bar);
+    if (!clip) return null;
+    return { kind: 'fx', fxKind: clip.fxKind, lengthSteps: clip.lengthBars * STEPS_PER_BAR };
+  }
+  return null;
 }

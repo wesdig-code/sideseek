@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import type { Role, LeadVoiceType } from '../../shared/schema';
+import type { FX_KINDS } from '../../shared/song-schema';
 
 export interface Voice {
   /** Nœud de sortie de la voix (à connecter au filtre de piste). */
@@ -12,6 +13,14 @@ export interface Voice {
 export interface LeadVoice {
   out: Tone.ToneAudioNode;
   triggerChord: (notes: string[], time: number, velocity: number, duration?: Tone.Unit.Time) => void;
+  setParam: (key: string, value: number) => void;
+  dispose: () => void;
+}
+
+export type FxKind = (typeof FX_KINDS)[number];
+export interface FxVoice {
+  out: Tone.ToneAudioNode;
+  triggerFx: (kind: FxKind, time: number, velocity: number, durationSec: number) => void;
   setParam: (key: string, value: number) => void;
   dispose: () => void;
 }
@@ -257,6 +266,33 @@ function createBassReese(): Voice {
   };
 }
 
+function createAcid303(): LeadVoice {
+  // TB-303 : monophonique, sawtooth, filtre lowpass très résonant, enveloppe de filtre
+  // percussive (le « miaulement » acid). Joue la note la plus grave de l'accord (mono).
+  const synth = new Tone.MonoSynth({
+    oscillator: { type: 'sawtooth' },
+    filter: { type: 'lowpass', rolloff: -24 },
+    filterEnvelope: { attack: 0.005, decay: 0.2, sustain: 0.1, release: 0.2, baseFrequency: 300, octaves: 3 },
+    envelope: { attack: 0.005, decay: 0.2, sustain: 0.2, release: 0.1 },
+  } as ConstructorParameters<typeof Tone.MonoSynth>[0]);
+  const filter = new Tone.Filter(8000, 'lowpass');
+  synth.connect(filter);
+  return {
+    out: filter,
+    triggerChord: (notes, time, vel, duration = '16n') => {
+      if (notes.length === 0) return;
+      synth.triggerAttackRelease(notes[0], duration, time, vel); // mono : 1re note
+    },
+    setParam: (key, v) => {
+      if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(80, 2000, v);
+      if (key === 'reso') synth.filter.Q.value = lerp(1, 18, v);
+      if (key === 'env') synth.filterEnvelope.octaves = lerp(0, 5, v);
+      if (key === 'decay') { synth.filterEnvelope.decay = lerp(0.05, 0.5, v); synth.envelope.decay = lerp(0.05, 0.5, v); }
+    },
+    dispose: () => { synth.dispose(); filter.dispose(); },
+  };
+}
+
 function createSupersaw(): LeadVoice {
   // Supersaw adouci : cutoff plafonné plus bas et résonance réduite par rapport à l'ancien
   // patch (qui montait à 12 kHz / Q 8) — c'est ce qui le rendait strident.
@@ -325,14 +361,93 @@ function createSoft(): LeadVoice {
   };
 }
 
+export function createRumble(): Voice {
+  // Sub sinus distordu : roule entre les kicks (sidechainé côté engine).
+  // L'enveloppe Synth est fixe ; c'est la durée de note (rollSec) qui contrôle la longueur du roulement.
+  const dist = new Tone.Distortion(0.2);
+  const lp = new Tone.Filter(220, 'lowpass').connect(dist);
+  const sub = new Tone.Synth({
+    oscillator: { type: 'sine' },
+    envelope: { attack: 0.005, decay: 0.4, sustain: 0.25, release: 0.3 },
+  }).connect(lp);
+  let baseNote = 'C1';
+  let rollSec = 0.6; // longueur du roulement (durée de la note)
+  return {
+    out: dist,
+    // Le sub tient pendant rollSec — c'est le roulement grave entre deux kicks.
+    trigger: (time, vel) => sub.triggerAttackRelease(baseNote, rollSec, time, vel),
+    setParam: (key, v) => {
+      if (key === 'tune') baseNote = Tone.Frequency(lerp(28, 60, v), 'hz').toNote();
+      if (key === 'decay') rollSec = lerp(0.2, 1.4, v); // longueur du roulement (durée de la note)
+      if (key === 'drive') dist.distortion = v;
+      if (key === 'tone') lp.frequency.value = lerp(80, 600, v);
+    },
+    dispose: () => { sub.dispose(); lp.dispose(); dist.dispose(); },
+  };
+}
+
+export function createPad(): LeadVoice {
+  // Nappe poly tenue, attaque/relâche longs (réutilise l'interface LeadVoice pour triggerChord).
+  const synth = new Tone.PolySynth(Tone.Synth, {
+    oscillator: { type: 'fatsawtooth', count: 2, spread: 30 },
+    envelope: { attack: 0.6, decay: 0.4, sustain: 0.8, release: 1.6 },
+  } as Parameters<typeof Tone.PolySynth.prototype.set>[0]);
+  const filter = new Tone.Filter(1200, 'lowpass');
+  synth.connect(filter);
+  return {
+    out: filter,
+    triggerChord: (notes, time, vel, duration = '1m') => synth.triggerAttackRelease(notes, duration, time, vel * 0.7),
+    setParam: (key, v) => {
+      if (key === 'cutoff') filter.frequency.value = lerp(300, 6000, v);
+      if (key === 'attack') synth.set({ envelope: { attack: lerp(0.1, 1.5, v) } });
+      if (key === 'release') synth.set({ envelope: { release: lerp(0.3, 3, v) } });
+      if (key === 'shimmer') synth.set({ oscillator: { type: 'fatsawtooth', spread: lerp(10, 70, v) } });
+    },
+    dispose: () => { synth.dispose(); filter.dispose(); },
+  };
+}
+
+export function createFx(): FxVoice {
+  // Bruit filtré balayé + boom pour l'impact. Le balayage suit la durée du clip.
+  const out = new Tone.Gain(1);
+  const amp = new Tone.Gain(0).connect(out);
+  const filter = new Tone.Filter(800, 'bandpass').connect(amp);
+  const noise = new Tone.Noise('white').start().connect(filter);
+  const boom = new Tone.MembraneSynth({ octaves: 6, pitchDecay: 0.1 }).connect(out);
+  let sweep = 0.6, tone = 0.5;
+  return {
+    out,
+    triggerFx: (kind, time, vel, durationSec) => {
+      const g = amp.gain, f = filter.frequency;
+      const dur = kind === 'impact' ? 0.4 : Math.max(0.2, durationSec);
+      g.cancelScheduledValues(time);
+      f.cancelScheduledValues(time);
+      if (kind === 'riser') {
+        g.setValueAtTime(0.0001, time); g.linearRampToValueAtTime(vel * 0.6, time + dur); g.linearRampToValueAtTime(0, time + dur + 0.05);
+        f.setValueAtTime(lerp(200, 800, tone), time); f.exponentialRampToValueAtTime(lerp(2000, 8000, sweep), time + dur);
+      } else if (kind === 'downlifter') {
+        g.setValueAtTime(vel * 0.6, time); g.linearRampToValueAtTime(0, time + dur);
+        f.setValueAtTime(lerp(4000, 10000, sweep), time); f.exponentialRampToValueAtTime(300, time + dur);
+      } else {
+        g.setValueAtTime(vel, time); g.exponentialRampToValueAtTime(0.0001, time + dur);
+        boom.triggerAttackRelease(50, 0.3, time, vel);
+      }
+    },
+    setParam: (key, v) => {
+      if (key === 'sweep') sweep = v;
+      if (key === 'tone') tone = v;
+      /* decay/drive réservés (réglage fin SP3) */
+    },
+    dispose: () => { noise.dispose(); filter.dispose(); amp.dispose(); boom.dispose(); out.dispose(); },
+  };
+}
+
 export function createLeadVoice(voiceType: LeadVoiceType): LeadVoice {
   switch (voiceType) {
-    case 'fmPiano':
-      return createFmPiano();
-    case 'soft':
-      return createSoft();
+    case 'fmPiano': return createFmPiano();
+    case 'soft': return createSoft();
+    case 'acid303': return createAcid303();
     case 'supersaw':
-    default:
-      return createSupersaw();
+    default: return createSupersaw();
   }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack, LeadTrackSchema, makeEmptyLead, LEAD_PARAM_KEYS, trackVoiceType, trackParamKeys } from './schema';
+import { PatternSchema, TrackSchema, SYNTH_PARAM_KEYS, makeEmptyTrack, LeadTrackSchema, makeEmptyLead, LEAD_PARAM_KEYS, trackVoiceType, trackParamKeys, LEAD_VOICE_TYPES } from './schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validTrack = (role: 'kick' | 'clap' | 'hat' | 'bass') => ({
@@ -144,6 +144,13 @@ describe('Pattern.lead', () => {
   it('rejette un lead dont notes.length ≠ numSteps', () => {
     const p = { ...INITIAL_PATTERN, lead: makeEmptyLead(32) }; // pattern 16 pas
     expect(PatternSchema.safeParse(p).success).toBe(false);
+  });
+});
+
+describe('timbre acid303', () => {
+  it('acid303 est un type de lead avec ses 4 clés de params', () => {
+    expect(LEAD_VOICE_TYPES).toContain('acid303');
+    expect(LEAD_PARAM_KEYS.acid303).toEqual(['cutoff', 'reso', 'env', 'decay']);
   });
 });
 

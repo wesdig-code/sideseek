@@ -2,7 +2,7 @@ import React from 'react';
 import { useSongStore } from './song-store';
 import type { LaneRef } from './song-store';
 import { Clip } from './Clip';
-import { leadClipHeights } from './clip-wave';
+import { leadClipHeights, auxClipHeights } from './clip-wave';
 import { LANES } from './lanes';
 import { BAR_W, ROW_H } from './constants';
 
@@ -22,20 +22,10 @@ function startClipDrag(lane: LaneRef, index: number, startBar: number, e: React.
   window.addEventListener('mouseup', onUp);
 }
 
-// Une piste posée sur la timeline : lignes de mesure + surbrillance loop + clips.
-export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
-  const { ref, color } = meta;
-  const bars = useSongStore((s) => s.song.lengthBars);
-  const loop = useSongStore((s) => s.song.loop);
-  const lanes = useSongStore((s) => s.song.lanes);
-  const lead = useSongStore((s) => s.song.lead);
-  const selected = useSongStore((s) => s.selectedClip);
-  const selectClip = useSongStore((s) => s.selectClip);
-
-  const center = ref === 3 || ref === 'lead';
-
+// Grille de mesures + surbrillance loop, commune à toutes les branches.
+function LaneGrid({ bars, loop }: { bars: number; loop: { start: number; end: number } | null }) {
   return (
-    <div className="relative border-b border-edge" style={{ height: ROW_H }}>
+    <>
       {Array.from({ length: bars }).map((_, b) => (
         <div
           key={b}
@@ -49,6 +39,58 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
           style={{ left: loop.start * BAR_W, width: (loop.end - loop.start) * BAR_W }}
         ></div>
       )}
+    </>
+  );
+}
+
+// Une piste posée sur la timeline : lignes de mesure + surbrillance loop + clips.
+export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
+  const { ref, color } = meta;
+  const bars = useSongStore((s) => s.song.lengthBars);
+  const loop = useSongStore((s) => s.song.loop);
+  const lanes = useSongStore((s) => s.song.lanes);
+  const lead = useSongStore((s) => s.song.lead);
+  const aux = useSongStore((s) => s.song.aux);
+  const selected = useSongStore((s) => s.selectedClip);
+  const selectClip = useSongStore((s) => s.selectClip);
+  const addDefaultClip = useSongStore((s) => s.addDefaultClip);
+
+  const isAux = typeof ref === 'object';
+
+  // Double-clic sur zone vide d'une lane aux → clip par défaut à la mesure cliquée.
+  const onDoubleClick = (e: React.MouseEvent) => {
+    if (!isAux) return; // drums/lead via « Envoyer la boucle »
+    const rect = e.currentTarget.getBoundingClientRect();
+    const bar = Math.floor((e.clientX - rect.left) / BAR_W);
+    addDefaultClip(ref, bar); // ref narrowed to { aux } by isAux guard
+  };
+
+  if (isAux) {
+    const lane = aux[ref.aux];
+    return (
+      <div className="relative border-b border-edge" style={{ height: ROW_H }} onDoubleClick={onDoubleClick}>
+        <LaneGrid bars={bars} loop={loop} />
+        {lane.clips.map((c, i) => (
+          <Clip
+            key={i}
+            clip={c}
+            color={color}
+            center={lane.kind !== 'rumble'}
+            label={`${c.lengthBars}m`}
+            heights={auxClipHeights(lane.kind, c as { lengthBars: number; steps?: boolean[]; velocities?: number[] })}
+            selected={!!selected && typeof selected.lane === 'object' && selected.lane.aux === ref.aux && selected.index === i}
+            onMouseDown={(e) => { selectClip(ref, i); startClipDrag(ref, i, c.startBar, e); }}
+          />
+        ))}
+      </div>
+    );
+  }
+
+  const center = ref === 3 || ref === 'lead';
+
+  return (
+    <div className="relative border-b border-edge" style={{ height: ROW_H }} onDoubleClick={onDoubleClick}>
+      <LaneGrid bars={bars} loop={loop} />
       {ref === 'lead'
         ? (lead?.clips ?? []).map((c, i) => (
             <Clip
@@ -65,7 +107,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
               }}
             />
           ))
-        : lanes[ref].clips.map((c, i) => (
+        : typeof ref === 'number' ? lanes[ref].clips.map((c, i) => (
             <Clip
               key={i}
               clip={c}
@@ -78,7 +120,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
                 startClipDrag(ref, i, c.startBar, e);
               }}
             />
-          ))}
+          )) : null}
     </div>
   );
 }

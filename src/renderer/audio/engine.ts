@@ -1,9 +1,9 @@
 import * as Tone from 'tone';
 import type { Pattern, LeadVoiceType } from '../../shared/schema';
 import { ROLES, trackVoiceType } from '../../shared/schema';
-import { createVoice, createLeadVoice, type Voice, type LeadVoice } from './voices';
-import { stepEvents, leadEventsAt, songStepEvents, songLeadEventAt } from './scheduling';
-import type { Song } from '../../shared/song-schema';
+import { createVoice, createLeadVoice, createRumble, createPad, createFx, type Voice, type LeadVoice, type FxVoice } from './voices';
+import { stepEvents, leadEventsAt, songStepEvents, songLeadEventAt, songAuxStepEvents, songAuxClipStart } from './scheduling';
+import type { Song, AuxLane, AuxKind } from '../../shared/song-schema';
 
 export class AudioEngine {
   private voices: Voice[] = [];
@@ -30,6 +30,11 @@ export class AudioEngine {
   private song: Song | null = null;
   /** État solo transient (par index de piste). Hors Pattern : non persisté, géré côté mixer. */
   private soloed: boolean[] = [false, false, false, false, false];
+  private auxVoices: (Voice | LeadVoice | FxVoice)[] = [];
+  private auxFilters: Tone.Filter[] = [];
+  private auxGains: Tone.Gain[] = [];
+  private auxSendReverb: Tone.Gain[] = [];
+  private auxSendDelay: Tone.Gain[] = [];
   private onStep?: (i: number) => void;
   private built = false;
 
@@ -51,6 +56,11 @@ export class AudioEngine {
     this.soloed = soloed;
     if (this.built && this.pattern) this.applyTrackGains(this.pattern);
   }
+
+  private makeAuxVoice(kind: AuxKind): Voice | LeadVoice | FxVoice {
+    return kind === 'rumble' ? createRumble() : kind === 'pad' ? createPad() : createFx();
+  }
+  auxVoiceCount() { return this.auxVoices.length; }
 
   /** Gain effectif d'une piste : 0 si mutée ou écartée par un solo, sinon son level. */
   private applyTrackGains(pattern: Pattern) {
@@ -347,6 +357,35 @@ export class AudioEngine {
       this.leadGain.gain.value = l.muted ? 0 : l.level;
     }
 
+    // Voix aux : créées une fois par index (le kind d'une lane aux est fixe dans le morceau),
+    // puis on réapplique le sound-design à chaque apply. Routage : rumble sidechainé (duck) ;
+    // pad/fx → master direct ; sends reverb/delay en parallèle (comme les pistes drum).
+    song.aux.forEach((lane: AuxLane, i) => {
+      if (!this.auxVoices[i]) {
+        const voice = this.makeAuxVoice(lane.kind);
+        const filter = new Tone.Filter(20000, 'lowpass');
+        const gain = new Tone.Gain(lane.level);
+        voice.out.connect(filter);
+        filter.connect(gain);
+        gain.connect(lane.kind === 'rumble' ? this.duck : this.master);
+        const sr = new Tone.Gain(0).connect(this.reverb);
+        const sd = new Tone.Gain(0).connect(this.delay);
+        gain.connect(sr); gain.connect(sd);
+        this.auxVoices[i] = voice;
+        this.auxFilters[i] = filter;
+        this.auxGains[i] = gain;
+        this.auxSendReverb[i] = sr;
+        this.auxSendDelay[i] = sd;
+      }
+      Object.entries(lane.synthParams).forEach(([k, v]) => this.auxVoices[i].setParam(k, v));
+      this.auxSendReverb[i].gain.value = lane.sends.reverb;
+      this.auxSendDelay[i].gain.value = lane.sends.delay;
+      const f = this.auxFilters[i];
+      if (lane.filter.type === 'off') f.frequency.value = 20000;
+      else { f.type = lane.filter.type === 'hp' ? 'highpass' : 'lowpass'; f.frequency.value = lane.filter.cutoff; f.Q.value = lane.filter.resonance * 12; }
+      this.auxGains[i].gain.value = lane.muted ? 0 : lane.level;
+    });
+
     // Bus FX + master (identique au mode sandbox).
     this.reverb.wet.value = song.master.reverbBus.mix;
     this.delay.feedback.value = song.master.delayBus.feedback;
@@ -377,6 +416,18 @@ export class AudioEngine {
           }
           const leadEv = songLeadEventAt(s, absStep);
           if (leadEv) this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity);
+          // Lanes aux : rumble (step), pad (accord tenu au début de clip), fx (one-shot).
+          for (const e of songAuxStepEvents(s, absStep)) {
+            (this.auxVoices[e.auxIndex] as Voice).trigger(time, e.velocity);
+          }
+          s.aux.forEach((lane, ai) => {
+            if (lane.kind === 'rumble') return;
+            const start = songAuxClipStart(s, ai, absStep);
+            if (!start) return;
+            const durSec = Tone.Time('16n').toSeconds() * start.lengthSteps;
+            if (start.kind === 'pad') (this.auxVoices[ai] as LeadVoice).triggerChord(start.notes, time, 0.7, durSec);
+            else (this.auxVoices[ai] as FxVoice).triggerFx(start.fxKind, time, 0.85, durSec);
+          });
           this.onStep?.(absStep);
         },
         indices,
@@ -408,6 +459,11 @@ export class AudioEngine {
     this.leadGain?.dispose();
     this.leadSendReverb?.dispose();
     this.leadSendDelay?.dispose();
+    this.auxVoices.forEach((v) => v.dispose());
+    this.auxFilters.forEach((f) => f.dispose());
+    this.auxGains.forEach((g) => g.dispose());
+    this.auxSendReverb.forEach((g) => g.dispose());
+    this.auxSendDelay.forEach((g) => g.dispose());
     this.reverb?.dispose();
     this.delay?.dispose();
     this.duck?.dispose();

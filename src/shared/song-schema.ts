@@ -4,7 +4,7 @@ import {
   trackParamKeys, trackVoiceType, validateSynthParamKeys, LEAD_PARAM_KEYS, TRACK_VOICE_TYPES,
   MasterSchema,
 } from './schema';
-import { parsePitch } from './scales';
+import { parsePitch, minorTriad } from './scales';
 import type { Pattern } from './schema';
 
 const stepsForBars = (bars: number) => bars * STEPS_PER_BAR;
@@ -38,6 +38,61 @@ export const LeadClipSchema = z
         if (!parsePitch(pitch)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `hauteur invalide : "${pitch}"` });
   });
 
+// --- Lanes auxiliaires (arrangement-only) : rumble / pad / fx ---
+
+export const PadClipSchema = z
+  .object({
+    startBar: z.number().int().min(0),
+    lengthBars: z.number().int().min(1),
+    chord: z.array(z.string()),
+  })
+  .superRefine((c, ctx) => {
+    for (const p of c.chord)
+      if (!parsePitch(p)) ctx.addIssue({ code: z.ZodIssueCode.custom, message: `hauteur invalide : "${p}"` });
+  });
+
+export const FX_KINDS = ['riser', 'impact', 'downlifter'] as const;
+export const FxClipSchema = z.object({
+  startBar: z.number().int().min(0),
+  lengthBars: z.number().int().min(1),
+  fxKind: z.enum(FX_KINDS),
+});
+
+export const AUX_KINDS = ['rumble', 'pad', 'fx'] as const;
+export type AuxKind = (typeof AUX_KINDS)[number];
+
+export const AUX_PARAM_KEYS = {
+  rumble: ['tune', 'decay', 'drive', 'tone'],
+  pad: ['cutoff', 'attack', 'release', 'shimmer'],
+  fx: ['sweep', 'tone', 'decay', 'drive'],
+} as const satisfies Record<AuxKind, readonly string[]>;
+
+const auxBase = {
+  synthParams: z.record(z.string(), z.number().min(0).max(1)),
+  level: z.number().min(0).max(1),
+  muted: z.boolean().default(false),
+  filter: z.object({
+    type: z.enum(['lp', 'hp', 'off']),
+    cutoff: z.number().min(20).max(20000),
+    resonance: z.number().min(0).max(1),
+  }),
+  sends: z.object({ reverb: z.number().min(0).max(1), delay: z.number().min(0).max(1) }),
+};
+
+export const AuxLaneSchema = z
+  .discriminatedUnion('kind', [
+    z.object({ kind: z.literal('rumble'), ...auxBase, clips: z.array(ClipSchema) }),
+    z.object({ kind: z.literal('pad'), ...auxBase, clips: z.array(PadClipSchema) }),
+    z.object({ kind: z.literal('fx'), ...auxBase, clips: z.array(FxClipSchema) }),
+  ])
+  .superRefine((l, ctx) => validateSynthParamKeys(ctx, l.synthParams, AUX_PARAM_KEYS[l.kind], l.kind));
+
+export type RumbleClip = Clip;
+export type PadClip = z.infer<typeof PadClipSchema>;
+export type FxClip = z.infer<typeof FxClipSchema>;
+export type AuxClip = RumbleClip | PadClip | FxClip;
+export type AuxLane = z.infer<typeof AuxLaneSchema>;
+
 // Étend DrumVoiceSchema (et non TrackSchema) : steps/velocities appartiennent aux clips ici, pas à la lane.
 export const LaneSchema = DrumVoiceSchema.extend({ clips: z.array(ClipSchema) }).superRefine((l, ctx) => {
   if (l.voiceType != null && !(TRACK_VOICE_TYPES[l.role] as readonly string[]).includes(l.voiceType))
@@ -59,6 +114,7 @@ export const SongSchema = z
     master: MasterSchema,
     lanes: z.tuple([LaneSchema, LaneSchema, LaneSchema, LaneSchema]),
     lead: LeadLaneSchema.nullable().default(null),
+    aux: z.array(AuxLaneSchema).default([]),
   })
   .superRefine((s, ctx) => {
     if (s.lanes.map((l) => l.role).join(',') !== ROLES.join(','))
@@ -69,6 +125,8 @@ export const SongSchema = z
     };
     s.lanes.forEach((lane, li) => lane.clips.forEach((c, ci) => checkClip(c.startBar, c.lengthBars, ['lanes', li, 'clips', ci])));
     s.lead?.clips.forEach((c, ci) => checkClip(c.startBar, c.lengthBars, ['lead', 'clips', ci]));
+    s.aux.forEach((lane, li) =>
+      lane.clips.forEach((c, ci) => checkClip(c.startBar, c.lengthBars, ['aux', li, 'clips', ci])));
     if (s.loop) {
       if (s.loop.end <= s.loop.start) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['loop'], message: 'loop.end doit être > loop.start' });
       if (s.loop.end > s.lengthBars) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['loop'], message: 'loop hors des limites' });
@@ -91,6 +149,16 @@ export function makeEmptySong(numBars = 32, subGenre = 'hard-techno'): Song {
     sends: { reverb: 0, delay: 0 },
     clips: [],
   });
+  const auxLane = (kind: AuxKind): AuxLane => ({
+    kind,
+    synthParams: Object.fromEntries(AUX_PARAM_KEYS[kind].map((k) => [k, 0.5])),
+    level: kind === 'fx' ? 0.5 : 0.6, // fx un peu plus discret que les aux tonales/rythmiques
+    muted: false,
+    filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
+    sends: { reverb: kind === 'rumble' ? 0 : 0.3, delay: 0 }, // rumble à sec (sidechainé) ; pad/fx avec un peu de reverb
+    clips: [],
+  // cast : un builder générique ne peut pas se narrower sur la branche d'union ; l'objet est structurellement valide par construction
+  }) as AuxLane;
   return {
     bpm: 150,
     swing: 0.26,
@@ -105,6 +173,7 @@ export function makeEmptySong(numBars = 32, subGenre = 'hard-techno'): Song {
       level: 0.78,
     },
     lanes: [drumLane('kick'), drumLane('clap'), drumLane('hat'), drumLane('bass')],
+    aux: [auxLane('rumble'), auxLane('pad'), auxLane('fx')],
     lead: {
       key: { root: 'C', scale: 'minor' },
       voiceType: 'supersaw',
@@ -117,6 +186,18 @@ export function makeEmptySong(numBars = 32, subGenre = 'hard-techno'): Song {
       clips: [],
     },
   };
+}
+
+export function makeDefaultAuxClip(kind: AuxKind, atBar: number, song: Song): AuxClip {
+  if (kind === 'rumble') {
+    const n = STEPS_PER_BAR;
+    return { startBar: atBar, lengthBars: 1, steps: Array.from({ length: n }, (_, i) => i % 4 === 0), velocities: Array(n).fill(0.8) };
+  }
+  if (kind === 'pad') {
+    const root = song.lead?.key.root ?? 'C';
+    return { startBar: atBar, lengthBars: 1, chord: minorTriad(root) };
+  }
+  return { startBar: atBar, lengthBars: 2, fxKind: 'riser' };
 }
 
 // Convertit le pattern courant en clips (un par voix), posés à `atBar`.

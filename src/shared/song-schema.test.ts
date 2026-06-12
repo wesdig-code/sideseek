@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SongSchema, ClipSchema, makeEmptySong, clipFromPattern } from './song-schema';
+import { SongSchema, ClipSchema, makeEmptySong, clipFromPattern, AuxLaneSchema, AUX_PARAM_KEYS, makeDefaultAuxClip, type PadClip } from './song-schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validClip = { startBar: 0, lengthBars: 1, steps: Array(16).fill(false), velocities: Array(16).fill(0.8) };
@@ -37,6 +37,55 @@ describe('SongSchema', () => {
     const song = makeEmptySong(8, 'hard-techno');
     song.loop = { start: 4, end: 4 };
     expect(SongSchema.safeParse(song).success).toBe(false);
+  });
+});
+
+const auxBaseValues = (kind: 'rumble' | 'pad' | 'fx') => ({
+  kind,
+  synthParams: Object.fromEntries(AUX_PARAM_KEYS[kind].map((k) => [k, 0.5])),
+  level: 0.6, muted: false,
+  filter: { type: 'off' as const, cutoff: 1000, resonance: 0.2 },
+  sends: { reverb: 0.2, delay: 0 },
+  clips: [],
+});
+
+describe('AuxLaneSchema', () => {
+  it('valide une lane rumble avec ses clés de params exactes', () => {
+    expect(AuxLaneSchema.safeParse(auxBaseValues('rumble')).success).toBe(true);
+  });
+  it('rejette une clé de param étrangère au kind', () => {
+    const bad = { ...auxBaseValues('pad'), synthParams: { ...auxBaseValues('pad').synthParams, tune: 0.5 } };
+    expect(AuxLaneSchema.safeParse(bad).success).toBe(false);
+  });
+  it('rejette un fxKind inconnu dans un clip fx', () => {
+    const bad = { ...auxBaseValues('fx'), clips: [{ startBar: 0, lengthBars: 2, fxKind: 'nope' }] };
+    expect(AuxLaneSchema.safeParse(bad).success).toBe(false);
+  });
+  it('valide un clip pad avec un accord de hauteurs valides', () => {
+    const ok = { ...auxBaseValues('pad'), clips: [{ startBar: 0, lengthBars: 1, chord: ['C3', 'D#3', 'G3'] }] };
+    expect(AuxLaneSchema.safeParse(ok).success).toBe(true);
+  });
+});
+
+describe('Song.aux', () => {
+  it('makeEmptySong crée 3 lanes aux (rumble, pad, fx)', () => {
+    const s = makeEmptySong();
+    expect(s.aux.map((l) => l.kind)).toEqual(['rumble', 'pad', 'fx']);
+  });
+  it('rétro-compat : un song sans aux est valide et reçoit aux: []', () => {
+    const s = makeEmptySong();
+    const { aux: _drop, ...withoutAux } = s as Record<string, unknown>;
+    const parsed = SongSchema.parse(withoutAux);
+    expect(parsed.aux).toEqual([]);
+  });
+  it('makeDefaultAuxClip(fx) → riser de 2 mesures', () => {
+    const clip = makeDefaultAuxClip('fx', 4, makeEmptySong());
+    expect(clip).toMatchObject({ startBar: 4, lengthBars: 2, fxKind: 'riser' });
+  });
+  it('makeDefaultAuxClip(pad) → accord mineur sur la racine du lead', () => {
+    const song = makeEmptySong(); // lead key root = C
+    const clip = makeDefaultAuxClip('pad', 0, song) as PadClip;
+    expect(clip.chord).toEqual(['C3', 'D#3', 'G3']);
   });
 });
 

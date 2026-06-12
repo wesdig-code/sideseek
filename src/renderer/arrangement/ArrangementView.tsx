@@ -44,7 +44,7 @@ function ArrangeZone() {
         </div>
         {/* pistes */}
         {LANES.map((meta, i) => (
-          <React.Fragment key={String(meta.ref)}>
+          <React.Fragment key={meta.name}>
             <TrackHeader meta={meta} idx={i} />
             <Lane meta={meta} />
           </React.Fragment>

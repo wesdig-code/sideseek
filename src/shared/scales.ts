@@ -34,6 +34,15 @@ export function isInScale(pitch: string, key: { root: RootName; scale: ScaleName
   return SCALES[key.scale].includes(interval);
 }
 
+/** Triade mineure (fond., tierce mineure +3, quinte +7) à partir d'une racine, octave par défaut 3. */
+export function minorTriad(root: RootName, octave = 3): string[] {
+  const rootPc = ROOT_NAMES.indexOf(root); // index = pitch class
+  return [0, 3, 7].map((iv) => {
+    const abs = rootPc + iv;
+    return `${ROOT_NAMES[abs % 12]}${octave + Math.floor(abs / 12)}`;
+  });
+}
+
 /** Hauteurs (graves → aigus) de C{low} à B{high} inclus. */
 export function pitchRange(lowOctave: number, highOctave: number): string[] {
   const out: string[] = [];
