@@ -1,0 +1,40 @@
+name: CI
+
+# Valide le projet : typecheck, tests unitaires (Vitest) et build (electron-vite).
+# Tourne sur ubuntu-latest avec un node standard (pas de contrainte UNC/WSL ici,
+# contrairement au poste de dev — cf. CLAUDE.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Annule les runs précédents encore en cours sur la même ref (évite les files d'attente).
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Tests (Vitest)
+        run: npm test
+
+      - name: Build (electron-vite)
+        run: npm run build
