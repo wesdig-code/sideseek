@@ -127,6 +127,7 @@ describe('drawClip (crayon)', () => {
     expect(clip.startBar).toBe(2);
     expect(clip.lengthBars).toBe(2);
     expect(clip.steps.every((s) => s === false)).toBe(true);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
   });
   it('dessine un clip pad (accord) sur une lane aux', () => {
     useSongStore.getState().drawClip({ aux: 1 }, 0, 4);
@@ -153,6 +154,7 @@ describe('splitClip (ciseaux)', () => {
     expect(clips.map((c) => [c.startBar, c.lengthBars])).toEqual([[0, 1], [1, 1]]);
     expect(clips[0].steps).toHaveLength(16);
     expect(clips[1].steps).toHaveLength(16);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
   });
   it('no-op si la coupe n\'est pas strictement à l\'intérieur', () => {
     const s = useSongStore.getState();

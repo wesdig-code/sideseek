@@ -24,8 +24,8 @@ function ToolBtn({ children, active, disabled, title, onClick }: {
   );
 }
 
-// Barre d'outils de l'arrangement : envoi de la boucle courante, outils (sélection active,
-// les autres en SP3), magnétisme/zoom visuels, chip de région bouclée, longueur du projet.
+// Barre d'outils de l'arrangement : envoi de la boucle, outils (sélection/crayon/ciseaux/main),
+// snap configurable (1/2/4 mes.), chip de région bouclée, longueur du projet, zoom.
 export function ArrangeToolbar() {
   const loop = useSongStore((s) => s.song.loop);
   const lengthBars = useSongStore((s) => s.song.lengthBars);

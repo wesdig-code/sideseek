@@ -121,6 +121,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
       e.preventDefault();
       e.stopPropagation();
       const clipRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      // Couper snappe toujours à la mesure (indépendant du snap d'édition), comme la région loop.
       const atBar = Math.round(c.startBar + (e.clientX - clipRect.left) / currentBarW());
       useSongStore.getState().splitClip(ref, i, atBar);
       return;
@@ -132,10 +133,10 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const onLaneMouseDown = (e: React.MouseEvent) => {
     if (tool !== 'draw' || e.target !== e.currentTarget) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    const snap = useUiStore.getState().snapBars;
     const startBarRaw = (e.clientX - rect.left) / currentBarW();
     const onUp = (ev: MouseEvent) => {
       window.removeEventListener('mouseup', onUp);
+      const snap = useUiStore.getState().snapBars;
       const endBarRaw = (ev.clientX - rect.left) / currentBarW();
       const a = Math.min(startBarRaw, endBarRaw);
       const b = Math.max(startBarRaw, endBarRaw);
