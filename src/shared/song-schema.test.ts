@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SongSchema, ClipSchema, makeEmptySong, clipFromPattern, AuxLaneSchema, AUX_PARAM_KEYS, makeDefaultAuxClip, type PadClip } from './song-schema';
+import { SongSchema, ClipSchema, makeEmptySong, clipFromPattern, AuxLaneSchema, AUX_PARAM_KEYS, makeDefaultAuxClip, type PadClip, makeEmptyDrumClip, makeEmptyLeadClip, makeAuxClip } from './song-schema';
 import { INITIAL_PATTERN } from '../renderer/store/initial-pattern';
 
 const validClip = { startBar: 0, lengthBars: 1, steps: Array(16).fill(false), velocities: Array(16).fill(0.8) };
@@ -89,6 +89,36 @@ describe('Song.aux', () => {
     const song = makeEmptySong(); // lead key root = C
     const clip = makeDefaultAuxClip('pad', 0, song) as PadClip;
     expect(clip.chord).toEqual(['C3', 'D#3', 'G3']);
+  });
+});
+
+describe('fabriques de clips (SP3a)', () => {
+  it('makeEmptyDrumClip : steps/velocities de longueur len*16, tous éteints', () => {
+    const c = makeEmptyDrumClip(3, 2);
+    expect(c.startBar).toBe(3);
+    expect(c.lengthBars).toBe(2);
+    expect(c.steps).toHaveLength(32);
+    expect(c.steps.every((s) => s === false)).toBe(true);
+    expect(c.velocities).toHaveLength(32);
+  });
+  it('makeEmptyLeadClip : notes vides de longueur len*16', () => {
+    const c = makeEmptyLeadClip(0, 1);
+    expect(c.notes).toHaveLength(16);
+    expect(c.notes.every((n) => n.length === 0)).toBe(true);
+    expect(c.velocities).toHaveLength(16);
+  });
+  it('makeAuxClip rumble : steps vides de len*16', () => {
+    const c = makeAuxClip('rumble', 0, 2, makeEmptySong()) as { steps: boolean[] };
+    expect(c.steps).toHaveLength(32);
+  });
+  it('makeAuxClip pad : accord mineur sur la racine du lead, longueur donnée', () => {
+    const c = makeAuxClip('pad', 1, 4, makeEmptySong()) as { lengthBars: number; chord: string[] };
+    expect(c.lengthBars).toBe(4);
+    expect(c.chord).toEqual(['C3', 'D#3', 'G3']);
+  });
+  it('makeAuxClip fx : riser de la longueur donnée', () => {
+    const c = makeAuxClip('fx', 0, 3, makeEmptySong()) as { lengthBars: number; fxKind: string };
+    expect(c).toMatchObject({ lengthBars: 3, fxKind: 'riser' });
   });
 });
 
