@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSongStore } from './song-store';
+import { useUiStore } from '../store/ui-store';
 import { ACID } from '../theme';
 import { LANES } from './lanes';
 import { Ruler } from './Ruler';
@@ -18,9 +19,27 @@ function ArrangeZone() {
   const playheadBar = useSongStore((s) => s.playheadBar);
   const barW = useBarW();
   const tlW = barW * lengthBars;
+  const tool = useUiStore((s) => s.tool);
+
+  const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (tool !== 'hand') return;
+    const el = e.currentTarget;
+    const startX = e.clientX;
+    const startScroll = el.scrollLeft;
+    const onMove = (ev: MouseEvent) => { el.scrollLeft = startScroll - (ev.clientX - startX); };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
 
   return (
-    <div className="flex-1 min-h-0 overflow-auto relative bg-deep dotgrid">
+    <div
+      className={'flex-1 min-h-0 overflow-auto relative bg-deep dotgrid' + (tool === 'hand' ? ' cursor-grab' : '')}
+      onMouseDown={onMouseDown}
+    >
       <div
         style={{
           display: 'grid',
