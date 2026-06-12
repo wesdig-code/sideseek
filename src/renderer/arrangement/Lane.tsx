@@ -1,25 +1,33 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useSongStore } from './song-store';
-import type { LaneRef } from './song-store';
 import { Clip } from './Clip';
 import { leadClipHeights, auxClipHeights } from './clip-wave';
 import { LANES } from './lanes';
 import { BAR_W, ROW_H } from './constants';
 
-// Démarre un drag horizontal de clip : commit du nouveau startBar au mouseup (snap + anti-overlap dans le store).
-function startClipDrag(lane: LaneRef, index: number, startBar: number, e: React.MouseEvent) {
-  const startX = e.clientX;
-  const onMove = (_ev: MouseEvent) => {
-    /* aperçu visuel non requis en SP1 ; le déplacement est commité au relâchement */
-  };
-  const onUp = (ev: MouseEvent) => {
-    const deltaBars = Math.round((ev.clientX - startX) / BAR_W);
-    if (deltaBars !== 0) useSongStore.getState().moveClip(lane, index, startBar + deltaBars);
-    window.removeEventListener('mousemove', onMove);
-    window.removeEventListener('mouseup', onUp);
-  };
-  window.addEventListener('mousemove', onMove);
-  window.addEventListener('mouseup', onUp);
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+type DragKind = 'move' | 'resize-l' | 'resize-r';
+interface Drag {
+  kind: DragKind;
+  index: number;
+  origStart: number;
+  origLen: number;
+  deltaBars: number;
+}
+
+// Géométrie live (snappée à la mesure) d'un clip en cours de manipulation.
+function liveGeom(d: Drag, songLen: number): { startBar: number; lengthBars: number } {
+  if (d.kind === 'move') {
+    return { startBar: clamp(d.origStart + d.deltaBars, 0, songLen - d.origLen), lengthBars: d.origLen };
+  }
+  if (d.kind === 'resize-r') {
+    return { startBar: d.origStart, lengthBars: clamp(d.origLen + d.deltaBars, 1, songLen - d.origStart) };
+  }
+  // resize-l : le bord droit reste fixe, on bouge le bord gauche.
+  const right = d.origStart + d.origLen;
+  const start = clamp(d.origStart + d.deltaBars, 0, right - 1);
+  return { startBar: start, lengthBars: right - start };
 }
 
 // Grille de mesures + surbrillance loop, commune à toutes les branches.
@@ -55,7 +63,41 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const selectClip = useSongStore((s) => s.selectClip);
   const addDefaultClip = useSongStore((s) => s.addDefaultClip);
 
+  const [drag, setDrag] = useState<Drag | null>(null);
   const isAux = typeof ref === 'object';
+
+  // Démarre une manipulation (déplacement OU resize) : aperçu live qui suit la souris (snap mesure),
+  // commit au relâchement via le store (clamp + anti-chevauchement). (#17 resize, #18 drag temps réel)
+  const begin = (kind: DragKind, index: number, origStart: number, origLen: number, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    selectClip(ref, index);
+    const startX = e.clientX;
+    setDrag({ kind, index, origStart, origLen, deltaBars: 0 });
+    const onMove = (ev: MouseEvent) => {
+      const deltaBars = Math.round((ev.clientX - startX) / BAR_W);
+      setDrag((prev) => (prev && prev.deltaBars !== deltaBars ? { ...prev, deltaBars } : prev));
+    };
+    const onUp = (ev: MouseEvent) => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      const deltaBars = Math.round((ev.clientX - startX) / BAR_W);
+      const songLen = useSongStore.getState().song.lengthBars;
+      const g = liveGeom({ kind, index, origStart, origLen, deltaBars }, songLen);
+      if (kind === 'move') {
+        if (g.startBar !== origStart) useSongStore.getState().moveClip(ref, index, g.startBar);
+      } else if (g.startBar !== origStart || g.lengthBars !== origLen) {
+        useSongStore.getState().resizeClip(ref, index, g.startBar, g.lengthBars);
+      }
+      setDrag(null);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  };
+
+  // Géométrie d'affichage d'un clip : live si c'est lui qu'on manipule, sinon sa valeur stockée.
+  const geom = (index: number, c: { startBar: number; lengthBars: number }) =>
+    drag && drag.index === index ? liveGeom(drag, bars) : { startBar: c.startBar, lengthBars: c.lengthBars };
 
   // Double-clic sur zone vide d'une lane aux → clip par défaut à la mesure cliquée.
   const onDoubleClick = (e: React.MouseEvent) => {
@@ -80,13 +122,15 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
         {lane.clips.map((c, i) => (
           <Clip
             key={i}
-            clip={c}
+            clip={{ ...c, ...geom(i, c) }}
             color={color}
             center={lane.kind !== 'rumble'}
-            label={`${c.lengthBars}m`}
+            label={`${geom(i, c).lengthBars}m`}
             heights={auxClipHeights(lane.kind, c as { lengthBars: number; steps?: boolean[]; velocities?: number[] })}
             selected={!!selected && typeof selected.lane === 'object' && selected.lane.aux === ref.aux && selected.index === i}
-            onMouseDown={(e) => { selectClip(ref, i); startClipDrag(ref, i, c.startBar, e); }}
+            dragging={drag?.index === i}
+            onMouseDown={(e) => begin('move', i, c.startBar, c.lengthBars, e)}
+            onResizeStart={(edge, e) => begin(edge === 'l' ? 'resize-l' : 'resize-r', i, c.startBar, c.lengthBars, e)}
           />
         ))}
       </div>
@@ -102,32 +146,32 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
         ? (lead?.clips ?? []).map((c, i) => (
             <Clip
               key={i}
-              clip={c}
+              clip={{ ...c, ...geom(i, c) }}
               color={color}
               center
-              label={`${c.lengthBars}m`}
+              label={`${geom(i, c).lengthBars}m`}
               heights={leadClipHeights(c.notes, c.velocities)}
               selected={selected?.lane === 'lead' && selected.index === i}
-              onMouseDown={(e) => {
-                selectClip('lead', i);
-                startClipDrag('lead', i, c.startBar, e);
-              }}
+              dragging={drag?.index === i}
+              onMouseDown={(e) => begin('move', i, c.startBar, c.lengthBars, e)}
+              onResizeStart={(edge, e) => begin(edge === 'l' ? 'resize-l' : 'resize-r', i, c.startBar, c.lengthBars, e)}
             />
           ))
-        : typeof ref === 'number' ? lanes[ref].clips.map((c, i) => (
-            <Clip
-              key={i}
-              clip={c}
-              color={color}
-              center={center}
-              label={`${c.lengthBars}m`}
-              selected={selected?.lane === ref && selected.index === i}
-              onMouseDown={(e) => {
-                selectClip(ref, i);
-                startClipDrag(ref, i, c.startBar, e);
-              }}
-            />
-          )) : null}
+        : typeof ref === 'number'
+          ? lanes[ref].clips.map((c, i) => (
+              <Clip
+                key={i}
+                clip={{ ...c, ...geom(i, c) }}
+                color={color}
+                center={center}
+                label={`${geom(i, c).lengthBars}m`}
+                selected={selected?.lane === ref && selected.index === i}
+                dragging={drag?.index === i}
+                onMouseDown={(e) => begin('move', i, c.startBar, c.lengthBars, e)}
+                onResizeStart={(edge, e) => begin(edge === 'l' ? 'resize-l' : 'resize-r', i, c.startBar, c.lengthBars, e)}
+              />
+            ))
+          : null}
     </div>
   );
 }

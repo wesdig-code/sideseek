@@ -33,6 +33,41 @@ describe('songStore', () => {
     expect(SongSchema.safeParse(song).success).toBe(true);
   });
 
+  it('resizeClip étend par la droite : contenu préservé, queue complétée de pas vides', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0); // kick clip 1 mesure (16 pas) à la mesure 0
+    st.resizeClip(0, 0, 0, 2); // bord droit → 2 mesures
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.lengthBars).toBe(2);
+    expect(clip.steps).toHaveLength(32);
+    expect(clip.steps.slice(0, 16)).toEqual(INITIAL_PATTERN.tracks[0].steps); // contenu d'origine conservé
+    expect(clip.steps.slice(16)).toEqual(Array(16).fill(false)); // queue vide
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+
+  it('resizeClip par la gauche : contenu ancré à sa position absolue', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 2); // clip à la mesure 2
+    st.resizeClip(0, 0, 1, 2); // bord gauche tiré à la mesure 1 (le bord droit reste à 4)
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.startBar).toBe(1);
+    expect(clip.lengthBars).toBe(2);
+    // les 16 nouveaux pas de tête (mesure 1, hors contenu d'origine) sont vides ;
+    // la 2e moitié (mesure 2) retrouve le contenu d'origine, ancré en absolu.
+    expect(clip.steps.slice(0, 16)).toEqual(Array(16).fill(false));
+    expect(clip.steps.slice(16)).toEqual(INITIAL_PATTERN.tracks[0].steps);
+  });
+
+  it('resizeClip refuse < 1 mesure et le chevauchement', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0); // clip A : mesure 0, 1 mesure
+    st.addClipsFromPattern(INITIAL_PATTERN, 2); // clip B : mesure 2 (2e clip de la lane kick)
+    st.resizeClip(0, 0, 0, 3); // A étendu à 3 mesures → chevaucherait B (mesure 2) → no-op
+    expect(useSongStore.getState().song.lanes[0].clips[0].lengthBars).toBe(1);
+    st.resizeClip(0, 0, 0, 0); // longueur 0 → clampée à 1, donc no-op effectif (déjà 1 mesure)
+    expect(useSongStore.getState().song.lanes[0].clips[0].lengthBars).toBe(1);
+  });
+
   it('moveClip déplace en snappant à la mesure et clampant aux limites', () => {
     useSongStore.getState().addClipsFromPattern(INITIAL_PATTERN, 0);
     useSongStore.getState().moveClip(0, 0, 10);
