@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type AppView = 'sandbox' | 'arrangement';
+export type AppView = 'sandbox' | 'arrangement' | 'mixage';
 export type ArrangeTool = 'select' | 'draw' | 'cut' | 'hand';
 export type SnapBars = 1 | 2 | 4;
 

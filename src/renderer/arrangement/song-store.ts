@@ -44,6 +44,11 @@ interface SongState {
   toggleMute: (lane: LaneRef) => void;
   toggleSolo: (lane: LaneRef) => void;
   setLevel: (lane: LaneRef, v: number) => void;
+  setBpm: (v: number) => void;
+  setLaneSend: (lane: LaneRef, bus: 'reverb' | 'delay', v: number) => void;
+  patchMaster: (patch: Partial<Pick<Song['master'], 'sidechainAmount' | 'sidechainRelease' | 'level'>>) => void;
+  patchReverbBus: (patch: Partial<Song['master']['reverbBus']>) => void;
+  patchDelayBus: (patch: Partial<Song['master']['delayBus']>) => void;
 }
 
 // Clips d'une lane (drum, lead, ou aux), lecture seule.
@@ -372,4 +377,22 @@ export const useSongStore = create<SongState>((set) => ({
         },
       };
     }),
+
+  setBpm: (v) => set((s) => ({ song: { ...s.song, bpm: clamp(Math.round(v), 60, 250) } })),
+
+  setLaneSend: (lane, bus, v) =>
+    set((s) => {
+      const val = clamp(v, 0, 1);
+      if (isAux(lane)) {
+        return { song: { ...s.song, aux: s.song.aux.map((l, i) => (i === lane.aux ? { ...l, sends: { ...l.sends, [bus]: val } } as AuxLane : l)) } };
+      }
+      if (lane === 'lead') {
+        return s.song.lead ? { song: { ...s.song, lead: { ...s.song.lead, sends: { ...s.song.lead.sends, [bus]: val } } } } : {};
+      }
+      return { song: { ...s.song, lanes: s.song.lanes.map((l, i) => (i === lane ? { ...l, sends: { ...l.sends, [bus]: val } } : l)) as Song['lanes'] } };
+    }),
+
+  patchMaster: (patch) => set((s) => ({ song: { ...s.song, master: { ...s.song.master, ...patch } } })),
+  patchReverbBus: (patch) => set((s) => ({ song: { ...s.song, master: { ...s.song.master, reverbBus: { ...s.song.master.reverbBus, ...patch } } } })),
+  patchDelayBus: (patch) => set((s) => ({ song: { ...s.song, master: { ...s.song.master, delayBus: { ...s.song.master.delayBus, ...patch } } } })),
 }));

@@ -1,5 +1,6 @@
 import type { Project, ProjectMeta, Session } from '../../shared/project-schema';
 import type { Pattern } from '../../shared/schema';
+import type { Song } from '../../shared/song-schema';
 
 // Le bridge n'existe que dans le renderer Electron (preload). Hors Electron (revue navigateur),
 // bridge()/sessionBridge() lèvent ; les wrappers sont `async` pour que ce throw synchrone
@@ -18,7 +19,7 @@ const sessionBridge = () => {
 export const listProjects = async (): Promise<ProjectMeta[]> => bridge().list();
 export const openProject = async (id: string): Promise<Project | null> => bridge().open(id);
 export const saveProject = async (
-  p: { name: string; pattern: Pattern; id?: string },
+  p: { name: string; pattern: Pattern; song?: Song | null; id?: string },
 ): Promise<{ ok: true; meta: ProjectMeta } | { error: string }> => bridge().save(p);
 export const deleteProject = async (id: string): Promise<{ ok: true } | { error: string }> => bridge().delete(id);
 export const loadSession = async (): Promise<Session | null> => sessionBridge().load();

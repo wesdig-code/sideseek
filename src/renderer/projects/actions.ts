@@ -43,7 +43,8 @@ export async function saveProject(name?: string): Promise<{ ok: true; meta: Proj
   const finalName = (name ?? currentProject?.name ?? '').trim();
   if (!finalName) return { error: 'Nom de projet requis' };
   const pattern = usePatternStore.getState().pattern;
-  const res = await client.saveProject({ id: name ? undefined : currentProject?.id, name: finalName, pattern });
+  const song = useSongStore.getState().song;
+  const res = await client.saveProject({ id: name ? undefined : currentProject?.id, name: finalName, pattern, song });
   if ('error' in res) return res;
   useProjectStore.getState().setSaved({ id: res.meta.id, name: res.meta.name });
   return res;
