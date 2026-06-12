@@ -14,6 +14,12 @@ export type LaneRef = number | 'lead' | { aux: number };
 
 const isAux = (l: LaneRef): l is { aux: number } => typeof l === 'object' && l !== null;
 
+// Index dans le tableau transient `soloed` : 0-3 drums, 4 lead, 5-7 aux. Doit suivre makeEmptySong.
+export function soloIndex(lane: LaneRef): number {
+  if (isAux(lane)) return 5 + lane.aux;
+  return lane === 'lead' ? 4 : (lane as number);
+}
+
 interface SongState {
   song: Song;
   playheadBar: number;
@@ -43,6 +49,8 @@ interface SongState {
   setLoop: (loop: Song['loop']) => void;
   toggleMute: (lane: LaneRef) => void;
   toggleSolo: (lane: LaneRef) => void;
+  setMute: (lane: LaneRef, on: boolean) => void;
+  setSolo: (lane: LaneRef, on: boolean) => void;
   setLevel: (lane: LaneRef, v: number) => void;
   setBpm: (v: number) => void;
   setLaneSend: (lane: LaneRef, bus: 'reverb' | 'delay', v: number) => void;
@@ -52,7 +60,7 @@ interface SongState {
 }
 
 // Clips d'une lane (drum, lead, ou aux), lecture seule.
-function readClips(song: Song, lane: LaneRef): { startBar: number; lengthBars: number }[] {
+export function readClips(song: Song, lane: LaneRef): { startBar: number; lengthBars: number }[] {
   if (isAux(lane)) return song.aux[lane.aux]?.clips ?? [];
   return lane === 'lead' ? (song.lead?.clips ?? []) : song.lanes[lane as number].clips;
 }
@@ -346,9 +354,37 @@ export const useSongStore = create<SongState>((set) => ({
 
   toggleSolo: (lane) =>
     set((s) => {
-      const idx = isAux(lane) ? 5 + lane.aux : lane === 'lead' ? 4 : (lane as number);
+      const idx = soloIndex(lane);
       if (idx < 0 || idx >= s.soloed.length) return {};
       return { soloed: s.soloed.map((v, i) => (i === idx ? !v : v)) };
+    }),
+
+  setMute: (lane, on) =>
+    set((s) => {
+      if (isAux(lane)) {
+        return {
+          song: {
+            ...s.song,
+            aux: s.song.aux.map((l, i) => (i === lane.aux ? ({ ...l, muted: on } as AuxLane) : l)),
+          },
+        };
+      }
+      if (lane === 'lead') {
+        return s.song.lead ? { song: { ...s.song, lead: { ...s.song.lead, muted: on } } } : {};
+      }
+      return {
+        song: {
+          ...s.song,
+          lanes: s.song.lanes.map((l, i) => (i === lane ? { ...l, muted: on } : l)) as Song['lanes'],
+        },
+      };
+    }),
+
+  setSolo: (lane, on) =>
+    set((s) => {
+      const idx = soloIndex(lane);
+      if (idx < 0 || idx >= s.soloed.length) return {};
+      return { soloed: s.soloed.map((v, i) => (i === idx ? on : v)) };
     }),
 
   setLevel: (lane, v) =>

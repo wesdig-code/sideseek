@@ -61,6 +61,11 @@ export const FxClipSchema = z.object({
 export const AUX_KINDS = ['rumble', 'pad', 'fx'] as const;
 export type AuxKind = (typeof AUX_KINDS)[number];
 
+// Vocabulaire de lane lisible exposé au tuteur (source de vérité de l'enum Zod des tools song).
+// Le mapping slug → LaneRef vit côté renderer (lanes.ts), aligné par lane-slugs.test.ts.
+export const LANE_SLUGS = ['kick', 'clap', 'hats', 'sub_bass', 'lead', 'rumble', 'pad', 'fx'] as const;
+export type LaneSlug = (typeof LANE_SLUGS)[number];
+
 export const AUX_PARAM_KEYS = {
   rumble: ['tune', 'decay', 'drive', 'tone'],
   pad: ['cutoff', 'attack', 'release', 'shimmer'],

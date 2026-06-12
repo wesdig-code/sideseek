@@ -1,8 +1,10 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { dispatchTool, TutorClient } from './client';
 import { usePatternStore } from '../store/pattern-store';
 import { useChatStore } from '../store/chat-store';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
+import { useUiStore } from '../store/ui-store';
+import { useSongStore } from '../arrangement/song-store';
 
 vi.mock('../presets/client', () => ({
   listPresets: vi.fn(async () => ({
@@ -130,5 +132,52 @@ describe('TutorClient.send sans bridge (hors Electron)', () => {
     expect(state.isStreaming).toBe(false);
     // Le message utilisateur a quand même été ajouté au thread.
     expect(state.messages.some((m) => m.role === 'user')).toBe(true);
+  });
+});
+
+describe('TutorClient view-aware (surface selon la vue)', () => {
+  beforeEach(() => {
+    useChatStore.getState().reset();
+    usePatternStore.getState().reset();
+    useSongStore.getState().reset();
+    useUiStore.setState({ view: 'sandbox' });
+  });
+
+  afterEach(() => {
+    delete (window as unknown as { sideseek?: unknown }).sideseek;
+  });
+
+  function mockBridge() {
+    const calls: { surface?: string; snapshot: string }[] = [];
+    const handlers: ((m: { requestId: string; chunk: unknown }) => void)[] = [];
+    (window as unknown as { sideseek: unknown }).sideseek = {
+      chat: {
+        start: (p: { requestId: string; surface?: string; snapshot: string }) => {
+          calls.push({ surface: p.surface, snapshot: p.snapshot });
+          handlers.forEach((h) => h({ requestId: p.requestId, chunk: { type: 'done', stopReason: 'end_turn' } }));
+        },
+        onChunk: (cb: (m: { requestId: string; chunk: unknown }) => void) => {
+          handlers.push(cb);
+          return () => {};
+        },
+      },
+    };
+    return calls;
+  }
+
+  it('vue sandbox → surface pattern + snapshot pattern', async () => {
+    const calls = mockBridge();
+    useUiStore.getState().setView('sandbox');
+    await new TutorClient().send('salut');
+    expect(calls[0].surface).toBe('pattern');
+    expect(calls[0].snapshot).toContain('pas');
+  });
+
+  it('vue arrangement → surface song + snapshot song', async () => {
+    const calls = mockBridge();
+    useUiStore.getState().setView('arrangement');
+    await new TutorClient().send('salut');
+    expect(calls[0].surface).toBe('song');
+    expect(calls[0].snapshot).toContain('mesures');
   });
 });

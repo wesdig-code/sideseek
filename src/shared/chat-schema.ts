@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PatternSchema } from './schema';
 import { ROOT_NAMES, SCALE_NAMES, parsePitch } from './scales';
+import { LANE_SLUGS } from './song-schema';
 
 // --- Messages provider-agnostiques ---
 export const TextBlockSchema = z.object({ type: z.literal('text'), text: z.string() });
@@ -59,3 +60,44 @@ export const LoadProgressionInput = z.object({
 });
 
 export type ToolName = 'load_pattern' | 'load_preset' | 'list_presets' | 'get_current_state' | 'load_progression';
+
+// Surface active du tuteur : pilote snapshot + jeu de tools (cf. ui-store.view).
+export type ChatStartSurface = 'pattern' | 'song';
+
+// --- Inputs des tools song (arrangement) ---
+export const LaneSlugSchema = z.enum(LANE_SLUGS);
+
+export const AddLoopInput = z.object({ atBar: z.number().int().min(0) });
+export const AddClipInput = z.object({
+  lane: LaneSlugSchema,
+  atBar: z.number().int().min(0),
+  lengthBars: z.number().int().min(1),
+});
+export const MoveClipInput = z.object({
+  lane: LaneSlugSchema,
+  index: z.number().int().min(0),
+  toBar: z.number().int().min(0),
+});
+export const DeleteClipInput = z.object({ lane: LaneSlugSchema, index: z.number().int().min(0) });
+export const DuplicateClipInput = z.object({ lane: LaneSlugSchema, index: z.number().int().min(0) });
+export const SetSongBpmInput = z.object({ bpm: z.number().min(60).max(250) });
+export const SetLaneMixInput = z.object({
+  lane: LaneSlugSchema,
+  level: z.number().min(0).max(1).optional(),
+  muted: z.boolean().optional(),
+  solo: z.boolean().optional(),
+  reverbSend: z.number().min(0).max(1).optional(),
+  delaySend: z.number().min(0).max(1).optional(),
+});
+export const SetMasterInput = z.object({
+  sidechainAmount: z.number().min(0).max(1).optional(),
+  sidechainRelease: z.number().min(0).max(1).optional(),
+  level: z.number().min(0).max(1).optional(),
+  reverbMix: z.number().min(0).max(1).optional(),
+  delayMix: z.number().min(0).max(1).optional(),
+});
+export const GetSongStateInput = z.object({});
+
+export type SongToolName =
+  | 'add_loop' | 'add_clip' | 'move_clip' | 'delete_clip' | 'duplicate_clip'
+  | 'set_song_bpm' | 'set_lane_mix' | 'set_master' | 'get_song_state';

@@ -1,13 +1,14 @@
 import { ipcMain, type IpcMainEvent } from 'electron';
 import type { ChatChunk, Message } from '../../shared/chat-schema';
 import type { LLMProvider } from '../llm/types';
-import { TOOLS } from '../llm/tools';
+import { withSnapshot, toolsFor } from './chat-context';
+import type { ChatStartSurface } from '../../shared/chat-schema';
 import { buildSystemPrompt } from '../llm/system-prompt';
 import { loadLLMConfig, anthropicApiKey } from '../llm/config';
 import { OllamaProvider } from '../llm/providers/ollama';
 import { AnthropicProvider } from '../llm/providers/anthropic';
 
-interface StartPayload { requestId: string; messages: Message[]; snapshot: string }
+interface StartPayload { requestId: string; messages: Message[]; snapshot: string; surface?: ChatStartSurface }
 
 async function resolveProvider(): Promise<LLMProvider> {
   const cfg = await loadLLMConfig();
@@ -19,26 +20,12 @@ async function resolveProvider(): Promise<LLMProvider> {
   return new OllamaProvider(cfg.ollamaModel);
 }
 
-// Injecte le snapshot HORS du préfixe system caché : en tête du dernier message user.
-function withSnapshot(messages: Message[], snapshot: string): Message[] {
-  const copy = messages.map((m) => ({ ...m, content: [...m.content] }));
-  for (let i = copy.length - 1; i >= 0; i--) {
-    if (copy[i].role === 'user') {
-      copy[i].content = [
-        { type: 'text', text: `[État courant de la sandbox]\n${snapshot}` },
-        ...copy[i].content,
-      ];
-      break;
-    }
-  }
-  return copy;
-}
 
 export function registerChatHandlers(): void {
   const inflight = new Map<string, AbortController>();
 
   ipcMain.on('chat:start', async (event: IpcMainEvent, payload: StartPayload) => {
-    const { requestId, messages, snapshot } = payload;
+    const { requestId, messages, snapshot, surface = 'pattern' } = payload;
     const ctrl = new AbortController();
     inflight.set(requestId, ctrl);
     const send = (chunk: ChatChunk) => {
@@ -52,8 +39,8 @@ export function registerChatHandlers(): void {
       }
       const stream = provider.chat({
         system: buildSystemPrompt(),
-        messages: withSnapshot(messages, snapshot),
-        tools: TOOLS,
+        messages: withSnapshot(messages, snapshot, surface),
+        tools: toolsFor(surface),
         signal: ctrl.signal,
       });
       for await (const chunk of stream) send(chunk);

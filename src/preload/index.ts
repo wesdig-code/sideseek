@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
 import type { PresetScanResult } from '../shared/preset-schema';
-import type { ChatChunk, Message } from '../shared/chat-schema';
+import type { ChatChunk, Message, ChatStartSurface } from '../shared/chat-schema';
 import type { Settings } from '../shared/settings-schema';
 import type { Project, ProjectMeta, Session } from '../shared/project-schema';
 import type { Pattern } from '../shared/schema';
@@ -17,7 +17,7 @@ const api = {
     openUserDir: (): Promise<void> => ipcRenderer.invoke('presets:openUserDir'),
   },
   chat: {
-    start: (payload: { requestId: string; messages: Message[]; snapshot: string }): void =>
+    start: (payload: { requestId: string; messages: Message[]; snapshot: string; surface: ChatStartSurface }): void =>
       ipcRenderer.send('chat:start', payload),
     cancel: (requestId: string): void => ipcRenderer.send('chat:cancel', requestId),
     onChunk: (cb: (msg: { requestId: string; chunk: ChatChunk }) => void): (() => void) => {

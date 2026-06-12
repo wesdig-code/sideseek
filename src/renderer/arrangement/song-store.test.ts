@@ -298,3 +298,34 @@ describe('clips des lanes aux', () => {
     expect(useSongStore.getState().song.aux[2].clips).toHaveLength(0);
   });
 });
+
+describe('setMute / setSolo (idempotents, pour le tuteur)', () => {
+  beforeEach(() => useSongStore.getState().reset());
+
+  it('setMute fixe muted sans toggler', () => {
+    useSongStore.getState().setMute(1, true);
+    expect(useSongStore.getState().song.lanes[1].muted).toBe(true);
+    useSongStore.getState().setMute(1, true); // idempotent
+    expect(useSongStore.getState().song.lanes[1].muted).toBe(true);
+    useSongStore.getState().setMute(1, false);
+    expect(useSongStore.getState().song.lanes[1].muted).toBe(false);
+  });
+
+  it('setMute gère lead et aux', () => {
+    useSongStore.getState().setMute('lead', true);
+    expect(useSongStore.getState().song.lead?.muted).toBe(true);
+    useSongStore.getState().setMute({ aux: 0 }, true);
+    expect(useSongStore.getState().song.aux[0].muted).toBe(true);
+  });
+
+  it("setSolo fixe soloed à l'index attendu (drums 0-3, lead 4, aux 5-7)", () => {
+    useSongStore.getState().setSolo(2, true);
+    expect(useSongStore.getState().soloed[2]).toBe(true);
+    useSongStore.getState().setSolo('lead', true);
+    expect(useSongStore.getState().soloed[4]).toBe(true);
+    useSongStore.getState().setSolo({ aux: 2 }, true);
+    expect(useSongStore.getState().soloed[7]).toBe(true);
+    useSongStore.getState().setSolo(2, false);
+    expect(useSongStore.getState().soloed[2]).toBe(false);
+  });
+});

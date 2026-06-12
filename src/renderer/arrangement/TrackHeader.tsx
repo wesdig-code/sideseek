@@ -1,4 +1,4 @@
-import { useSongStore } from './song-store';
+import { useSongStore, soloIndex } from './song-store';
 import { VuMeter } from '../components/primitives';
 import { IconAuto } from './icons';
 import { LANES, laneMeterIndex } from './lanes';
@@ -16,7 +16,7 @@ export function TrackHeader({ meta, idx }: { meta: (typeof LANES)[number]; idx: 
     isAux ? (s.song.aux[ref.aux]?.level ?? 0) : ref === 'lead' ? (s.song.lead?.level ?? 0) : s.song.lanes[ref].level);
   const muted = useSongStore((s) =>
     isAux ? (s.song.aux[ref.aux]?.muted ?? false) : ref === 'lead' ? (s.song.lead?.muted ?? false) : s.song.lanes[ref].muted);
-  const soloed = useSongStore((s) => s.soloed[laneMeterIndex(ref)]);
+  const soloed = useSongStore((s) => s.soloed[soloIndex(ref)]);
   const meterLevel = useMeterStore((s) => s.lanes[laneMeterIndex(ref)] ?? 0);
   const toggleMute = useSongStore((s) => s.toggleMute);
   const toggleSolo = useSongStore((s) => s.toggleSolo);
