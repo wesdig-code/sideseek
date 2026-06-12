@@ -65,6 +65,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const selected = useSongStore((s) => s.selectedClip);
   const selectClip = useSongStore((s) => s.selectClip);
   const addDefaultClip = useSongStore((s) => s.addDefaultClip);
+  const openClipEditor = useSongStore((s) => s.openClipEditor);
 
   const barW = useBarW();
   const tool = useUiStore((s) => s.tool);
@@ -171,6 +172,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
             selected={!!selected && typeof selected.lane === 'object' && selected.lane.aux === ref.aux && selected.index === i}
             dragging={drag?.index === i}
             onMouseDown={(e) => onClipMouseDown(i, c, e)}
+            onDoubleClick={() => openClipEditor(ref, i)}
             onResizeStart={(edge, e) => begin(edge === 'l' ? 'resize-l' : 'resize-r', i, c.startBar, c.lengthBars, e)}
           />
         ))}
@@ -196,6 +198,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
               selected={selected?.lane === 'lead' && selected.index === i}
               dragging={drag?.index === i}
               onMouseDown={(e) => onClipMouseDown(i, c, e)}
+              onDoubleClick={() => openClipEditor(ref, i)}
               onResizeStart={(edge, e) => begin(edge === 'l' ? 'resize-l' : 'resize-r', i, c.startBar, c.lengthBars, e)}
             />
           ))
@@ -211,6 +214,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
                 selected={selected?.lane === ref && selected.index === i}
                 dragging={drag?.index === i}
                 onMouseDown={(e) => onClipMouseDown(i, c, e)}
+                onDoubleClick={() => openClipEditor(ref, i)}
                 onResizeStart={(edge, e) => begin(edge === 'l' ? 'resize-l' : 'resize-r', i, c.startBar, c.lengthBars, e)}
               />
             ))

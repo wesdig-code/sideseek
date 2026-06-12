@@ -8,6 +8,7 @@ import { Lane } from './Lane';
 import { TrackHeader } from './TrackHeader';
 import { ArrangeToolbar } from './ArrangeToolbar';
 import { StatusBar } from './StatusBar';
+import { ClipEditor } from './ClipEditor';
 import { IconAddTrack } from './icons';
 import { RULER_H, HEADER_W } from './constants';
 import { useBarW } from './useBarW';
@@ -93,6 +94,7 @@ export default function ArrangementView() {
     <div className="h-full flex flex-col">
       <ArrangeToolbar />
       <ArrangeZone />
+      <ClipEditor />
       <StatusBar />
     </div>
   );

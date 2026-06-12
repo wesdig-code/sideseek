@@ -59,4 +59,22 @@ describe('PianoRoll', () => {
     expect(screen.getByTestId('cell-C4-0')).not.toHaveAttribute('data-legato-tail');
     expect(screen.getByTestId('cell-C4-5')).not.toHaveAttribute('data-legato-tail');
   });
+
+  it('rend un numSteps arbitraire (48) sans erreur — colonnes = numSteps par rangée', () => {
+    const notes = Array.from({ length: 48 }, () => [] as string[]);
+    render(
+      <PianoRoll
+        numSteps={48}
+        currentStep={-1}
+        notes={notes}
+        keyInfo={{ root: 'C', scale: 'minor' }}
+        onToggle={() => {}}
+        onAudition={() => {}}
+      />,
+    );
+    // Les cellules sont identifiées par data-testid="cell-{pitch}-{idx}".
+    // On prend C4 (dans la gamme, toujours rendue) : il doit y avoir exactement 48 cellules sur cette rangée.
+    const rowCells = document.querySelectorAll('[data-testid^="cell-C4-"]');
+    expect(rowCells.length).toBe(48);
+  });
 });

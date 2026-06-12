@@ -4,7 +4,7 @@ import { pitchRange, isInScale, type RootName, type ScaleName } from '../../shar
 import { legatoDurationSteps } from '../audio/scheduling';
 
 interface PianoRollProps {
-  numSteps: 16 | 32;
+  numSteps: number; // N×16 pour un clip de N mesures (tout multiple de 4)
   currentStep: number;
   notes: string[][];
   keyInfo: { root: RootName; scale: ScaleName };
