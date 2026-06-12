@@ -1,4 +1,4 @@
-import { useSongStore } from './song-store';
+import { useSongStore, soloIndex } from './song-store';
 import type { LaneRef } from './song-store';
 import { LANES } from './lanes';
 import { Fader, Knob, VuMeter } from '../components/primitives';
@@ -7,12 +7,6 @@ function laneState(song: ReturnType<typeof useSongStore.getState>['song'], ref: 
   if (typeof ref === 'object') return song.aux[ref.aux];
   if (ref === 'lead') return song.lead ?? undefined;
   return song.lanes[ref];
-}
-
-function soloIndex(ref: LaneRef): number {
-  if (typeof ref === 'object') return 5 + ref.aux;
-  if (ref === 'lead') return 4;
-  return ref as number;
 }
 
 function LaneStrip({ refLane, name, color }: { refLane: LaneRef; name: string; color: string }) {

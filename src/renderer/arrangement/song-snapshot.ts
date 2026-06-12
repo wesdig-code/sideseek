@@ -1,5 +1,5 @@
 import type { Song } from '../../shared/song-schema';
-import type { LaneRef } from './song-store';
+import { soloIndex, type LaneRef } from './song-store';
 import { LANES } from './lanes';
 
 // Objet lane (drum/lead/aux) référencé, ou undefined (lead absent).
@@ -7,13 +7,6 @@ function laneObj(song: Song, ref: LaneRef) {
   if (typeof ref === 'object') return song.aux[ref.aux];
   if (ref === 'lead') return song.lead ?? undefined;
   return song.lanes[ref];
-}
-
-// Index dans le tableau transient `soloed` : 0-3 drums, 4 lead, 5-7 aux.
-function soloIndex(ref: LaneRef): number {
-  if (typeof ref === 'object') return 5 + ref.aux;
-  if (ref === 'lead') return 4;
-  return ref;
 }
 
 // Texte compact destiné au contexte LLM (pas à l'affichage), miroir de serializeSnapshot (pattern).

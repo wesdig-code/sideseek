@@ -14,6 +14,12 @@ export type LaneRef = number | 'lead' | { aux: number };
 
 const isAux = (l: LaneRef): l is { aux: number } => typeof l === 'object' && l !== null;
 
+// Index dans le tableau transient `soloed` : 0-3 drums, 4 lead, 5-7 aux. Doit suivre makeEmptySong.
+export function soloIndex(lane: LaneRef): number {
+  if (isAux(lane)) return 5 + lane.aux;
+  return lane === 'lead' ? 4 : (lane as number);
+}
+
 interface SongState {
   song: Song;
   playheadBar: number;
@@ -346,7 +352,7 @@ export const useSongStore = create<SongState>((set) => ({
 
   toggleSolo: (lane) =>
     set((s) => {
-      const idx = isAux(lane) ? 5 + lane.aux : lane === 'lead' ? 4 : (lane as number);
+      const idx = soloIndex(lane);
       if (idx < 0 || idx >= s.soloed.length) return {};
       return { soloed: s.soloed.map((v, i) => (i === idx ? !v : v)) };
     }),
