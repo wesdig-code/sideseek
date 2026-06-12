@@ -11,6 +11,7 @@ import { useAudioEngine } from './audio/useAudioEngine';
 import { useProjectPersistence } from './projects/useProjectPersistence';
 import { useUiStore } from './store/ui-store';
 import ArrangementView from './arrangement/ArrangementView';
+import MixerView from './arrangement/MixerView';
 
 export default function App() {
   const { play, stop, audition, auditionLead } = useAudioEngine();
@@ -47,9 +48,13 @@ export default function App() {
             </div>
           )}
         </div>
-      ) : (
+      ) : view === 'arrangement' ? (
         <div className="flex-1 min-h-0">
           <ArrangementView />
+        </div>
+      ) : (
+        <div className="flex-1 min-h-0">
+          <MixerView />
         </div>
       )}
       {settingsOpen && (

@@ -13,7 +13,7 @@ export function useAudioEngine() {
     // (i / 16, pas Math.floor) → le playhead défile à chaque pas plutôt que de sauter d'une
     // mesure entière (sinon il paraît figé ~1,6 s entre deux mesures, cf. #19).
     engine.setOnStep((i) => {
-      if (useUiStore.getState().view === 'arrangement') {
+      if (useUiStore.getState().view !== 'sandbox') {
         useSongStore.getState().setPlayheadBar(i / 16);
       } else {
         usePatternStore.getState().setCurrentStep(i);
@@ -38,11 +38,11 @@ export function useAudioEngine() {
 
     // Bascule de vue → mode moteur (setMode reconstruit la séquence du mode actif).
     let lastView = useUiStore.getState().view;
-    engine.setMode(lastView === 'arrangement' ? 'arrangement' : 'sandbox');
+    engine.setMode(lastView === 'sandbox' ? 'sandbox' : 'arrangement');
     const unsubView = useUiStore.subscribe((s) => {
       if (s.view !== lastView) {
         lastView = s.view;
-        engine.setMode(s.view === 'arrangement' ? 'arrangement' : 'sandbox');
+        engine.setMode(s.view === 'sandbox' ? 'sandbox' : 'arrangement');
       }
     });
 

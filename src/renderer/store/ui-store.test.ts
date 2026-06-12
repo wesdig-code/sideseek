@@ -10,6 +10,10 @@ describe('uiStore', () => {
     useUiStore.getState().setView('arrangement');
     expect(useUiStore.getState().view).toBe('arrangement');
   });
+  it("setView('mixage') bascule sur la vue mixage", () => {
+    useUiStore.getState().setView('mixage');
+    expect(useUiStore.getState().view).toBe('mixage');
+  });
 });
 
 describe('uiStore — édition arrangement', () => {

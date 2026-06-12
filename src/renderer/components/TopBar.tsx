@@ -114,7 +114,7 @@ export function TopBar({
         <button onClick={() => setView('arrangement')} className={tabCls(view === 'arrangement')}>
           Arrangement
         </button>
-        <button disabled className="px-3 h-7 rounded-md text-muted/40 cursor-not-allowed">
+        <button onClick={() => setView('mixage')} className={tabCls(view === 'mixage')}>
           Mixage
         </button>
       </div>
