@@ -3,6 +3,7 @@ import type { Song, Clip, LeadClip, AuxLane } from '../../shared/song-schema';
 import type { FxKind } from '../audio/voices';
 import { makeEmptySong, clipFromPattern, makeDefaultAuxClip, makeEmptyDrumClip, makeEmptyLeadClip, makeAuxClip } from '../../shared/song-schema';
 import type { Pattern } from '../../shared/schema';
+import { laneMeterIndex } from './lanes';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -13,12 +14,6 @@ const SOLOED_LENGTH = 4 /* drums */ + 1 /* lead */ + 3 /* aux */;
 export type LaneRef = number | 'lead' | { aux: number };
 
 const isAux = (l: LaneRef): l is { aux: number } => typeof l === 'object' && l !== null;
-
-// Index dans le tableau transient `soloed` : 0-3 drums, 4 lead, 5-7 aux. Doit suivre makeEmptySong.
-export function soloIndex(lane: LaneRef): number {
-  if (isAux(lane)) return 5 + lane.aux;
-  return lane === 'lead' ? 4 : (lane as number);
-}
 
 interface SongState {
   song: Song;
@@ -354,7 +349,7 @@ export const useSongStore = create<SongState>((set) => ({
 
   toggleSolo: (lane) =>
     set((s) => {
-      const idx = soloIndex(lane);
+      const idx = laneMeterIndex(lane);
       if (idx < 0 || idx >= s.soloed.length) return {};
       return { soloed: s.soloed.map((v, i) => (i === idx ? !v : v)) };
     }),
@@ -382,7 +377,7 @@ export const useSongStore = create<SongState>((set) => ({
 
   setSolo: (lane, on) =>
     set((s) => {
-      const idx = soloIndex(lane);
+      const idx = laneMeterIndex(lane);
       if (idx < 0 || idx >= s.soloed.length) return {};
       return { soloed: s.soloed.map((v, i) => (i === idx ? on : v)) };
     }),

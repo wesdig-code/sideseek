@@ -1,6 +1,6 @@
 import type { Song } from '../../shared/song-schema';
-import { soloIndex, type LaneRef } from './song-store';
-import { LANES } from './lanes';
+import type { LaneRef } from './song-store';
+import { LANES, laneMeterIndex } from './lanes';
 
 // Objet lane (drum/lead/aux) référencé, ou undefined (lead absent).
 function laneObj(song: Song, ref: LaneRef) {
@@ -21,7 +21,7 @@ export function serializeSongSnapshot(song: Song, soloed: boolean[] = []): strin
   const lines = LANES.map((meta) => {
     const lane = laneObj(song, meta.ref);
     if (!lane) return `  ${meta.slug}: absent`;
-    const flags = `${lane.muted ? ' [muté]' : ''}${soloed[soloIndex(meta.ref)] ? ' [solo]' : ''}`;
+    const flags = `${lane.muted ? ' [muté]' : ''}${soloed[laneMeterIndex(meta.ref)] ? ' [solo]' : ''}`;
     const clips = lane.clips.length
       ? lane.clips.map((c) => `${c.startBar + 1}–${c.startBar + c.lengthBars} (${c.lengthBars}m)`).join(', ')
       : 'aucun clip';
