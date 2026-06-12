@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isInScale, parsePitch, pitchRange, SCALES, ROOT_NAMES } from './scales';
+import { isInScale, parsePitch, pitchRange, SCALES, ROOT_NAMES, minorTriad } from './scales';
 
 describe('parsePitch', () => {
   it('parse une hauteur valide', () => {
@@ -32,6 +32,15 @@ describe('isInScale', () => {
     const key = { root: 'C', scale: 'major' } as const;
     expect(isInScale('B4', key)).toBe(true);
     expect(isInScale('A#4', key)).toBe(false);
+  });
+});
+
+describe('minorTriad', () => {
+  it('C → triade mineure C/D#/G en octave 3', () => {
+    expect(minorTriad('C')).toEqual(['C3', 'D#3', 'G3']);
+  });
+  it('A → A/C/E', () => {
+    expect(minorTriad('A')).toEqual(['A3', 'C4', 'E4']);
   });
 });
 
