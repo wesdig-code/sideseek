@@ -93,6 +93,25 @@ export type FxClip = z.infer<typeof FxClipSchema>;
 export type AuxClip = RumbleClip | PadClip | FxClip;
 export type AuxLane = z.infer<typeof AuxLaneSchema>;
 
+// Les 3 lanes aux (rumble/pad/fx) que tout song doit posséder pour atteindre les 8 lanes.
+// Sert à la fois à makeEmptySong ET de valeur par défaut du schéma : un song pré-SP2 (sans
+// `aux`) est ainsi MIGRÉ vers les 8 lanes (gagne les 3 instruments vides) au lieu de rester
+// à 0 lane aux — sinon l'Ui Arrangement, qui référence aux[0..2], crashe sur un index undefined.
+export function makeDefaultAuxLanes(): AuxLane[] {
+  const auxLane = (kind: AuxKind): AuxLane =>
+    ({
+      kind,
+      synthParams: Object.fromEntries(AUX_PARAM_KEYS[kind].map((k) => [k, 0.5])),
+      level: kind === 'fx' ? 0.5 : 0.6, // fx un peu plus discret que les aux tonales/rythmiques
+      muted: false,
+      filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
+      sends: { reverb: kind === 'rumble' ? 0 : 0.3, delay: 0 }, // rumble à sec (sidechainé) ; pad/fx avec un peu de reverb
+      clips: [],
+      // cast : un builder générique ne peut pas se narrower sur la branche d'union ; objet valide par construction
+    }) as AuxLane;
+  return [auxLane('rumble'), auxLane('pad'), auxLane('fx')];
+}
+
 // Étend DrumVoiceSchema (et non TrackSchema) : steps/velocities appartiennent aux clips ici, pas à la lane.
 export const LaneSchema = DrumVoiceSchema.extend({ clips: z.array(ClipSchema) }).superRefine((l, ctx) => {
   if (l.voiceType != null && !(TRACK_VOICE_TYPES[l.role] as readonly string[]).includes(l.voiceType))
@@ -114,7 +133,7 @@ export const SongSchema = z
     master: MasterSchema,
     lanes: z.tuple([LaneSchema, LaneSchema, LaneSchema, LaneSchema]),
     lead: LeadLaneSchema.nullable().default(null),
-    aux: z.array(AuxLaneSchema).default([]),
+    aux: z.array(AuxLaneSchema).default(makeDefaultAuxLanes),
   })
   .superRefine((s, ctx) => {
     if (s.lanes.map((l) => l.role).join(',') !== ROLES.join(','))
@@ -149,16 +168,6 @@ export function makeEmptySong(numBars = 32, subGenre = 'hard-techno'): Song {
     sends: { reverb: 0, delay: 0 },
     clips: [],
   });
-  const auxLane = (kind: AuxKind): AuxLane => ({
-    kind,
-    synthParams: Object.fromEntries(AUX_PARAM_KEYS[kind].map((k) => [k, 0.5])),
-    level: kind === 'fx' ? 0.5 : 0.6, // fx un peu plus discret que les aux tonales/rythmiques
-    muted: false,
-    filter: { type: 'off', cutoff: 1000, resonance: 0.2 },
-    sends: { reverb: kind === 'rumble' ? 0 : 0.3, delay: 0 }, // rumble à sec (sidechainé) ; pad/fx avec un peu de reverb
-    clips: [],
-  // cast : un builder générique ne peut pas se narrower sur la branche d'union ; l'objet est structurellement valide par construction
-  }) as AuxLane;
   return {
     bpm: 150,
     swing: 0.26,
@@ -173,7 +182,7 @@ export function makeEmptySong(numBars = 32, subGenre = 'hard-techno'): Song {
       level: 0.78,
     },
     lanes: [drumLane('kick'), drumLane('clap'), drumLane('hat'), drumLane('bass')],
-    aux: [auxLane('rumble'), auxLane('pad'), auxLane('fx')],
+    aux: makeDefaultAuxLanes(),
     lead: {
       key: { root: 'C', scale: 'minor' },
       voiceType: 'supersaw',

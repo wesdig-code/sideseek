@@ -72,11 +72,14 @@ describe('Song.aux', () => {
     const s = makeEmptySong();
     expect(s.aux.map((l) => l.kind)).toEqual(['rumble', 'pad', 'fx']);
   });
-  it('rétro-compat : un song sans aux est valide et reçoit aux: []', () => {
+  it('rétro-compat : un song pré-SP2 sans aux backfille les 3 lanes aux (rumble/pad/fx)', () => {
+    // Un song SP1 persisté n'a pas de champ `aux`. Il DOIT être migré vers les 8 lanes
+    // (gagner les 3 instruments aux vides), sinon l'Ui Arrangement (qui référence aux[0..2])
+    // accède à un index undefined → crash. Cf. bug "la vue arrangement crash".
     const s = makeEmptySong();
     const { aux: _drop, ...withoutAux } = s as Record<string, unknown>;
     const parsed = SongSchema.parse(withoutAux);
-    expect(parsed.aux).toEqual([]);
+    expect(parsed.aux.map((l) => l.kind)).toEqual(['rumble', 'pad', 'fx']);
   });
   it('makeDefaultAuxClip(fx) → riser de 2 mesures', () => {
     const clip = makeDefaultAuxClip('fx', 4, makeEmptySong());

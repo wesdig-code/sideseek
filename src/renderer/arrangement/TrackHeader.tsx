@@ -10,10 +10,11 @@ export function TrackHeader({ meta, idx }: { meta: (typeof LANES)[number]; idx: 
   const { ref, name, inst, color } = meta;
 
   const isAux = typeof ref === 'object';
+  // `?.` défensif sur aux : un song migré/partiel pourrait ne pas avoir cette lane (cf. crash restauration).
   const level = useSongStore((s) =>
-    isAux ? s.song.aux[ref.aux].level : ref === 'lead' ? (s.song.lead?.level ?? 0) : s.song.lanes[ref].level);
+    isAux ? (s.song.aux[ref.aux]?.level ?? 0) : ref === 'lead' ? (s.song.lead?.level ?? 0) : s.song.lanes[ref].level);
   const muted = useSongStore((s) =>
-    isAux ? s.song.aux[ref.aux].muted : ref === 'lead' ? (s.song.lead?.muted ?? false) : s.song.lanes[ref].muted);
+    isAux ? (s.song.aux[ref.aux]?.muted ?? false) : ref === 'lead' ? (s.song.lead?.muted ?? false) : s.song.lanes[ref].muted);
   const soloed = useSongStore((s) => s.soloed[isAux ? 5 + ref.aux : ref === 'lead' ? 4 : ref]);
   const toggleMute = useSongStore((s) => s.toggleMute);
   const toggleSolo = useSongStore((s) => s.toggleSolo);

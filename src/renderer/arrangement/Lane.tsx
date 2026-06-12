@@ -67,6 +67,13 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
 
   if (isAux) {
     const lane = aux[ref.aux];
+    // Défensif : un song migré/partiel pourrait ne pas avoir cette lane aux → rangée vide plutôt que crash.
+    if (!lane)
+      return (
+        <div className="relative border-b border-edge" style={{ height: ROW_H }}>
+          <LaneGrid bars={bars} loop={loop} />
+        </div>
+      );
     return (
       <div className="relative border-b border-edge" style={{ height: ROW_H }} onDoubleClick={onDoubleClick}>
         <LaneGrid bars={bars} loop={loop} />
