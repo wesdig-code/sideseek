@@ -1,23 +1,26 @@
 import { create } from 'zustand';
-import type { Song, Clip, LeadClip } from '../../shared/song-schema';
-import { makeEmptySong, clipFromPattern } from '../../shared/song-schema';
+import type { Song, Clip, LeadClip, AuxLane } from '../../shared/song-schema';
+import { makeEmptySong, clipFromPattern, makeDefaultAuxClip } from '../../shared/song-schema';
 import type { Pattern } from '../../shared/schema';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-// Cible d'un clip : 0-3 = lanes drum, 'lead'.
-export type LaneRef = number | 'lead';
+// Cible d'un clip : 0-3 = lanes drum, 'lead', ou { aux: index }.
+export type LaneRef = number | 'lead' | { aux: number };
+
+const isAux = (l: LaneRef): l is { aux: number } => typeof l === 'object' && l !== null;
 
 interface SongState {
   song: Song;
   playheadBar: number;
   selectedClip: { lane: LaneRef; index: number } | null;
-  // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead.
+  // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead + 5-7 = aux[0-2].
   soloed: boolean[];
 
   reset: () => void;
   loadSong: (s: Song) => void;
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
+  addDefaultClip: (lane: LaneRef, atBar: number) => void;
   moveClip: (lane: LaneRef, index: number, toBar: number) => void;
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
@@ -29,13 +32,17 @@ interface SongState {
   setLevel: (lane: LaneRef, v: number) => void;
 }
 
-// Clips d'une lane (drum ou lead), lecture seule.
+// Clips d'une lane (drum, lead, ou aux), lecture seule.
 function readClips(song: Song, lane: LaneRef): { startBar: number; lengthBars: number }[] {
+  if (isAux(lane)) return song.aux[lane.aux]?.clips ?? [];
   return lane === 'lead' ? (song.lead?.clips ?? []) : song.lanes[lane as number].clips;
 }
 
 // Réécrit immutablement le tableau de clips d'une lane.
-function writeClips(song: Song, lane: LaneRef, clips: (Clip | LeadClip)[]): Song {
+function writeClips(song: Song, lane: LaneRef, clips: { startBar: number; lengthBars: number }[]): Song {
+  if (isAux(lane)) {
+    return { ...song, aux: song.aux.map((l, i) => (i === lane.aux ? { ...l, clips: clips as typeof l.clips } : l)) as Song['aux'] };
+  }
   if (lane === 'lead') {
     if (!song.lead) return song;
     return { ...song, lead: { ...song.lead, clips: clips as LeadClip[] } };
@@ -62,18 +69,18 @@ export const useSongStore = create<SongState>((set) => ({
   song: makeEmptySong(),
   playheadBar: 0,
   selectedClip: null,
-  soloed: [false, false, false, false, false],
+  soloed: Array(8).fill(false),
 
   reset: () =>
     set({
       song: makeEmptySong(),
       playheadBar: 0,
       selectedClip: null,
-      soloed: [false, false, false, false, false],
+      soloed: Array(8).fill(false),
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, soloed: [false, false, false, false, false] }),
+    set({ song: s, playheadBar: 0, selectedClip: null, soloed: Array(8).fill(false) }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -89,6 +96,25 @@ export const useSongStore = create<SongState>((set) => ({
       return { song };
     }),
 
+  addDefaultClip: (lane, atBar) =>
+    set((s) => {
+      if (!isAux(lane)) return {}; // SP2 : seules les lanes aux se créent au double-clic
+      const auxLane = s.song.aux[lane.aux];
+      if (!auxLane) return {};
+      const len = auxLane.kind === 'fx' ? 2 : 1;
+      const bar = clamp(Math.round(atBar), 0, s.song.lengthBars - len);
+      if (overlaps(auxLane.clips, bar, len, -1)) return {};
+      const clip = makeDefaultAuxClip(auxLane.kind, bar, s.song);
+      return {
+        song: {
+          ...s.song,
+          aux: s.song.aux.map((l, i) =>
+            i === lane.aux ? { ...l, clips: [...l.clips, clip] as typeof l.clips } : l,
+          ) as Song['aux'],
+        },
+      };
+    }),
+
   moveClip: (lane, index, toBar) =>
     set((s) => {
       const clips = readClips(s.song, lane);
@@ -97,7 +123,7 @@ export const useSongStore = create<SongState>((set) => ({
       const snapped = clamp(Math.round(toBar), 0, s.song.lengthBars - clip.lengthBars);
       if (overlaps(clips, snapped, clip.lengthBars, index)) return {}; // chevauchement → no-op
       const next = clips.map((c, i) => (i === index ? { ...c, startBar: snapped } : c));
-      return { song: writeClips(s.song, lane, next as (Clip | LeadClip)[]) };
+      return { song: writeClips(s.song, lane, next) };
     }),
 
   deleteClip: (lane, index) =>
@@ -105,14 +131,14 @@ export const useSongStore = create<SongState>((set) => ({
       song: writeClips(
         s.song,
         lane,
-        readClips(s.song, lane).filter((_, i) => i !== index) as (Clip | LeadClip)[],
+        readClips(s.song, lane).filter((_, i) => i !== index),
       ),
       selectedClip: null,
     })),
 
   duplicateClip: (lane, index) =>
     set((s) => {
-      const clips = readClips(s.song, lane) as (Clip | LeadClip)[];
+      const clips = readClips(s.song, lane);
       const clip = clips[index];
       if (!clip) return {};
       for (let bar = clip.startBar + clip.lengthBars; bar + clip.lengthBars <= s.song.lengthBars; bar++) {
@@ -129,40 +155,60 @@ export const useSongStore = create<SongState>((set) => ({
   setLoop: (loop) => set((s) => ({ song: { ...s.song, loop } })),
 
   toggleMute: (lane) =>
-    set((s) =>
-      lane === 'lead'
-        ? s.song.lead
-          ? { song: { ...s.song, lead: { ...s.song.lead, muted: !s.song.lead.muted } } }
-          : {}
-        : {
-            song: {
-              ...s.song,
-              lanes: s.song.lanes.map((l, i) =>
-                i === lane ? { ...l, muted: !l.muted } : l,
-              ) as Song['lanes'],
-            },
+    set((s) => {
+      if (isAux(lane)) {
+        return {
+          song: {
+            ...s.song,
+            aux: s.song.aux.map((l, i) => (i === lane.aux ? { ...l, muted: !l.muted } as AuxLane : l)),
           },
-    ),
+        };
+      }
+      if (lane === 'lead') {
+        return s.song.lead
+          ? { song: { ...s.song, lead: { ...s.song.lead, muted: !s.song.lead.muted } } }
+          : {};
+      }
+      return {
+        song: {
+          ...s.song,
+          lanes: s.song.lanes.map((l, i) =>
+            i === lane ? { ...l, muted: !l.muted } : l,
+          ) as Song['lanes'],
+        },
+      };
+    }),
 
   toggleSolo: (lane) =>
     set((s) => {
-      const idx = lane === 'lead' ? 4 : (lane as number);
+      const idx = isAux(lane) ? 5 + lane.aux : lane === 'lead' ? 4 : (lane as number);
       return { soloed: s.soloed.map((v, i) => (i === idx ? !v : v)) };
     }),
 
   setLevel: (lane, v) =>
-    set((s) =>
-      lane === 'lead'
-        ? s.song.lead
-          ? { song: { ...s.song, lead: { ...s.song.lead, level: clamp(v, 0, 1) } } }
-          : {}
-        : {
-            song: {
-              ...s.song,
-              lanes: s.song.lanes.map((l, i) =>
-                i === lane ? { ...l, level: clamp(v, 0, 1) } : l,
-              ) as Song['lanes'],
-            },
+    set((s) => {
+      if (isAux(lane)) {
+        return {
+          song: {
+            ...s.song,
+            aux: s.song.aux.map((l, i) =>
+              i === lane.aux ? { ...l, level: clamp(v, 0, 1) } as AuxLane : l,
+            ),
           },
-    ),
+        };
+      }
+      if (lane === 'lead') {
+        return s.song.lead
+          ? { song: { ...s.song, lead: { ...s.song.lead, level: clamp(v, 0, 1) } } }
+          : {};
+      }
+      return {
+        song: {
+          ...s.song,
+          lanes: s.song.lanes.map((l, i) =>
+            i === lane ? { ...l, level: clamp(v, 0, 1) } : l,
+          ) as Song['lanes'],
+        },
+      };
+    }),
 }));

@@ -12,7 +12,13 @@ export function StatusBar() {
   let selDesc = 'aucun';
   if (selected) {
     const meta = LANES.find((l) => l.ref === selected.lane);
-    const clips = selected.lane === 'lead' ? (song.lead?.clips ?? []) : song.lanes[selected.lane].clips;
+    // TODO(SP2 Task 7): aux lane clip descriptions
+    const clips =
+      selected.lane === 'lead'
+        ? (song.lead?.clips ?? [])
+        : typeof selected.lane === 'number'
+          ? song.lanes[selected.lane].clips
+          : [];
     const clip = clips[selected.index];
     if (meta && clip) selDesc = `${meta.name} · ${clip.lengthBars}m · mesures ${clip.startBar + 1}–${clip.startBar + clip.lengthBars}`;
   }

@@ -32,6 +32,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const selected = useSongStore((s) => s.selectedClip);
   const selectClip = useSongStore((s) => s.selectClip);
 
+  // TODO(SP2 Task 7): aux lanes rendered separately; ref here is always number | 'lead'
   const center = ref === 3 || ref === 'lead';
 
   return (
@@ -65,7 +66,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
               }}
             />
           ))
-        : lanes[ref].clips.map((c, i) => (
+        : typeof ref === 'number' ? lanes[ref].clips.map((c, i) => ( // TODO(SP2 Task 7): aux lane rendering
             <Clip
               key={i}
               clip={c}
@@ -78,7 +79,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
                 startClipDrag(ref, i, c.startBar, e);
               }}
             />
-          ))}
+          )) : null}
     </div>
   );
 }

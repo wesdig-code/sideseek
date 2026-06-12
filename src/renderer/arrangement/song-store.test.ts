@@ -74,3 +74,34 @@ describe('songStore', () => {
     expect(useSongStore.getState().song.lead?.muted).toBe(true);
   });
 });
+
+describe('clips des lanes aux', () => {
+  beforeEach(reset);
+
+  it('addDefaultClip pose un clip valide sur une lane aux (rumble)', () => {
+    useSongStore.getState().addDefaultClip({ aux: 0 }, 0);
+    expect(useSongStore.getState().song.aux[0].clips).toHaveLength(1);
+  });
+  it('addDefaultClip refuse le chevauchement', () => {
+    const s = useSongStore.getState();
+    s.addDefaultClip({ aux: 0 }, 0);
+    s.addDefaultClip({ aux: 0 }, 0); // même mesure → no-op
+    expect(useSongStore.getState().song.aux[0].clips).toHaveLength(1);
+  });
+  it('moveClip déplace un clip aux avec snap mesure', () => {
+    const s = useSongStore.getState();
+    s.addDefaultClip({ aux: 0 }, 0);
+    s.moveClip({ aux: 0 }, 0, 4);
+    expect(useSongStore.getState().song.aux[0].clips[0].startBar).toBe(4);
+  });
+  it('toggleMute coupe une lane aux', () => {
+    useSongStore.getState().toggleMute({ aux: 1 });
+    expect(useSongStore.getState().song.aux[1].muted).toBe(true);
+  });
+  it('deleteClip retire un clip aux', () => {
+    const s = useSongStore.getState();
+    s.addDefaultClip({ aux: 2 }, 0);
+    s.deleteClip({ aux: 2 }, 0);
+    expect(useSongStore.getState().song.aux[2].clips).toHaveLength(0);
+  });
+});
