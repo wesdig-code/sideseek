@@ -1,7 +1,17 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import MixerView from './MixerView';
 import { useSongStore } from './song-store';
+import { useMeterStore } from '../store/meter-store';
+
+// VuMeter stubbé pour capter la prop `level` reçue (sans dépendre du rendu des segments).
+vi.mock('../components/primitives', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../components/primitives')>();
+  return {
+    ...actual,
+    VuMeter: ({ level }: { level?: number }) => <div data-testid="vu" data-level={level} />,
+  };
+});
 
 afterEach(() => cleanup());
 
@@ -32,5 +42,25 @@ describe('MixerView', () => {
     // Le wrapper contient bien les tranches et le master.
     expect(wrapper.textContent).toContain('KICK');
     expect(wrapper.textContent).toMatch(/MASTER/i);
+  });
+
+  it('alimente les VU-mètres avec le meter store, pas la position du fader', () => {
+    useSongStore.getState().reset();
+    // Faders à leur niveau par défaut (non nuls), mais metering à 0 → VU à 0.
+    useMeterStore.getState().setLevels(new Array(8).fill(0), 0);
+    const { container } = render(<MixerView />);
+    const vus = [...container.querySelectorAll('[data-testid="vu"]')];
+    expect(vus).toHaveLength(8);
+    expect(vus.every((v) => Number(v.getAttribute('data-level')) === 0)).toBe(true);
+  });
+
+  it('reflète le niveau réel par lane (KICK = index 0)', () => {
+    useSongStore.getState().reset();
+    const lanes = new Array(8).fill(0);
+    lanes[0] = 0.9;
+    useMeterStore.getState().setLevels(lanes, 0);
+    const { container } = render(<MixerView />);
+    const vus = [...container.querySelectorAll('[data-testid="vu"]')];
+    expect(Number(vus[0].getAttribute('data-level'))).toBeCloseTo(0.9, 5);
   });
 });

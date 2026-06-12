@@ -1,6 +1,7 @@
 import { useSongStore } from './song-store';
 import type { LaneRef } from './song-store';
-import { LANES } from './lanes';
+import { LANES, laneMeterIndex } from './lanes';
+import { useMeterStore } from '../store/meter-store';
 import { Fader, Knob, VuMeter } from '../components/primitives';
 
 function laneState(song: ReturnType<typeof useSongStore.getState>['song'], ref: LaneRef) {
@@ -9,15 +10,10 @@ function laneState(song: ReturnType<typeof useSongStore.getState>['song'], ref: 
   return song.lanes[ref];
 }
 
-function soloIndex(ref: LaneRef): number {
-  if (typeof ref === 'object') return 5 + ref.aux;
-  if (ref === 'lead') return 4;
-  return ref as number;
-}
-
 function LaneStrip({ refLane, name, color }: { refLane: LaneRef; name: string; color: string }) {
   const lane = useSongStore((s) => laneState(s.song, refLane));
-  const soloed = useSongStore((s) => s.soloed[soloIndex(refLane)]);
+  const soloed = useSongStore((s) => s.soloed[laneMeterIndex(refLane)]);
+  const meterLevel = useMeterStore((s) => s.lanes[laneMeterIndex(refLane)] ?? 0);
   const setLevel = useSongStore((s) => s.setLevel);
   const setLaneSend = useSongStore((s) => s.setLaneSend);
   const toggleMute = useSongStore((s) => s.toggleMute);
@@ -52,7 +48,7 @@ function LaneStrip({ refLane, name, color }: { refLane: LaneRef; name: string; c
           height={120}
           onChange={(v) => setLevel(refLane, v)}
         />
-        <VuMeter level={lane.level} peak={Math.min(1, lane.level + 0.08)} height={120} />
+        <VuMeter level={meterLevel} peak={Math.min(1, meterLevel + 0.05)} height={120} />
       </div>
       <div className="flex gap-1">
         <button

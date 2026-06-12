@@ -4,6 +4,7 @@ import { ROLES, trackVoiceType } from '../../shared/schema';
 import { createVoice, createLeadVoice, createRumble, createPad, createFx, type Voice, type LeadVoice, type FxVoice } from './voices';
 import { stepEvents, leadEventsAt, songStepEvents, songLeadEventAt, songAuxStepEvents, songAuxClipStart } from './scheduling';
 import type { Song, AuxLane, AuxKind } from '../../shared/song-schema';
+import { dbToNorm } from './meters';
 
 export class AudioEngine {
   private voices: Voice[] = [];
@@ -23,6 +24,11 @@ export class AudioEngine {
   /** Sidechain gain node: ducked on kick triggers, ramps back to 1. Applied to all non-kick tracks. */
   private duck!: Tone.Gain;
   private master!: Tone.Gain;
+  /** Meters post-fader pour le metering UI (non destructifs). Index : drums 0-3, lead, aux 0-2, master. */
+  private trackMeters: Tone.Meter[] = [];
+  private leadMeter!: Tone.Meter;
+  private auxMeters: Tone.Meter[] = [];
+  private masterMeter!: Tone.Meter;
   private seq: Tone.Sequence<number> | null = null;
   private seqLength = 0;
   private pattern: Pattern | null = null;
@@ -70,6 +76,27 @@ export class AudioEngine {
   }
   auxVoiceCount() { return this.auxVoices.length; }
 
+  /**
+   * Niveaux de metering normalisés 0..1, lus chaque frame par l'UI (post-fader).
+   * Index lanes : drums 0-3, lead 4, aux 5-7. Renvoie des zéros tant que le graphe
+   * n'est pas construit (pas de meters) ou pour les meters absents.
+   */
+  getLevels(): { lanes: number[]; master: number } {
+    const norm = (m?: Tone.Meter): number => {
+      if (!m) return 0;
+      const v = m.getValue();
+      return dbToNorm(typeof v === 'number' ? v : (v[0] ?? -Infinity));
+    };
+    return {
+      lanes: [
+        norm(this.trackMeters[0]), norm(this.trackMeters[1]), norm(this.trackMeters[2]), norm(this.trackMeters[3]),
+        norm(this.leadMeter),
+        norm(this.auxMeters[0]), norm(this.auxMeters[1]), norm(this.auxMeters[2]),
+      ],
+      master: norm(this.masterMeter),
+    };
+  }
+
   /** Gain effectif d'une piste : 0 si mutée ou écartée par un solo, sinon son level. */
   private applyTrackGains(pattern: Pattern) {
     const anySolo = this.soloed.some(Boolean);
@@ -85,6 +112,9 @@ export class AudioEngine {
   private build() {
     if (this.built) return;
     this.master = new Tone.Gain(0.78).connect(Tone.getDestination());
+    // Meter post-master (tap non destructif) pour le VU-mètre master.
+    this.masterMeter = new Tone.Meter();
+    this.master.connect(this.masterMeter);
     this.duck = new Tone.Gain(1).connect(this.master);
     // FX returns route through duck so reverb/delay tails pump with the sidechain.
     // Trade-off: any kick send would also duck, but kick sends are 0 in all factory patterns.
@@ -105,10 +135,14 @@ export class AudioEngine {
       const sd = new Tone.Gain(0).connect(this.delay);
       gain.connect(sr);
       gain.connect(sd);
+      // Meter post-fader (tap non destructif) pour le VU-mètre de la piste.
+      const meter = new Tone.Meter();
+      gain.connect(meter);
       this.voices[i] = voice;
       this.trackVoiceTypes[i] = trackVoiceType({ role });
       this.filters[i] = filter;
       this.trackGains[i] = gain;
+      this.trackMeters[i] = meter;
       this.sendReverb[i] = sr;
       this.sendDelay[i] = sd;
     });
@@ -124,6 +158,9 @@ export class AudioEngine {
     this.leadSendDelay = new Tone.Gain(0).connect(this.delay);
     this.leadGain.connect(this.leadSendReverb);
     this.leadGain.connect(this.leadSendDelay);
+    // Meter post-fader du lead.
+    this.leadMeter = new Tone.Meter();
+    this.leadGain.connect(this.leadMeter);
 
     this.built = true;
   }
@@ -381,9 +418,12 @@ export class AudioEngine {
         const sr = new Tone.Gain(0).connect(this.reverb);
         const sd = new Tone.Gain(0).connect(this.delay);
         gain.connect(sr); gain.connect(sd);
+        const meter = new Tone.Meter();
+        gain.connect(meter);
         this.auxVoices[i] = voice;
         this.auxFilters[i] = filter;
         this.auxGains[i] = gain;
+        this.auxMeters[i] = meter;
         this.auxSendReverb[i] = sr;
         this.auxSendDelay[i] = sd;
       }
@@ -474,6 +514,10 @@ export class AudioEngine {
     this.auxGains.forEach((g) => g.dispose());
     this.auxSendReverb.forEach((g) => g.dispose());
     this.auxSendDelay.forEach((g) => g.dispose());
+    this.trackMeters.forEach((m) => m.dispose());
+    this.leadMeter?.dispose();
+    this.auxMeters.forEach((m) => m.dispose());
+    this.masterMeter?.dispose();
     this.reverb?.dispose();
     this.delay?.dispose();
     this.duck?.dispose();

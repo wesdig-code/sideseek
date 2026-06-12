@@ -3,6 +3,16 @@ import type { LaneRef } from './song-store';
 
 export interface LaneMeta { ref: LaneRef; name: string; inst: string; color: string; }
 
+/**
+ * Index d'une lane dans les tableaux indexés par piste (solo, niveaux de metering) :
+ * drums 0-3, lead 4, aux 5-7. Même convention que `engine.getLevels().lanes`.
+ */
+export function laneMeterIndex(ref: LaneRef): number {
+  if (typeof ref === 'object') return 5 + ref.aux;
+  if (ref === 'lead') return 4;
+  return ref;
+}
+
 // 8 lanes dans l'ordre de la maquette (Écran 7 - Timeline). Les drums/lead pointent le
 // tuple/lead du Song ; rumble/pad/fx pointent song.aux par index.
 export const LANES: LaneMeta[] = [

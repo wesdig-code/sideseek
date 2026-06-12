@@ -7,6 +7,7 @@ const delayInstances: any[] = [];
 const triggers: any[] = [];
 const polyTriggers: any[] = [];
 const polyInstances: any[] = [];
+const meterInstances: any[] = [];
 vi.mock('tone', () => {
   const nodeBase = () => ({ connect: vi.fn().mockReturnThis(), dispose: vi.fn(), chain: vi.fn() });
   class Sequence {
@@ -86,9 +87,16 @@ vi.mock('tone', () => {
     voiceClass: any;
     constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
+  class Meter {
+    connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
+    value = -Infinity; // dBFS simulé, réglable dans les tests
+    getValue = () => this.value;
+    constructor() { meterInstances.push(this); }
+  }
   const Transport = { bpm: { value: 120 }, swing: 0, swingSubdivision: '16n', start: vi.fn(), stop: vi.fn(), position: 0, loop: false, loopStart: 0, loopEnd: 0 };
   return {
     Sequence,
+    Meter,
     getTransport: () => Transport,
     Transport,
     start: vi.fn().mockResolvedValue(undefined),
@@ -126,6 +134,7 @@ beforeEach(() => {
   triggers.length = 0;
   polyTriggers.length = 0;
   polyInstances.length = 0;
+  meterInstances.length = 0;
 });
 
 describe('AudioEngine', () => {
@@ -257,6 +266,42 @@ describe('AudioEngine', () => {
     const before = (engine as any).voices[0];
     engine.applyPattern(INITIAL_PATTERN);
     expect((engine as any).voices[0]).toBe(before);
+  });
+});
+
+describe('AudioEngine — metering', () => {
+  it('getLevels renvoie 8 lanes + master à 0 avant build', () => {
+    const engine = new AudioEngine();
+    const l = engine.getLevels();
+    expect(l.lanes).toHaveLength(8);
+    expect(l.lanes.every((v) => v === 0)).toBe(true);
+    expect(l.master).toBe(0);
+  });
+
+  it('getLevels normalise les niveaux des meters (post-build) via dbToNorm', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    const tm = (engine as any).trackMeters;
+    const mm = (engine as any).masterMeter;
+    tm[0].value = 0; // 0 dBFS → 1
+    tm[1].value = -24; // → 0.5
+    tm[2].value = -Infinity; // silence → 0
+    mm.value = -48; // plancher → 0
+    const l = engine.getLevels();
+    expect(l.lanes[0]).toBe(1);
+    expect(l.lanes[1]).toBeCloseTo(0.5, 5);
+    expect(l.lanes[2]).toBe(0);
+    expect(l.master).toBe(0);
+  });
+
+  it('build branche un meter post-fader sur chaque piste, le lead et le master', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    expect((engine as any).trackMeters).toHaveLength(4);
+    expect((engine as any).leadMeter).toBeTruthy();
+    expect((engine as any).masterMeter).toBeTruthy();
+    // chaque gain de piste tape son meter (connect appelé sur le gain vers le meter)
+    expect((engine as any).trackGains[0].connect).toHaveBeenCalledWith((engine as any).trackMeters[0]);
   });
 });
 

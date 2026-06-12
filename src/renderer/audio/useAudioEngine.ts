@@ -3,9 +3,12 @@ import { AudioEngine } from './engine';
 import { usePatternStore } from '../store/pattern-store';
 import { useUiStore } from '../store/ui-store';
 import { useSongStore } from '../arrangement/song-store';
+import { useMeterStore } from '../store/meter-store';
 
 export function useAudioEngine() {
   const engineRef = useRef<AudioEngine | null>(null);
+  // Boucle rAF de metering : ne tourne que pendant la lecture.
+  const meterRafRef = useRef<number | null>(null);
 
   useEffect(() => {
     const engine = new AudioEngine();
@@ -72,21 +75,49 @@ export function useAudioEngine() {
       unsubView();
       unsubSong();
       unsubSolo();
+      if (meterRafRef.current != null) cancelAnimationFrame(meterRafRef.current);
       engine.dispose();
       engineRef.current = null;
     };
   }, []);
 
+  // Pompe les niveaux de metering de l'engine vers le store, frame par frame.
+  const startMeterLoop = () => {
+    if (meterRafRef.current != null) return; // déjà en cours
+    const tick = () => {
+      const engine = engineRef.current;
+      if (engine) {
+        const { lanes, master } = engine.getLevels();
+        useMeterStore.getState().setLevels(lanes, master);
+      }
+      meterRafRef.current = requestAnimationFrame(tick);
+    };
+    meterRafRef.current = requestAnimationFrame(tick);
+  };
+
+  const stopMeterLoop = () => {
+    if (meterRafRef.current != null) {
+      cancelAnimationFrame(meterRafRef.current);
+      meterRafRef.current = null;
+    }
+    // Remet les mètres à 0 : à l'arrêt, l'UI affiche le silence (et non la dernière valeur figée).
+    useMeterStore.getState().setLevels(new Array(8).fill(0), 0);
+  };
+
   const play = () => {
     engineRef.current
       ?.start()
-      .then(() => usePatternStore.getState().setPlaying(true))
+      .then(() => {
+        usePatternStore.getState().setPlaying(true);
+        startMeterLoop();
+      })
       .catch((err) => console.error('AudioEngine: échec du démarrage', err));
   };
 
   const stop = () => {
     engineRef.current?.stop();
     usePatternStore.getState().setPlaying(false);
+    stopMeterLoop();
   };
 
   // Audition d'une piste (preview au clic sur un pad). Async côté moteur (init AudioContext) ;
