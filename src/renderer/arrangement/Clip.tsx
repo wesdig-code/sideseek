@@ -24,6 +24,7 @@ interface SharedClipProps {
   label: string;
   center?: boolean;
   onMouseDown?: (e: React.MouseEvent) => void;
+  onDoubleClick?: (e: React.MouseEvent) => void;
   onResizeStart?: (edge: 'l' | 'r', e: React.MouseEvent) => void;
 }
 type DrumClipProps = SharedClipProps & { clip: ClipModel; heights?: never };
@@ -42,12 +43,13 @@ function ResizeHandle({ edge, color, onResizeStart }: { edge: 'l' | 'r'; color: 
 }
 
 export function Clip(props: ClipProps) {
-  const { clip, heights, barW, color, selected, dim, dragging, label, center = false, onMouseDown, onResizeStart } = props;
+  const { clip, heights, barW, color, selected, dim, dragging, label, center = false, onMouseDown, onDoubleClick, onResizeStart } = props;
   const left = clip.startBar * barW;
   const width = clip.lengthBars * barW;
   const bars = heights ?? clipHeights((clip as ClipModel).steps, (clip as ClipModel).velocities);
   return (
     <div onMouseDown={onMouseDown}
+      onDoubleClick={(e) => { e.stopPropagation(); onDoubleClick?.(e); }}
       className={'absolute top-[5px] rounded-[6px] overflow-hidden group/clip transition-shadow ' + (dragging ? 'cursor-grabbing z-20' : 'cursor-grab')}
       style={{ left, width: width - 4, height: ROW_H - 14, background: `${color}1f`, border: `1px solid ${color}66`,
         boxShadow: selected || dragging ? `0 0 0 1.5px ${color}, 0 4px 14px ${color}33` : 'none', opacity: dim ? 0.5 : 1 }}
