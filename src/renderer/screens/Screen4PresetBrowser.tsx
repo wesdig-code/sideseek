@@ -193,6 +193,9 @@ export default function Screen4PresetBrowser() {
           <div className="flex items-center gap-2 h-9 px-3 rounded-lg bg-deep border border-edge focus-within:border-acid/40 transition text-muted">
             <IconSearch s={15} />
             <input
+              type="search"
+              name="preset-search"
+              aria-label="Rechercher un preset"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Rechercher un preset…"
