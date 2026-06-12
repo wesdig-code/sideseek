@@ -138,11 +138,13 @@ function MasterStrip() {
 
 export default function MixerView() {
   return (
-    <div className="h-full flex overflow-auto bg-deep">
-      {LANES.map((meta) => (
-        <LaneStrip key={meta.name} refLane={meta.ref} name={meta.name} color={meta.color} />
-      ))}
-      <MasterStrip />
+    <div className="h-full overflow-auto bg-deep">
+      <div className="h-full flex w-max mx-auto">
+        {LANES.map((meta) => (
+          <LaneStrip key={meta.name} refLane={meta.ref} name={meta.name} color={meta.color} />
+        ))}
+        <MasterStrip />
+      </div>
     </div>
   );
 }
