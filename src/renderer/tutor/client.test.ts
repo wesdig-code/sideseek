@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { dispatchTool } from './client';
+import { dispatchTool, TutorClient } from './client';
 import { usePatternStore } from '../store/pattern-store';
+import { useChatStore } from '../store/chat-store';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
 
 vi.mock('../presets/client', () => ({
@@ -111,5 +112,23 @@ describe('dispatchTool', () => {
     const r = await dispatchTool('load_preset', { presetId: 'dnb-prog-32' });
     expect(r.isError).toBe(true);
     expect(usePatternStore.getState().pattern.lead).toBe(before);
+  });
+});
+
+describe('TutorClient.send sans bridge (hors Electron)', () => {
+  beforeEach(() => useChatStore.getState().reset());
+
+  it('résout sans rejet de promesse et pose une erreur visible', async () => {
+    expect(window.sideseek).toBeUndefined(); // garantit l'absence de bridge en test
+
+    const client = new TutorClient();
+    // Ne doit pas rejeter (sinon `void client.send(...)` → Uncaught (in promise)).
+    await expect(client.send('salut')).resolves.toBeUndefined();
+
+    const state = useChatStore.getState();
+    expect(state.error).toBeTruthy();
+    expect(state.isStreaming).toBe(false);
+    // Le message utilisateur a quand même été ajouté au thread.
+    expect(state.messages.some((m) => m.role === 'user')).toBe(true);
   });
 });
