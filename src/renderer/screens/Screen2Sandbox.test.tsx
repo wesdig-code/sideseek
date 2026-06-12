@@ -71,6 +71,21 @@ describe('Screen2Sandbox / SandboxBar', () => {
     expect(usePatternStore.getState().pattern.swing).toBe(0.5);
   });
 
+  it('swing exact d’un preset : le preset correspondant est surligné', () => {
+    usePatternStore.getState().setSwing(0.3);
+    render(<Screen2Sandbox />);
+    expect(screen.getByText('Groove').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('swing hors preset (0.26) : aucun preset surligné, valeur réelle affichée', () => {
+    usePatternStore.getState().setSwing(0.26);
+    render(<Screen2Sandbox />);
+    for (const name of ['Droit', 'Léger', 'Groove', 'Shuffle'])
+      expect(screen.getByText(name).getAttribute('aria-pressed')).toBe('false');
+    // la valeur réelle (26 %) est affichée plutôt qu'un preset trompeur
+    expect(screen.getByText(/26\s*%/)).toBeInTheDocument();
+  });
+
   it('bascule entre vue Beat et vue Mélodie', () => {
     render(<Screen2Sandbox />);
     // Vue Beat par défaut : la grille (label KICK) est visible (peut apparaître plusieurs fois).

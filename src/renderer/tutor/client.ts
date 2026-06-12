@@ -117,6 +117,17 @@ export class TutorClient {
   // Un appel provider : stream → blocs assistant. Retourne null sur erreur.
   private oneTurn(): Promise<{ blocks: ContentBlock[] } | null> {
     return new Promise((resolve) => {
+      // Le bridge chat n'existe que dans le renderer Electron (preload). En revue
+      // UI via le dev server navigateur (ou si le main a planté), il est absent :
+      // on pose une erreur visible plutôt que de jeter (sinon `void client.send(...)`
+      // → Uncaught (in promise), cf. issue #10).
+      const chat = window.sideseek?.chat;
+      if (!chat) {
+        useChatStore.getState().setError('Tuteur indisponible : bridge chat absent (hors Electron ?).');
+        resolve(null);
+        return;
+      }
+
       const requestId = `req-${this.requestId++}`;
       const { messages } = useChatStore.getState();
       const snapshot = serializeSnapshot(usePatternStore.getState().pattern);
@@ -124,7 +135,7 @@ export class TutorClient {
       let text = '';
       useChatStore.getState().startStreaming();
 
-      const dispose = window.sideseek.chat.onChunk(({ requestId: id, chunk }) => {
+      const dispose = chat.onChunk(({ requestId: id, chunk }) => {
         if (id !== requestId) return;
         if (chunk.type === 'text_delta') {
           text += chunk.text;
@@ -142,7 +153,15 @@ export class TutorClient {
         }
       });
 
-      window.sideseek.chat.start({ requestId, messages, snapshot });
+      try {
+        chat.start({ requestId, messages, snapshot });
+      } catch (e) {
+        dispose();
+        useChatStore
+          .getState()
+          .setError(`Échec de l'envoi au tuteur : ${e instanceof Error ? e.message : String(e)}`);
+        resolve(null);
+      }
     });
   }
 }
