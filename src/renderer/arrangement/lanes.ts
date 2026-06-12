@@ -1,13 +1,17 @@
-import { ACID, MAGENTA } from '../theme';
+import { ACID, MAGENTA, AMBER } from '../theme';
 import type { LaneRef } from './song-store';
 
 export interface LaneMeta { ref: LaneRef; name: string; inst: string; color: string; }
 
-// 5 lanes en SP1 : 4 drum (ordre kick/clap/hat/bass) + lead.
+// 8 lanes dans l'ordre de la maquette (Écran 7 - Timeline). Les drums/lead pointent le
+// tuple/lead du Song ; rumble/pad/fx pointent song.aux par index.
 export const LANES: LaneMeta[] = [
-  { ref: 0, name: 'KICK', inst: '909', color: MAGENTA },
-  { ref: 1, name: 'CLAP', inst: 'analog', color: ACID },
-  { ref: 2, name: 'HATS', inst: 'closed 16e', color: ACID },
-  { ref: 3, name: 'BASS', inst: 'sub', color: ACID },
-  { ref: 'lead', name: 'LEAD', inst: 'supersaw', color: MAGENTA },
+  { ref: 0,           name: 'KICK',       inst: '909 distordu', color: MAGENTA },
+  { ref: 3,           name: 'SUB BASS',   inst: 'sub 150',      color: ACID    },
+  { ref: { aux: 0 },  name: 'RUMBLE',     inst: 'kick tail',    color: ACID    },
+  { ref: 1,           name: 'CLAP',       inst: 'analog',       color: ACID    },
+  { ref: 2,           name: 'HATS',       inst: 'closed 16e',   color: ACID    },
+  { ref: 'lead',      name: 'ACID LEAD',  inst: 'TB-303',       color: MAGENTA },
+  { ref: { aux: 1 },  name: 'ATMOS PAD',  inst: 'reverb pad',   color: AMBER   },
+  { ref: { aux: 2 },  name: 'FX / RISER', inst: 'uplifters',    color: AMBER   },
 ];

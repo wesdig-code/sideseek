@@ -14,3 +14,13 @@ export function leadClipHeights(notes: string[][], velocities: number[]): number
     return Math.max(0.06, Math.min(1, v));
   });
 }
+
+import type { AuxKind } from '../../shared/song-schema';
+
+// Figure d'onde des clips aux : rumble = ses steps ; pad/fx = enveloppe déterministe.
+export function auxClipHeights(kind: AuxKind, clip: { lengthBars: number; steps?: boolean[]; velocities?: number[] }): number[] {
+  if (kind === 'rumble' && clip.steps) return clipHeights(clip.steps, clip.velocities ?? []);
+  const n = clip.lengthBars * 8;
+  if (kind === 'pad') return Array.from({ length: n }, () => 0.5);          // nappe plate
+  return Array.from({ length: n }, (_, i) => 0.1 + (i / n) * 0.8);          // fx : rampe (riser)
+}

@@ -9,14 +9,12 @@ import { ROW_H } from './constants';
 export function TrackHeader({ meta, idx }: { meta: (typeof LANES)[number]; idx: number }) {
   const { ref, name, inst, color } = meta;
 
-  // TODO(SP2 Task 7): aux lanes ont leur propre TrackHeader — ref ici est toujours number | 'lead'
+  const isAux = typeof ref === 'object';
   const level = useSongStore((s) =>
-    ref === 'lead' ? (s.song.lead?.level ?? 0) : typeof ref === 'number' ? s.song.lanes[ref].level : 0,
-  );
+    isAux ? s.song.aux[ref.aux].level : ref === 'lead' ? (s.song.lead?.level ?? 0) : s.song.lanes[ref].level);
   const muted = useSongStore((s) =>
-    ref === 'lead' ? (s.song.lead?.muted ?? false) : typeof ref === 'number' ? s.song.lanes[ref].muted : false,
-  );
-  const soloed = useSongStore((s) => s.soloed[ref === 'lead' ? 4 : typeof ref === 'number' ? ref : 0]);
+    isAux ? s.song.aux[ref.aux].muted : ref === 'lead' ? (s.song.lead?.muted ?? false) : s.song.lanes[ref].muted);
+  const soloed = useSongStore((s) => s.soloed[isAux ? 5 + ref.aux : ref === 'lead' ? 4 : ref]);
   const toggleMute = useSongStore((s) => s.toggleMute);
   const toggleSolo = useSongStore((s) => s.toggleSolo);
 
