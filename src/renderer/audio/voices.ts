@@ -361,7 +361,8 @@ function createSoft(): LeadVoice {
 }
 
 export function createRumble(): Voice {
-  // Sub sinus distordu à longue chute : roule entre les kicks (sidechainé côté engine).
+  // Sub sinus distordu : roule entre les kicks (sidechainé côté engine).
+  // L'enveloppe Synth est fixe ; c'est la durée de note (rollSec) qui contrôle la longueur du roulement.
   const dist = new Tone.Distortion(0.2);
   const lp = new Tone.Filter(220, 'lowpass').connect(dist);
   const sub = new Tone.Synth({
@@ -369,13 +370,14 @@ export function createRumble(): Voice {
     envelope: { attack: 0.005, decay: 0.4, sustain: 0.25, release: 0.3 },
   }).connect(lp);
   let baseNote = 'C1';
-  let decay = 0.4;
+  let rollSec = 0.6; // longueur du roulement (durée de la note)
   return {
     out: dist,
-    trigger: (time, vel) => sub.triggerAttackRelease(baseNote, decay + 0.2, time, vel),
+    // Le sub tient pendant rollSec — c'est le roulement grave entre deux kicks.
+    trigger: (time, vel) => sub.triggerAttackRelease(baseNote, rollSec, time, vel),
     setParam: (key, v) => {
       if (key === 'tune') baseNote = Tone.Frequency(lerp(28, 60, v), 'hz').toNote();
-      if (key === 'decay') { decay = lerp(0.2, 1.2, v); sub.envelope.decay = decay; }
+      if (key === 'decay') rollSec = lerp(0.2, 1.4, v); // longueur du roulement (durée de la note)
       if (key === 'drive') dist.distortion = v;
       if (key === 'tone') lp.frequency.value = lerp(80, 600, v);
     },
