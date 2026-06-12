@@ -25,6 +25,7 @@ interface SongState {
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
   addDefaultClip: (lane: { aux: number }, atBar: number) => void;
   moveClip: (lane: LaneRef, index: number, toBar: number) => void;
+  resizeClip: (lane: LaneRef, index: number, newStartBar: number, newLengthBars: number) => void;
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
   selectClip: (lane: LaneRef, index: number) => void;
@@ -68,6 +69,36 @@ function overlaps(
   );
 }
 
+const STEPS_PER_BAR = 16;
+
+// Redimensionne un clip à [newStartBar, newStartBar+newLen) en gardant son contenu ANCRÉ à sa
+// position absolue : un pas/une note conserve sa place sur la timeline (rétrécir tronque,
+// agrandir complète avec du vide). Pad (accord) / fx (fxKind) : seule la durée change.
+function resizeClipContent(
+  clip: { startBar: number; lengthBars: number; steps?: boolean[]; velocities?: number[]; notes?: string[][] },
+  newStartBar: number,
+  newLen: number,
+): unknown {
+  const base = { ...clip, startBar: newStartBar, lengthBars: newLen };
+  const n = newLen * STEPS_PER_BAR;
+  const shift = (newStartBar - clip.startBar) * STEPS_PER_BAR; // index ancien = index nouveau + shift
+  if (clip.steps) {
+    return {
+      ...base,
+      steps: Array.from({ length: n }, (_, j) => clip.steps![j + shift] ?? false),
+      velocities: Array.from({ length: n }, (_, j) => clip.velocities![j + shift] ?? 0.8),
+    };
+  }
+  if (clip.notes) {
+    return {
+      ...base,
+      notes: Array.from({ length: n }, (_, j) => clip.notes![j + shift] ?? []),
+      velocities: Array.from({ length: n }, (_, j) => clip.velocities![j + shift] ?? 0.8),
+    };
+  }
+  return base; // pad (chord) / fx (fxKind) : contenu inchangé, seule la durée varie
+}
+
 export const useSongStore = create<SongState>((set) => ({
   song: makeEmptySong(),
   playheadBar: 0,
@@ -87,7 +118,9 @@ export const useSongStore = create<SongState>((set) => ({
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
-      const { lanes, lead } = clipFromPattern(pattern, atBar);
+      // atBar peut être fractionnaire (le playhead est une position sous-mesure) :
+      // on snappe à la mesure pour garantir un startBar entier (cf. #19).
+      const { lanes, lead } = clipFromPattern(pattern, Math.floor(atBar));
       let song = s.song;
       lanes.forEach((clip, i) => {
         if (overlaps(song.lanes[i].clips, clip.startBar, clip.lengthBars, -1)) return;
@@ -126,6 +159,20 @@ export const useSongStore = create<SongState>((set) => ({
       const snapped = clamp(Math.round(toBar), 0, s.song.lengthBars - clip.lengthBars);
       if (overlaps(clips, snapped, clip.lengthBars, index)) return {}; // chevauchement → no-op
       const next = clips.map((c, i) => (i === index ? { ...c, startBar: snapped } : c));
+      return { song: writeClips(s.song, lane, next) };
+    }),
+
+  resizeClip: (lane, index, newStartBar, newLengthBars) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index];
+      if (!clip) return {};
+      const len = Math.max(1, Math.round(newLengthBars)); // longueur minimale 1 mesure
+      const start = clamp(Math.round(newStartBar), 0, s.song.lengthBars - len); // dans le morceau
+      if (start === clip.startBar && len === clip.lengthBars) return {}; // pas de changement
+      if (overlaps(clips, start, len, index)) return {}; // anti-chevauchement (comme moveClip)
+      const resized = resizeClipContent(clip as Parameters<typeof resizeClipContent>[0], start, len);
+      const next = clips.map((c, i) => (i === index ? resized : c)) as typeof clips;
       return { song: writeClips(s.song, lane, next) };
     }),
 
