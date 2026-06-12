@@ -31,11 +31,13 @@ const VOICE_LABELS: Record<LeadVoiceType, string> = {
   supersaw: 'Supersaw',
   fmPiano: 'Piano FM',
   soft: 'Doux',
+  acid303: 'Acid 303',
 };
 const VOICE_HINTS: Record<LeadVoiceType, string> = {
   supersaw: 'Supersaw — nappe large et brillante (trance, big-room)',
   fmPiano: 'Piano électrique FM — esprit Rhodes/DX7, percussif (chords)',
   soft: 'Doux — onde triangle, nappe feutrée et discrète',
+  acid303: 'Acid 303 — TB-303 monophonique, filtre résonant, miaulement acid',
 };
 
 export function MelodyEditor({ auditionLead }: { auditionLead?: (notes: string[]) => void }) {

@@ -9,7 +9,7 @@ vi.mock('tone', () => {
   class Distortion { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); distortion = 0; }
   class MembraneSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; octaves = 6; pitchDecay = 0.05; }
   class NoiseSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; }
-  class MonoSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); filter = { Q: { value: 0 } }; filterEnvelope = { baseFrequency: 0, octaves: 0 }; portamento = 0; }
+  class MonoSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); filter = { Q: { value: 0 } }; filterEnvelope = { baseFrequency: 0, octaves: 0, decay: 0 }; envelope = { decay: 0 }; portamento = 0; }
   class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; constructor() { metalInstances.push(this); } }
   class Synth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); portamento = 0; envelope = { decay: 0 }; }
   class FMSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); }
@@ -75,6 +75,14 @@ describe('LeadVoice triggerChord duration', () => {
     const synth = polyInstances.at(-1);
     expect(synth.triggerAttackRelease).toHaveBeenCalledWith(['C4'], 1.5, 0, 0.8);
   });
+});
+
+it('createLeadVoice(acid303) accepte ses clés de params et se dispose', () => {
+  const v = createLeadVoice('acid303');
+  expect(() => {
+    for (const k of ['cutoff', 'reso', 'env', 'decay']) v.setParam(k, 0.5);
+  }).not.toThrow();
+  expect(() => v.dispose()).not.toThrow();
 });
 
 describe('createVoice factory (defaults)', () => {

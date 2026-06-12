@@ -38,13 +38,14 @@ export function trackParamKeys(role: Role, voiceType: string): readonly string[]
   return byType[voiceType] ?? SYNTH_PARAM_KEYS[role];
 }
 
-export const LEAD_VOICE_TYPES = ['supersaw', 'fmPiano', 'soft'] as const;
+export const LEAD_VOICE_TYPES = ['supersaw', 'fmPiano', 'soft', 'acid303'] as const;
 export type LeadVoiceType = (typeof LEAD_VOICE_TYPES)[number];
 
 export const LEAD_PARAM_KEYS = {
   supersaw: ['cutoff', 'reso', 'detune', 'release'],
   fmPiano: ['cutoff', 'brightness', 'bell', 'release'],
   soft: ['cutoff', 'reso', 'attack', 'release'],
+  acid303: ['cutoff', 'reso', 'env', 'decay'],
 } as const satisfies Record<LeadVoiceType, readonly string[]>;
 
 /**

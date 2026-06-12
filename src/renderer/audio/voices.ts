@@ -257,6 +257,33 @@ function createBassReese(): Voice {
   };
 }
 
+function createAcid303(): LeadVoice {
+  // TB-303 : monophonique, sawtooth, filtre lowpass très résonant, enveloppe de filtre
+  // percussive (le « miaulement » acid). Joue la note la plus grave de l'accord (mono).
+  const synth = new Tone.MonoSynth({
+    oscillator: { type: 'sawtooth' },
+    filter: { type: 'lowpass', rolloff: -24 },
+    filterEnvelope: { attack: 0.005, decay: 0.2, sustain: 0.1, release: 0.2, baseFrequency: 300, octaves: 3 },
+    envelope: { attack: 0.005, decay: 0.2, sustain: 0.2, release: 0.1 },
+  } as ConstructorParameters<typeof Tone.MonoSynth>[0]);
+  const filter = new Tone.Filter(8000, 'lowpass');
+  synth.connect(filter);
+  return {
+    out: filter,
+    triggerChord: (notes, time, vel, duration = '16n') => {
+      if (notes.length === 0) return;
+      synth.triggerAttackRelease(notes[0], duration, time, vel); // mono : 1re note
+    },
+    setParam: (key, v) => {
+      if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(80, 2000, v);
+      if (key === 'reso') synth.filter.Q.value = lerp(1, 18, v);
+      if (key === 'env') synth.filterEnvelope.octaves = lerp(0, 5, v);
+      if (key === 'decay') { synth.filterEnvelope.decay = lerp(0.05, 0.5, v); synth.envelope.decay = lerp(0.05, 0.5, v); }
+    },
+    dispose: () => { synth.dispose(); filter.dispose(); },
+  };
+}
+
 function createSupersaw(): LeadVoice {
   // Supersaw adouci : cutoff plafonné plus bas et résonance réduite par rapport à l'ancien
   // patch (qui montait à 12 kHz / Q 8) — c'est ce qui le rendait strident.
@@ -327,12 +354,10 @@ function createSoft(): LeadVoice {
 
 export function createLeadVoice(voiceType: LeadVoiceType): LeadVoice {
   switch (voiceType) {
-    case 'fmPiano':
-      return createFmPiano();
-    case 'soft':
-      return createSoft();
+    case 'fmPiano': return createFmPiano();
+    case 'soft': return createSoft();
+    case 'acid303': return createAcid303();
     case 'supersaw':
-    default:
-      return createSupersaw();
+    default: return createSupersaw();
   }
 }
