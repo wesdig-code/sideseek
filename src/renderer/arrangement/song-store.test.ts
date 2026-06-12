@@ -238,6 +238,36 @@ describe('édition du contenu de clip', () => {
   });
 });
 
+describe('mixage (SP4a)', () => {
+  beforeEach(() => useSongStore.getState().reset());
+  it('setBpm clampe 60-250', () => {
+    useSongStore.getState().setBpm(300);
+    expect(useSongStore.getState().song.bpm).toBe(250);
+    useSongStore.getState().setBpm(10);
+    expect(useSongStore.getState().song.bpm).toBe(60);
+  });
+  it('setLaneSend règle le send d\'une lane drum', () => {
+    useSongStore.getState().setLaneSend(0, 'reverb', 0.7);
+    expect(useSongStore.getState().song.lanes[0].sends.reverb).toBeCloseTo(0.7);
+  });
+  it('setLaneSend règle le send d\'une lane aux', () => {
+    useSongStore.getState().setLaneSend({ aux: 0 }, 'delay', 0.3);
+    expect(useSongStore.getState().song.aux[0].sends.delay).toBeCloseTo(0.3);
+  });
+  it('patchMaster / patchReverbBus / patchDelayBus fusionnent, song reste valide', () => {
+    const s = useSongStore.getState();
+    s.patchMaster({ level: 0.5, sidechainAmount: 0.9 });
+    s.patchReverbBus({ mix: 0.4 });
+    s.patchDelayBus({ feedback: 0.6 });
+    const m = useSongStore.getState().song.master;
+    expect(m.level).toBeCloseTo(0.5);
+    expect(m.sidechainAmount).toBeCloseTo(0.9);
+    expect(m.reverbBus.mix).toBeCloseTo(0.4);
+    expect(m.delayBus.feedback).toBeCloseTo(0.6);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+});
+
 describe('clips des lanes aux', () => {
   beforeEach(reset);
 
