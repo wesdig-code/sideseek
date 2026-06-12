@@ -87,7 +87,9 @@ export const useSongStore = create<SongState>((set) => ({
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
-      const { lanes, lead } = clipFromPattern(pattern, atBar);
+      // atBar peut être fractionnaire (le playhead est une position sous-mesure) :
+      // on snappe à la mesure pour garantir un startBar entier (cf. #19).
+      const { lanes, lead } = clipFromPattern(pattern, Math.floor(atBar));
       let song = s.song;
       lanes.forEach((clip, i) => {
         if (overlaps(song.lanes[i].clips, clip.startBar, clip.lengthBars, -1)) return;

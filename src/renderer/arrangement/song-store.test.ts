@@ -24,6 +24,15 @@ describe('songStore', () => {
     expect(SongSchema.safeParse(song).success).toBe(true);
   });
 
+  it('addClipsFromPattern snappe un atBar fractionnaire à la mesure entière', () => {
+    // Le playhead est désormais une position sous-mesure (float) ; l'insertion doit rester
+    // sur une frontière de mesure (startBar entier), sinon Zod rejette le clip (#19).
+    useSongStore.getState().addClipsFromPattern(INITIAL_PATTERN, 2.5);
+    const { song } = useSongStore.getState();
+    expect(song.lanes[0].clips[0].startBar).toBe(2);
+    expect(SongSchema.safeParse(song).success).toBe(true);
+  });
+
   it('moveClip déplace en snappant à la mesure et clampant aux limites', () => {
     useSongStore.getState().addClipsFromPattern(INITIAL_PATTERN, 0);
     useSongStore.getState().moveClip(0, 0, 10);

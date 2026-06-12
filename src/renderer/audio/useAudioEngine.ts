@@ -9,11 +9,12 @@ export function useAudioEngine() {
 
   useEffect(() => {
     const engine = new AudioEngine();
-    // En mode arrangement, le pas absolu pilote le playhead (1 barre = 16 pas) ;
-    // sinon il pilote le pas courant du pattern de la sandbox.
+    // En mode arrangement, le pas absolu pilote le playhead. Position en mesures FRACTIONNAIRE
+    // (i / 16, pas Math.floor) → le playhead défile à chaque pas plutôt que de sauter d'une
+    // mesure entière (sinon il paraît figé ~1,6 s entre deux mesures, cf. #19).
     engine.setOnStep((i) => {
       if (useUiStore.getState().view === 'arrangement') {
-        useSongStore.getState().setPlayheadBar(Math.floor(i / 16));
+        useSongStore.getState().setPlayheadBar(i / 16);
       } else {
         usePatternStore.getState().setCurrentStep(i);
       }
