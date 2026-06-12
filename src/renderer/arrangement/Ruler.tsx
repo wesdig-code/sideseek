@@ -1,16 +1,18 @@
 import { useSongStore } from './song-store';
-import { BAR_W, RULER_H } from './constants';
+import { RULER_H } from './constants';
+import { useBarW } from './useBarW';
 
-// Règle des mesures / temps. Largeur = BAR_W * lengthBars. Surbrillance de la région bouclée.
+// Règle des mesures / temps. Largeur = barW * lengthBars. Surbrillance de la région bouclée.
 export function Ruler() {
   const bars = useSongStore((s) => s.song.lengthBars);
   const loop = useSongStore((s) => s.song.loop);
+  const barW = useBarW();
   return (
-    <div className="sticky top-0 z-30 bg-surface border-b border-edge" style={{ height: RULER_H, width: BAR_W * bars }}>
+    <div className="sticky top-0 z-30 bg-surface border-b border-edge" style={{ height: RULER_H, width: barW * bars }}>
       {loop && (
         <div
           className="absolute top-0 bottom-0 bg-acid/10 border-x border-acid/40"
-          style={{ left: loop.start * BAR_W, width: (loop.end - loop.start) * BAR_W }}
+          style={{ left: loop.start * barW, width: (loop.end - loop.start) * barW }}
         >
           <div className="absolute -top-px left-0 right-0 h-[3px] bg-acid"></div>
         </div>
@@ -19,7 +21,7 @@ export function Ruler() {
         <div
           key={b}
           className="absolute top-0 bottom-0 border-r border-edge/70 flex flex-col justify-between py-1.5 pl-1.5"
-          style={{ left: b * BAR_W, width: BAR_W }}
+          style={{ left: b * barW, width: barW }}
         >
           <span
             className={

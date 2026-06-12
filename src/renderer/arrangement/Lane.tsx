@@ -4,6 +4,7 @@ import { Clip } from './Clip';
 import { leadClipHeights, auxClipHeights } from './clip-wave';
 import { LANES } from './lanes';
 import { BAR_W, ROW_H } from './constants';
+import { useBarW } from './useBarW';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
@@ -31,20 +32,20 @@ function liveGeom(d: Drag, songLen: number): { startBar: number; lengthBars: num
 }
 
 // Grille de mesures + surbrillance loop, commune à toutes les branches.
-function LaneGrid({ bars, loop }: { bars: number; loop: { start: number; end: number } | null }) {
+function LaneGrid({ bars, loop, barW }: { bars: number; loop: { start: number; end: number } | null; barW: number }) {
   return (
     <>
       {Array.from({ length: bars }).map((_, b) => (
         <div
           key={b}
           className="absolute top-0 bottom-0 border-r"
-          style={{ left: (b + 1) * BAR_W, width: 0, borderColor: (b + 1) % 4 === 0 ? '#2a2a3a' : '#1a1a26' }}
+          style={{ left: (b + 1) * barW, width: 0, borderColor: (b + 1) % 4 === 0 ? '#2a2a3a' : '#1a1a26' }}
         ></div>
       ))}
       {loop && (
         <div
           className="absolute top-0 bottom-0 bg-acid/[0.035]"
-          style={{ left: loop.start * BAR_W, width: (loop.end - loop.start) * BAR_W }}
+          style={{ left: loop.start * barW, width: (loop.end - loop.start) * barW }}
         ></div>
       )}
     </>
@@ -63,6 +64,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const selectClip = useSongStore((s) => s.selectClip);
   const addDefaultClip = useSongStore((s) => s.addDefaultClip);
 
+  const barW = useBarW();
   const [drag, setDrag] = useState<Drag | null>(null);
   const isAux = typeof ref === 'object';
 
@@ -103,7 +105,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const onDoubleClick = (e: React.MouseEvent) => {
     if (!isAux) return; // drums/lead via « Envoyer la boucle »
     const rect = e.currentTarget.getBoundingClientRect();
-    const bar = Math.floor((e.clientX - rect.left) / BAR_W);
+    const bar = Math.floor((e.clientX - rect.left) / barW);
     addDefaultClip(ref, bar); // ref narrowed to { aux } by isAux guard
   };
 
@@ -113,16 +115,17 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
     if (!lane)
       return (
         <div className="relative border-b border-edge" style={{ height: ROW_H }}>
-          <LaneGrid bars={bars} loop={loop} />
+          <LaneGrid bars={bars} loop={loop} barW={barW} />
         </div>
       );
     return (
       <div className="relative border-b border-edge" style={{ height: ROW_H }} onDoubleClick={onDoubleClick}>
-        <LaneGrid bars={bars} loop={loop} />
+        <LaneGrid bars={bars} loop={loop} barW={barW} />
         {lane.clips.map((c, i) => (
           <Clip
             key={i}
             clip={{ ...c, ...geom(i, c) }}
+            barW={barW}
             color={color}
             center={lane.kind !== 'rumble'}
             label={`${geom(i, c).lengthBars}m`}
@@ -141,12 +144,13 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
 
   return (
     <div className="relative border-b border-edge" style={{ height: ROW_H }} onDoubleClick={onDoubleClick}>
-      <LaneGrid bars={bars} loop={loop} />
+      <LaneGrid bars={bars} loop={loop} barW={barW} />
       {ref === 'lead'
         ? (lead?.clips ?? []).map((c, i) => (
             <Clip
               key={i}
               clip={{ ...c, ...geom(i, c) }}
+              barW={barW}
               color={color}
               center
               label={`${geom(i, c).lengthBars}m`}
@@ -162,6 +166,7 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
               <Clip
                 key={i}
                 clip={{ ...c, ...geom(i, c) }}
+                barW={barW}
                 color={color}
                 center={center}
                 label={`${geom(i, c).lengthBars}m`}

@@ -8,14 +8,16 @@ import { TrackHeader } from './TrackHeader';
 import { ArrangeToolbar } from './ArrangeToolbar';
 import { StatusBar } from './StatusBar';
 import { IconAddTrack } from './icons';
-import { BAR_W, RULER_H, HEADER_W } from './constants';
+import { RULER_H, HEADER_W } from './constants';
+import { useBarW } from './useBarW';
 import { useClipKeyboard } from './useClipKeyboard';
 
 // Zone de travail : grille collante (en-têtes + règle figés) et playhead qui défile avec le contenu.
 function ArrangeZone() {
   const lengthBars = useSongStore((s) => s.song.lengthBars);
   const playheadBar = useSongStore((s) => s.playheadBar);
-  const tlW = BAR_W * lengthBars;
+  const barW = useBarW();
+  const tlW = barW * lengthBars;
 
   return (
     <div className="flex-1 min-h-0 overflow-auto relative bg-deep dotgrid">
@@ -51,7 +53,7 @@ function ArrangeZone() {
         ))}
 
         {/* playhead (scrolle avec le contenu) */}
-        <div className="absolute z-[35] pointer-events-none" style={{ left: HEADER_W + playheadBar * BAR_W, top: 0, bottom: 0 }}>
+        <div className="absolute z-[35] pointer-events-none" style={{ left: HEADER_W + playheadBar * barW, top: 0, bottom: 0 }}>
           <div className="absolute top-0 bottom-0 w-px" style={{ background: ACID, boxShadow: `0 0 8px ${ACID}` }}></div>
           <div className="absolute -left-[5px]" style={{ top: 0 }}>
             <div

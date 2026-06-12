@@ -1,6 +1,6 @@
 import React from 'react';
 import { clipHeights } from './clip-wave';
-import { BAR_W, ROW_H } from './constants';
+import { ROW_H } from './constants';
 import type { Clip as ClipModel } from '../../shared/song-schema';
 
 function ClipWave({ color, heights, center }: { color: string; heights: number[]; center: boolean }) {
@@ -16,6 +16,7 @@ function ClipWave({ color, heights, center }: { color: string; heights: number[]
 
 type ClipGeom = Pick<ClipModel, 'startBar' | 'lengthBars'>;
 interface SharedClipProps {
+  barW: number;
   color: string;
   selected?: boolean;
   dim?: boolean;
@@ -41,9 +42,9 @@ function ResizeHandle({ edge, color, onResizeStart }: { edge: 'l' | 'r'; color: 
 }
 
 export function Clip(props: ClipProps) {
-  const { clip, heights, color, selected, dim, dragging, label, center = false, onMouseDown, onResizeStart } = props;
-  const left = clip.startBar * BAR_W;
-  const width = clip.lengthBars * BAR_W;
+  const { clip, heights, barW, color, selected, dim, dragging, label, center = false, onMouseDown, onResizeStart } = props;
+  const left = clip.startBar * barW;
+  const width = clip.lengthBars * barW;
   const bars = heights ?? clipHeights((clip as ClipModel).steps, (clip as ClipModel).velocities);
   return (
     <div onMouseDown={onMouseDown}

@@ -1,6 +1,7 @@
 import React from 'react';
 import { useSongStore } from './song-store';
 import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
 import { IconCursor, IconPencil, IconScissors, IconHand, IconMagnet, IconLoop, IconZoomIn, IconZoomOut } from './icons';
 import { IconChevron } from '../components/icons';
 
@@ -27,6 +28,8 @@ function ToolBtn({ children, active, disabled, title }: {
 export function ArrangeToolbar() {
   const loop = useSongStore((s) => s.song.loop);
   const lengthBars = useSongStore((s) => s.song.lengthBars);
+  const zoom = useUiStore((s) => s.zoom);
+  const setZoom = useUiStore((s) => s.setZoom);
 
   const sendLoop = () => {
     useSongStore
@@ -70,14 +73,20 @@ export function ArrangeToolbar() {
       {/* longueur projet */}
       <span className="font-mono text-[11px] text-muted">{lengthBars} mesures</span>
       <div className="w-px h-6 bg-edge"></div>
-      {/* zoom (visuel) */}
+      {/* zoom */}
       <div className="flex items-center gap-2 text-muted">
-        <button className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition"><IconZoomOut s={16} /></button>
-        <div className="w-24 h-1 rounded-full bg-edge relative">
-          <div className="absolute left-0 top-0 bottom-0 w-[46%] rounded-full bg-acid"></div>
-          <div className="absolute top-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-txt" style={{ left: '46%' }}></div>
-        </div>
-        <button className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition"><IconZoomIn s={16} /></button>
+        <button onClick={() => setZoom(zoom - 0.25)} className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition" title="Dézoomer"><IconZoomOut s={16} /></button>
+        <input
+          type="range"
+          min={0.5}
+          max={2}
+          step={0.25}
+          value={zoom}
+          onChange={(e) => setZoom(Number(e.target.value))}
+          aria-label="Zoom"
+          className="w-24 accent-acid"
+        />
+        <button onClick={() => setZoom(zoom + 0.25)} className="w-7 h-7 rounded-md grid place-items-center hover:text-txt hover:bg-elevated transition" title="Zoomer"><IconZoomIn s={16} /></button>
       </div>
     </div>
   );
