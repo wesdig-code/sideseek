@@ -5,6 +5,9 @@ import type { Pattern } from '../../shared/schema';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
+// Index solo transient : 0-3 drums, 4 lead, 5-7 aux[0-2]. Doit suivre makeEmptySong (3 aux).
+const SOLOED_LENGTH = 4 /* drums */ + 1 /* lead */ + 3 /* aux */;
+
 // Cible d'un clip : 0-3 = lanes drum, 'lead', ou { aux: index }.
 export type LaneRef = number | 'lead' | { aux: number };
 
@@ -20,7 +23,7 @@ interface SongState {
   reset: () => void;
   loadSong: (s: Song) => void;
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
-  addDefaultClip: (lane: LaneRef, atBar: number) => void;
+  addDefaultClip: (lane: { aux: number }, atBar: number) => void;
   moveClip: (lane: LaneRef, index: number, toBar: number) => void;
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
@@ -69,18 +72,18 @@ export const useSongStore = create<SongState>((set) => ({
   song: makeEmptySong(),
   playheadBar: 0,
   selectedClip: null,
-  soloed: Array(8).fill(false),
+  soloed: Array(SOLOED_LENGTH).fill(false),
 
   reset: () =>
     set({
       song: makeEmptySong(),
       playheadBar: 0,
       selectedClip: null,
-      soloed: Array(8).fill(false),
+      soloed: Array(SOLOED_LENGTH).fill(false),
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, soloed: Array(8).fill(false) }),
+    set({ song: s, playheadBar: 0, selectedClip: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -98,7 +101,7 @@ export const useSongStore = create<SongState>((set) => ({
 
   addDefaultClip: (lane, atBar) =>
     set((s) => {
-      if (!isAux(lane)) return {}; // SP2 : seules les lanes aux se créent au double-clic
+      // double-clic : crée un clip par défaut sur une lane aux (drums/lead via « Envoyer la boucle »)
       const auxLane = s.song.aux[lane.aux];
       if (!auxLane) return {};
       const len = auxLane.kind === 'fx' ? 2 : 1;
@@ -182,6 +185,7 @@ export const useSongStore = create<SongState>((set) => ({
   toggleSolo: (lane) =>
     set((s) => {
       const idx = isAux(lane) ? 5 + lane.aux : lane === 'lead' ? 4 : (lane as number);
+      if (idx < 0 || idx >= s.soloed.length) return {};
       return { soloed: s.soloed.map((v, i) => (i === idx ? !v : v)) };
     }),
 
