@@ -30,6 +30,8 @@ export class AudioEngine {
   private song: Song | null = null;
   /** État solo transient (par index de piste). Hors Pattern : non persisté, géré côté mixer. */
   private soloed: boolean[] = [false, false, false, false, false];
+  /** Solo d'arrangement transient : index 0-3 drums, 4 lead, 5-7 aux[0-2]. */
+  private arrangementSoloed: boolean[] = [];
   private auxVoices: (Voice | LeadVoice | FxVoice)[] = [];
   private auxFilters: Tone.Filter[] = [];
   private auxGains: Tone.Gain[] = [];
@@ -55,6 +57,12 @@ export class AudioEngine {
   setSolo(soloed: boolean[]) {
     this.soloed = soloed;
     if (this.built && this.pattern) this.applyTrackGains(this.pattern);
+  }
+
+  /** Solo d'arrangement (index : 0-3 drums, 4 lead, 5-7 aux). Réapplique les gains du song. */
+  setArrangementSolo(soloed: boolean[]) {
+    this.arrangementSoloed = soloed;
+    if (this.built && this.mode === 'arrangement' && this.song) this.applySong(this.song);
   }
 
   private makeAuxVoice(kind: AuxKind): Voice | LeadVoice | FxVoice {
@@ -324,6 +332,8 @@ export class AudioEngine {
     transport.swingSubdivision = '16n';
     if (!this.built || this.mode !== 'arrangement') return;
 
+    const anySolo = this.arrangementSoloed.some(Boolean);
+
     // Sound-design par lane (hot-swap voiceType identique à applyPattern).
     song.lanes.forEach((lane, i) => {
       const vt = trackVoiceType(lane);
@@ -339,7 +349,7 @@ export class AudioEngine {
       const f = this.filters[i];
       if (lane.filter.type === 'off') f.frequency.value = 20000;
       else { f.type = lane.filter.type === 'hp' ? 'highpass' : 'lowpass'; f.frequency.value = lane.filter.cutoff; f.Q.value = lane.filter.resonance * 12; }
-      this.trackGains[i].gain.value = lane.muted ? 0 : lane.level;
+      this.trackGains[i].gain.value = !lane.muted && (!anySolo || this.arrangementSoloed[i]) ? lane.level : 0;
     });
     if (song.lead) {
       const l = song.lead;
@@ -354,7 +364,7 @@ export class AudioEngine {
       this.leadSendDelay.gain.value = l.sends.delay;
       if (l.filter.type === 'off') this.leadFilter.frequency.value = 20000;
       else { this.leadFilter.type = l.filter.type === 'hp' ? 'highpass' : 'lowpass'; this.leadFilter.frequency.value = l.filter.cutoff; this.leadFilter.Q.value = l.filter.resonance * 12; }
-      this.leadGain.gain.value = l.muted ? 0 : l.level;
+      this.leadGain.gain.value = !l.muted && (!anySolo || this.arrangementSoloed[4]) ? l.level : 0;
     }
 
     // Voix aux : créées une fois par index (le kind d'une lane aux est fixe dans le morceau),
@@ -383,7 +393,7 @@ export class AudioEngine {
       const f = this.auxFilters[i];
       if (lane.filter.type === 'off') f.frequency.value = 20000;
       else { f.type = lane.filter.type === 'hp' ? 'highpass' : 'lowpass'; f.frequency.value = lane.filter.cutoff; f.Q.value = lane.filter.resonance * 12; }
-      this.auxGains[i].gain.value = lane.muted ? 0 : lane.level;
+      this.auxGains[i].gain.value = !lane.muted && (!anySolo || this.arrangementSoloed[5 + i]) ? lane.level : 0;
     });
 
     // Bus FX + master (identique au mode sandbox).

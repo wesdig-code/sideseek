@@ -398,6 +398,37 @@ describe('AudioEngine — voix aux', () => {
   });
 });
 
+describe('AudioEngine — arrangement solo', () => {
+  it('applySong : un solo coupe les autres lanes (drums)', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const engine = new AudioEngine();
+    engine.setMode('arrangement');
+    const song = makeEmptySong();
+    await engine.start();
+    engine.setArrangementSolo([false, true, false, false, false, false, false, false]); // solo lane 1
+    engine.applySong(song);
+    expect((engine as any).trackGains[1].gain.value).toBeGreaterThan(0);
+    expect((engine as any).trackGains[0].gain.value).toBe(0);
+    expect((engine as any).trackGains[2].gain.value).toBe(0);
+    engine.dispose();
+  });
+  it('applySong : sans solo, seules les lanes mutées sont coupées', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const engine = new AudioEngine();
+    engine.setMode('arrangement');
+    const song = makeEmptySong();
+    song.lanes[0].muted = true;
+    await engine.start();
+    engine.setArrangementSolo([false, false, false, false, false, false, false, false]);
+    engine.applySong(song);
+    expect((engine as any).trackGains[0].gain.value).toBe(0);
+    expect((engine as any).trackGains[1].gain.value).toBeGreaterThan(0);
+    engine.dispose();
+  });
+});
+
 describe('AudioEngine — mode arrangement', () => {
   beforeEach(() => { seqInstances.length = 0; });
 

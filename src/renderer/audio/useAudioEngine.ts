@@ -57,10 +57,21 @@ export function useAudioEngine() {
       }
     });
 
+    // Solo d'arrangement → moteur.
+    let lastArrSoloed = useSongStore.getState().soloed;
+    engine.setArrangementSolo(lastArrSoloed);
+    const unsubSolo = useSongStore.subscribe((s) => {
+      if (s.soloed !== lastArrSoloed) {
+        lastArrSoloed = s.soloed;
+        engine.setArrangementSolo(s.soloed);
+      }
+    });
+
     return () => {
       unsub();
       unsubView();
       unsubSong();
+      unsubSolo();
       engine.dispose();
       engineRef.current = null;
     };
