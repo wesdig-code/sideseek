@@ -94,4 +94,23 @@ describe('dispatchSongTool', () => {
     const r = await dispatchSongTool('nope', {});
     expect(r.isError).toBe(true);
   });
+
+  it('duplicate_clip duplique le clip dans le premier emplacement libre', async () => {
+    await dispatchSongTool('add_clip', { lane: 'kick', atBar: 0, lengthBars: 1 });
+    const r = await dispatchSongTool('duplicate_clip', { lane: 'kick', index: 0 });
+    expect(r.isError).toBe(false);
+    expect(useSongStore.getState().song.lanes[0].clips.length).toBe(2);
+  });
+
+  it('duplicate_clip index hors borne → isError', async () => {
+    const r = await dispatchSongTool('duplicate_clip', { lane: 'kick', index: 5 });
+    expect(r.isError).toBe(true);
+  });
+
+  it('move_clip vers la position courante → succès no-op (rien à faire)', async () => {
+    await dispatchSongTool('add_clip', { lane: 'hats', atBar: 3, lengthBars: 1 });
+    const r = await dispatchSongTool('move_clip', { lane: 'hats', index: 0, toBar: 3 });
+    expect(r.isError).toBe(false);
+    expect(r.content).toMatch(/rien à faire/);
+  });
 });

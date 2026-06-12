@@ -60,7 +60,7 @@ interface SongState {
 }
 
 // Clips d'une lane (drum, lead, ou aux), lecture seule.
-function readClips(song: Song, lane: LaneRef): { startBar: number; lengthBars: number }[] {
+export function readClips(song: Song, lane: LaneRef): { startBar: number; lengthBars: number }[] {
   if (isAux(lane)) return song.aux[lane.aux]?.clips ?? [];
   return lane === 'lead' ? (song.lead?.clips ?? []) : song.lanes[lane as number].clips;
 }

@@ -4,7 +4,7 @@ import {
   AddLoopInput, AddClipInput, MoveClipInput, DeleteClipInput, DuplicateClipInput,
   SetSongBpmInput, SetLaneMixInput, SetMasterInput,
 } from '../../shared/chat-schema';
-import { useSongStore, type LaneRef } from './song-store';
+import { useSongStore, readClips, type LaneRef } from './song-store';
 import { usePatternStore } from '../store/pattern-store';
 import { serializeSongSnapshot } from './song-snapshot';
 import { LANES } from './lanes';
@@ -15,12 +15,6 @@ const err = (e: { error: { message: string } }): ToolOutcome => ({
   content: `Entrée invalide : ${e.error.message}`,
   isError: true,
 });
-
-function clipsOf(song: Song, ref: LaneRef): { startBar: number; lengthBars: number }[] {
-  if (typeof ref === 'object') return song.aux[ref.aux]?.clips ?? [];
-  if (ref === 'lead') return song.lead?.clips ?? [];
-  return song.lanes[ref].clips;
-}
 
 function totalClips(song: Song): number {
   return (
@@ -48,9 +42,9 @@ export async function dispatchSongTool(name: string, input: unknown): Promise<To
       const r = AddClipInput.safeParse(input);
       if (!r.success) return err(r);
       const ref = SLUG_TO_REF[r.data.lane];
-      const before = clipsOf(get().song, ref).length;
+      const before = readClips(get().song, ref).length;
       get().drawClip(ref, r.data.atBar, r.data.lengthBars);
-      return clipsOf(get().song, ref).length > before
+      return readClips(get().song, ref).length > before
         ? { content: `Clip ${r.data.lane} posé à la mesure ${r.data.atBar + 1}.`, isError: false }
         : { content: `Clip ${r.data.lane} non posé : chevauchement ou pas de place à la mesure ${r.data.atBar + 1}.`, isError: true };
     }
@@ -58,21 +52,23 @@ export async function dispatchSongTool(name: string, input: unknown): Promise<To
       const r = MoveClipInput.safeParse(input);
       if (!r.success) return err(r);
       const ref = SLUG_TO_REF[r.data.lane];
-      const clips = clipsOf(get().song, ref);
+      const clips = readClips(get().song, ref);
       if (r.data.index >= clips.length)
         return { content: `Index ${r.data.index} hors borne (${clips.length} clips sur ${r.data.lane}).`, isError: true };
       const wasAt = clips[r.data.index].startBar;
       get().moveClip(ref, r.data.index, r.data.toBar);
-      const nowAt = clipsOf(get().song, ref)[r.data.index].startBar;
-      return nowAt !== wasAt
-        ? { content: `Clip ${r.data.lane} #${r.data.index} déplacé à la mesure ${nowAt + 1}.`, isError: false }
-        : { content: `Clip ${r.data.lane} #${r.data.index} non déplacé : chevauchement ou déjà à la mesure ${r.data.toBar + 1}.`, isError: true };
+      const nowAt = readClips(get().song, ref)[r.data.index].startBar;
+      if (nowAt !== wasAt)
+        return { content: `Clip ${r.data.lane} #${r.data.index} déplacé à la mesure ${nowAt + 1}.`, isError: false };
+      if (r.data.toBar === wasAt)
+        return { content: `Clip ${r.data.lane} #${r.data.index} déjà à la mesure ${wasAt + 1}, rien à faire.`, isError: false };
+      return { content: `Clip ${r.data.lane} #${r.data.index} non déplacé : chevauchement à la mesure ${r.data.toBar + 1}.`, isError: true };
     }
     case 'delete_clip': {
       const r = DeleteClipInput.safeParse(input);
       if (!r.success) return err(r);
       const ref = SLUG_TO_REF[r.data.lane];
-      const clips = clipsOf(get().song, ref);
+      const clips = readClips(get().song, ref);
       if (r.data.index >= clips.length)
         return { content: `Index ${r.data.index} hors borne (${clips.length} clips sur ${r.data.lane}).`, isError: true };
       get().deleteClip(ref, r.data.index);
@@ -82,11 +78,11 @@ export async function dispatchSongTool(name: string, input: unknown): Promise<To
       const r = DuplicateClipInput.safeParse(input);
       if (!r.success) return err(r);
       const ref = SLUG_TO_REF[r.data.lane];
-      const before = clipsOf(get().song, ref).length;
+      const before = readClips(get().song, ref).length;
       if (r.data.index >= before)
         return { content: `Index ${r.data.index} hors borne (${before} clips sur ${r.data.lane}).`, isError: true };
       get().duplicateClip(ref, r.data.index);
-      return clipsOf(get().song, ref).length > before
+      return readClips(get().song, ref).length > before
         ? { content: `Clip ${r.data.lane} #${r.data.index} dupliqué.`, isError: false }
         : { content: `Pas de place pour dupliquer le clip ${r.data.lane} #${r.data.index}.`, isError: true };
     }
