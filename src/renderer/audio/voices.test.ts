@@ -2,13 +2,30 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const polyInstances: any[] = [];
 const metalInstances: any[] = [];
+
+// Stub AudioParam-like object with scheduling methods
+const makeAudioParam = (initial = 0) => ({
+  value: initial,
+  cancelScheduledValues: vi.fn().mockReturnThis(),
+  setValueAtTime: vi.fn().mockReturnThis(),
+  linearRampToValueAtTime: vi.fn().mockReturnThis(),
+  exponentialRampToValueAtTime: vi.fn().mockReturnThis(),
+});
+
 vi.mock('tone', () => {
-  class Filter { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); frequency = { value: 0 }; Q = { value: 0 }; type = 'lowpass'; }
-  class Gain { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); gain = { value: 1 }; }
+  class Filter {
+    connect = vi.fn().mockReturnThis(); dispose = vi.fn();
+    frequency = makeAudioParam(0); Q = { value: 0 }; type = 'lowpass';
+  }
+  class Gain {
+    connect = vi.fn().mockReturnThis(); dispose = vi.fn();
+    gain = makeAudioParam(1);
+  }
   class Panner { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); pan = { value: 0 }; }
   class Distortion { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); distortion = 0; }
   class MembraneSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; octaves = 6; pitchDecay = 0.05; }
   class NoiseSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); envelope = { decay: 0 }; }
+  class Noise { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); start = vi.fn().mockReturnThis(); stop = vi.fn().mockReturnThis(); }
   class MonoSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); filter = { Q: { value: 0 } }; filterEnvelope = { baseFrequency: 0, octaves: 0, decay: 0 }; envelope = { decay: 0 }; portamento = 0; }
   class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; constructor() { metalInstances.push(this); } }
   class Synth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); triggerAttackRelease = vi.fn(); portamento = 0; envelope = { decay: 0 }; }
@@ -19,11 +36,13 @@ vi.mock('tone', () => {
     voiceClass: any;
     constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
-  return { Filter, Gain, Panner, Distortion, MembraneSynth, NoiseSynth, MonoSynth, MetalSynth, Synth, FMSynth, PolySynth };
+  const Frequency = vi.fn((_val: any, _unit?: string) => ({ toNote: vi.fn().mockReturnValue('C1') }));
+  return { Filter, Gain, Panner, Distortion, MembraneSynth, NoiseSynth, Noise, MonoSynth, MetalSynth, Synth, FMSynth, PolySynth, Frequency };
 });
 
-import { createLeadVoice, createVoice } from './voices';
+import { createLeadVoice, createVoice, createRumble, createPad, createFx } from './voices';
 import { ROLES, TRACK_VOICE_TYPES, trackParamKeys } from '../../shared/schema';
+import { AUX_PARAM_KEYS } from '../../shared/song-schema';
 
 beforeEach(() => { polyInstances.length = 0; metalInstances.length = 0; });
 
@@ -126,4 +145,25 @@ describe('createVoice alternatives', () => {
     createVoice('hat'); // closed → pas de MetalSynth
     expect(metalInstances.length).toBe(0);
   });
+});
+
+it('createRumble accepte ses params et se dispose', () => {
+  const v = createRumble();
+  expect(() => { for (const k of AUX_PARAM_KEYS.rumble) v.setParam(k, 0.5); }).not.toThrow();
+  expect(() => v.dispose()).not.toThrow();
+});
+
+it('createPad accepte ses params, joue un accord et se dispose', () => {
+  const v = createPad();
+  expect(() => { for (const k of AUX_PARAM_KEYS.pad) v.setParam(k, 0.5); }).not.toThrow();
+  expect(() => v.triggerChord(['C3', 'D#3', 'G3'], 0, 0.7, '1m')).not.toThrow();
+  expect(() => v.dispose()).not.toThrow();
+});
+
+it('createFx accepte ses params, déclenche chaque fxKind et se dispose', () => {
+  const v = createFx();
+  expect(() => { for (const k of AUX_PARAM_KEYS.fx) v.setParam(k, 0.5); }).not.toThrow();
+  for (const kind of ['riser', 'impact', 'downlifter'] as const)
+    expect(() => v.triggerFx(kind, 0, 0.8, 1.5)).not.toThrow();
+  expect(() => v.dispose()).not.toThrow();
 });
