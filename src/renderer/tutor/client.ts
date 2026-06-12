@@ -1,14 +1,24 @@
-import type { ContentBlock, ToolUseBlock } from '../../shared/chat-schema';
+import type { ContentBlock, ToolUseBlock, ChatStartSurface } from '../../shared/chat-schema';
 import { LoadPatternInput, LoadPresetInput, ListPresetsInput, LoadProgressionInput } from '../../shared/chat-schema';
 import { usePatternStore } from '../store/pattern-store';
 import { useChatStore } from '../store/chat-store';
 import { applyPreset } from '../presets/apply';
 import { listPresets } from '../presets/client';
 import { serializeSnapshot } from './snapshot';
+import { useUiStore } from '../store/ui-store';
+import { useSongStore } from '../arrangement/song-store';
+import { serializeSongSnapshot } from '../arrangement/song-snapshot';
+import { dispatchSongTool } from '../arrangement/song-tutor';
 
 export interface ToolOutcome { content: string; isError: boolean }
 
+const SONG_TOOL_NAMES = new Set([
+  'add_loop', 'add_clip', 'move_clip', 'delete_clip', 'duplicate_clip',
+  'set_song_bpm', 'set_lane_mix', 'set_master', 'get_song_state',
+]);
+
 export async function dispatchTool(name: string, input: unknown): Promise<ToolOutcome> {
+  if (SONG_TOOL_NAMES.has(name)) return dispatchSongTool(name, input);
   switch (name) {
     case 'load_pattern': {
       const r = LoadPatternInput.safeParse(input);
@@ -130,7 +140,11 @@ export class TutorClient {
 
       const requestId = `req-${this.requestId++}`;
       const { messages } = useChatStore.getState();
-      const snapshot = serializeSnapshot(usePatternStore.getState().pattern);
+      const surface: ChatStartSurface = useUiStore.getState().view === 'sandbox' ? 'pattern' : 'song';
+      const snapshot =
+        surface === 'song'
+          ? serializeSongSnapshot(useSongStore.getState().song, useSongStore.getState().soloed)
+          : serializeSnapshot(usePatternStore.getState().pattern);
       const blocks: ContentBlock[] = [];
       let text = '';
       useChatStore.getState().startStreaming();
@@ -154,7 +168,7 @@ export class TutorClient {
       });
 
       try {
-        chat.start({ requestId, messages, snapshot });
+        chat.start({ requestId, messages, snapshot, surface });
       } catch (e) {
         dispose();
         useChatStore
