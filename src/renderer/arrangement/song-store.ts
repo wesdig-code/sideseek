@@ -20,12 +20,16 @@ interface SongState {
   playheadBar: number;
   selectedClip: { lane: LaneRef; index: number } | null;
   editingClip: { lane: LaneRef; index: number } | null;
+  // Signal transient (hors persistance) : dernier bloc inséré par « Envoyer la boucle »
+  // → la vue auto-scrolle et fait clignoter ce bloc. `seq` retrigge l'animation/scroll.
+  lastAppend: { bar: number; lengthBars: number; seq: number } | null;
   // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead + 5-7 = aux[0-2].
   soloed: boolean[];
 
   reset: () => void;
   loadSong: (s: Song) => void;
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
+  appendLoopFromPattern: (pattern: Pattern) => void;
   addDefaultClip: (lane: { aux: number }, atBar: number) => void;
   drawClip: (lane: LaneRef, startBar: number, lengthBars: number) => void;
   splitClip: (lane: LaneRef, index: number, atBar: number) => void;
@@ -88,6 +92,20 @@ function overlaps(
 }
 
 const STEPS_PER_BAR = 16;
+// Plafond de longueur d'un morceau (cf. SongSchema.lengthBars max 64).
+const MAX_SONG_BARS = 64;
+
+// Mesure de fin du morceau = dernière frontière occupée par un clip, toutes lanes confondues
+// (drums + lead + aux). 0 si le morceau est vide. Sert au placement « à la suite ».
+function songEndBar(song: Song): number {
+  const ends: number[] = [];
+  const push = (clips: { startBar: number; lengthBars: number }[]) =>
+    clips.forEach((c) => ends.push(c.startBar + c.lengthBars));
+  song.lanes.forEach((l) => push(l.clips));
+  if (song.lead) push(song.lead.clips);
+  song.aux.forEach((l) => push(l.clips));
+  return ends.length ? Math.max(...ends) : 0;
+}
 
 // Redimensionne un clip à [newStartBar, newStartBar+newLen) en gardant son contenu ANCRÉ à sa
 // position absolue : un pas/une note conserve sa place sur la timeline (rétrécir tronque,
@@ -147,6 +165,7 @@ export const useSongStore = create<SongState>((set) => ({
   playheadBar: 0,
   selectedClip: null,
   editingClip: null,
+  lastAppend: null,
   soloed: Array(SOLOED_LENGTH).fill(false),
 
   reset: () =>
@@ -155,11 +174,12 @@ export const useSongStore = create<SongState>((set) => ({
       playheadBar: 0,
       selectedClip: null,
       editingClip: null,
+      lastAppend: null,
       soloed: Array(SOLOED_LENGTH).fill(false),
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
+    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -175,6 +195,32 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, 'lead', [...song.lead.clips, lead]);
       }
       return { song };
+    }),
+
+  // « Envoyer la boucle » : pose la boucle courante À LA SUITE (après le dernier clip,
+  // toutes lanes confondues) plutôt qu'au playhead — placement prévisible, indépendant du
+  // playhead qui dérive en lecture (cf. #25). Étend le morceau si besoin (cap 64), sélectionne
+  // le nouveau clip kick et publie `lastAppend` pour l'auto-scroll + surbrillance côté UI.
+  appendLoopFromPattern: (pattern) =>
+    set((s) => {
+      const startBar = songEndBar(s.song);
+      const len = pattern.numSteps / STEPS_PER_BAR;
+      if (startBar + len > MAX_SONG_BARS) return {}; // morceau plein → aucun clip ajouté
+      const lengthBars = Math.max(s.song.lengthBars, startBar + len);
+      const { lanes, lead } = clipFromPattern(pattern, startBar);
+      let song: Song = { ...s.song, lengthBars };
+      lanes.forEach((clip, i) => {
+        song = writeClips(song, i, [...song.lanes[i].clips, clip]);
+      });
+      if (lead && song.lead) {
+        song = writeClips(song, 'lead', [...song.lead.clips, lead]);
+      }
+      const newKickIndex = song.lanes[0].clips.length - 1;
+      return {
+        song,
+        selectedClip: { lane: 0, index: newKickIndex },
+        lastAppend: { bar: startBar, lengthBars: len, seq: (s.lastAppend?.seq ?? 0) + 1 },
+      };
     }),
 
   addDefaultClip: (lane, atBar) =>

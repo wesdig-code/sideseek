@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useSongStore } from './song-store';
 import { useUiStore } from '../store/ui-store';
 import { ACID } from '../theme';
@@ -18,9 +18,20 @@ import { useClipKeyboard } from './useClipKeyboard';
 function ArrangeZone() {
   const lengthBars = useSongStore((s) => s.song.lengthBars);
   const playheadBar = useSongStore((s) => s.playheadBar);
+  const lastAppend = useSongStore((s) => s.lastAppend);
   const barW = useBarW();
   const tlW = barW * lengthBars;
   const tool = useUiStore((s) => s.tool);
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  // « Envoyer la boucle » place les clips à la fin → on défile pour les rendre visibles
+  // (sinon, hors viewport, le clic semble sans effet — #25). La surbrillance est rendue plus bas.
+  useEffect(() => {
+    if (!lastAppend) return;
+    const el = scrollRef.current;
+    if (el) el.scrollTo({ left: Math.max(0, HEADER_W + lastAppend.bar * barW - barW), behavior: 'smooth' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastAppend?.seq]);
 
   const onMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (tool !== 'hand') return;
@@ -38,6 +49,7 @@ function ArrangeZone() {
 
   return (
     <div
+      ref={scrollRef}
       className={'flex-1 min-h-0 overflow-auto relative bg-deep dotgrid' + (tool === 'hand' ? ' cursor-grab' : '')}
       onMouseDown={onMouseDown}
     >
@@ -71,6 +83,22 @@ function ArrangeZone() {
             <Lane meta={meta} />
           </React.Fragment>
         ))}
+
+        {/* surbrillance brève du dernier bloc « Envoyer la boucle » (fade-out une fois) */}
+        {lastAppend && (
+          <div
+            key={lastAppend.seq}
+            className="absolute z-[34] pointer-events-none rounded-md"
+            style={{
+              left: HEADER_W + lastAppend.bar * barW,
+              width: lastAppend.lengthBars * barW,
+              top: RULER_H,
+              bottom: 0,
+              background: ACID,
+              animation: 'clipFlash 0.9s ease-out forwards',
+            }}
+          />
+        )}
 
         {/* playhead (scrolle avec le contenu) */}
         <div className="absolute z-[35] pointer-events-none" style={{ left: HEADER_W + playheadBar * barW, top: 0, bottom: 0 }}>
