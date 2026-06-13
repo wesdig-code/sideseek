@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { join } from 'node:path';
 
 const handlers = new Map<string, (...a: unknown[]) => unknown>();
 const listMock = vi.fn();
@@ -132,7 +133,9 @@ describe('settings:set', () => {
     };
     const r = await call('settings:set', next);
     expect(r).toEqual({ ok: true });
-    expect(vi.mocked(writeSettings)).toHaveBeenCalledWith('/tmp/sideseek-test/settings.json', next);
+    // chemin construit via path.join → on attend le même séparateur que la plateforme
+    // courante (sinon ce test échoue sous Windows, cf. #27).
+    expect(vi.mocked(writeSettings)).toHaveBeenCalledWith(join('/tmp/sideseek-test', 'settings.json'), next);
   });
 
   it('renvoie { error } si le payload n\'est pas un objet (parse échoue)', async () => {
