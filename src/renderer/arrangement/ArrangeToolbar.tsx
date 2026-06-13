@@ -38,9 +38,7 @@ export function ArrangeToolbar() {
   const cycleSnap = () => setSnapBars(snapBars === 1 ? 2 : snapBars === 2 ? 4 : 1);
 
   const sendLoop = () => {
-    useSongStore
-      .getState()
-      .addClipsFromPattern(usePatternStore.getState().pattern, useSongStore.getState().playheadBar);
+    useSongStore.getState().appendLoopFromPattern(usePatternStore.getState().pattern);
   };
 
   return (

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { useSongStore } from './song-store';
-import { SongSchema } from '../../shared/song-schema';
+import { SongSchema, makeEmptySong } from '../../shared/song-schema';
 import { INITIAL_PATTERN } from '../store/initial-pattern';
 
 const reset = () => useSongStore.getState().reset();
@@ -31,6 +31,55 @@ describe('songStore', () => {
     const { song } = useSongStore.getState();
     expect(song.lanes[0].clips[0].startBar).toBe(2);
     expect(SongSchema.safeParse(song).success).toBe(true);
+  });
+
+  it('appendLoopFromPattern pose la boucle à la mesure 0 sur un song vide + sélectionne le kick (#25)', () => {
+    useSongStore.getState().appendLoopFromPattern(INITIAL_PATTERN);
+    const st = useSongStore.getState();
+    expect(st.song.lanes[0].clips).toHaveLength(1);
+    expect(st.song.lanes[0].clips[0].startBar).toBe(0);
+    expect(st.song.lead?.clips[0].startBar).toBe(0);
+    expect(st.selectedClip).toEqual({ lane: 0, index: 0 });
+    expect(st.lastAppend?.bar).toBe(0);
+    expect(SongSchema.safeParse(st.song).success).toBe(true);
+  });
+
+  it('appendLoopFromPattern enchaîne les boucles à la suite (pas au playhead)', () => {
+    const s = useSongStore.getState();
+    s.setPlayheadBar(20); // le playhead a dérivé : il ne doit PAS influencer le placement
+    s.appendLoopFromPattern(INITIAL_PATTERN); // bloc 1 → mesure 0 (1 mesure)
+    s.appendLoopFromPattern(INITIAL_PATTERN); // bloc 2 → mesure 1 (à la suite)
+    const st = useSongStore.getState();
+    expect(st.song.lanes[0].clips.map((c) => c.startBar)).toEqual([0, 1]);
+    expect(st.lastAppend?.seq).toBe(2);
+    expect(SongSchema.safeParse(st.song).success).toBe(true);
+  });
+
+  it('appendLoopFromPattern part après le dernier clip de N’IMPORTE quelle lane', () => {
+    const s = useSongStore.getState();
+    s.addClipsFromPattern(INITIAL_PATTERN, 4); // un clip jusqu’à la mesure 5
+    s.appendLoopFromPattern(INITIAL_PATTERN); // doit démarrer à la mesure 5
+    expect(useSongStore.getState().song.lanes[0].clips.map((c) => c.startBar)).toEqual([4, 5]);
+  });
+
+  it('appendLoopFromPattern étend lengthBars si le bloc dépasse, sans casser Zod', () => {
+    const s = useSongStore.getState();
+    s.addClipsFromPattern(INITIAL_PATTERN, 31); // clip 31→32 (limite du song par défaut)
+    s.appendLoopFromPattern(INITIAL_PATTERN); // bloc à 32 → besoin de 33 mesures
+    const st = useSongStore.getState();
+    expect(st.song.lengthBars).toBe(33);
+    expect(st.song.lanes[0].clips.at(-1)?.startBar).toBe(32);
+    expect(SongSchema.safeParse(st.song).success).toBe(true);
+  });
+
+  it('appendLoopFromPattern est un no-op quand le morceau est plein (cap 64)', () => {
+    const full = makeEmptySong(64);
+    useSongStore.getState().loadSong(full);
+    useSongStore.getState().addClipsFromPattern(INITIAL_PATTERN, 63); // dernier clip 63→64
+    useSongStore.getState().appendLoopFromPattern(INITIAL_PATTERN); // 64+1 > 64 → rien
+    const st = useSongStore.getState();
+    expect(st.song.lanes[0].clips).toHaveLength(1);
+    expect(st.lastAppend).toBeNull();
   });
 
   it('resizeClip étend par la droite : contenu préservé, queue complétée de pas vides', () => {
