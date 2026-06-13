@@ -3,6 +3,7 @@ import { useProjectStore } from '../store/project-store';
 import { listProjects } from '../projects/client';
 import { newProject, saveProject, openProject, removeProject } from '../projects/actions';
 import type { ProjectMeta } from '../../shared/project-schema';
+import { useDismissable } from '../hooks/useDismissable';
 import { IconChevron } from './icons';
 
 export function ProjectMenu() {
@@ -15,6 +16,10 @@ export function ProjectMenu() {
   const [error, setError] = useState<string | null>(null);
 
   const name = currentProject?.name ?? 'untitled';
+
+  // Échap + clic-extérieur ferment le menu. Le ref englobe le bouton déclencheur
+  // pour qu'un re-clic dessus reste un simple toggle (pas un clic-extérieur).
+  const wrapRef = useDismissable<HTMLDivElement>({ enabled: open, onDismiss: () => setOpen(false) });
 
   const refresh = () => {
     listProjects()
@@ -63,7 +68,7 @@ export function ProjectMenu() {
   };
 
   return (
-    <div className="relative">
+    <div className="relative" ref={wrapRef}>
       <button
         onClick={toggle}
         aria-label="Menu projet"
