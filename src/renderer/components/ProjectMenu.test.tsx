@@ -68,4 +68,27 @@ describe('ProjectMenu', () => {
     fireEvent.click(await screen.findByLabelText('Supprimer Beta'));
     expect(await screen.findByText('fs error')).toBeTruthy();
   });
+
+  it('Échap ferme le menu ouvert', () => {
+    render(<ProjectMenu />);
+    fireEvent.click(screen.getByLabelText('Menu projet'));
+    expect(screen.getByText('Nouveau')).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByText('Nouveau')).toBeNull();
+  });
+
+  it('un clic en dehors ferme le menu ouvert', () => {
+    render(<ProjectMenu />);
+    fireEvent.click(screen.getByLabelText('Menu projet'));
+    expect(screen.getByText('Nouveau')).toBeTruthy();
+    fireEvent.mouseDown(document.body);
+    expect(screen.queryByText('Nouveau')).toBeNull();
+  });
+
+  it('un clic à l’intérieur ne ferme pas le menu', () => {
+    render(<ProjectMenu />);
+    fireEvent.click(screen.getByLabelText('Menu projet'));
+    fireEvent.mouseDown(screen.getByText('Sauver sous…'));
+    expect(screen.getByText('Nouveau')).toBeTruthy();
+  });
 });

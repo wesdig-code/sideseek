@@ -2,6 +2,7 @@
 // State local de formulaire (modale ponctuelle, seul settings.json est partagé).
 import { useEffect, useState } from 'react';
 import { ACID } from '../theme';
+import { useDismissable } from '../hooks/useDismissable';
 import { IconChevron, IconRefresh, IconClose, IconEye, IconCheck, IconAlert } from '../components/icons';
 import type { Settings } from '../../shared/settings-schema';
 import { DEFAULT_SETTINGS } from '../../shared/settings-schema';
@@ -89,6 +90,9 @@ export default function Screen5Settings({ onClose }: { onClose: () => void }) {
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [test, setTest] = useState<TestResult>(null);
   const [banner, setBanner] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+
+  // Échap ferme la modale ; le clic-extérieur est déjà géré par le backdrop ci-dessous.
+  useDismissable({ onDismiss: onClose, outsideClick: false });
 
   // Charge au montage : settings + présence de clé + modèles Ollama.
   async function load() {
