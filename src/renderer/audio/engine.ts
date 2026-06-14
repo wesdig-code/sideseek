@@ -190,6 +190,14 @@ export class AudioEngine {
     Tone.getTransport().start();
   }
 
+  /**
+   * Positionne le transport audio à la mesure `bar` (seek/scrub + retour au début).
+   * Fonctionne en lecture comme à l'arrêt : la prochaine lecture repart de là. (#30/#31)
+   */
+  seek(bar: number) {
+    Tone.getTransport().position = `${bar}m`;
+  }
+
   stop() {
     Tone.getTransport().stop();
     if (!this.built) return;

@@ -23,6 +23,9 @@ interface SongState {
   // Signal transient (hors persistance) : dernier bloc inséré par « Envoyer la boucle »
   // → la vue auto-scrolle et fait clignoter ce bloc. `seq` retrigge l'animation/scroll.
   lastAppend: { bar: number; lengthBars: number; seq: number } | null;
+  // Requête de seek transiente (hors persistance) : déplace la position du transport audio.
+  // `seq` s'incrémente à chaque seek → l'engine (abonné) applique Tone.transport.position. (#30/#31)
+  seekRequest: { bar: number; seq: number } | null;
   // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead + 5-7 = aux[0-2].
   soloed: boolean[];
 
@@ -45,6 +48,7 @@ interface SongState {
   openClipEditor: (lane: LaneRef, index: number) => void;
   closeClipEditor: () => void;
   setPlayheadBar: (bar: number) => void;
+  seek: (bar: number) => void;
   setLoop: (loop: Song['loop']) => void;
   toggleMute: (lane: LaneRef) => void;
   toggleSolo: (lane: LaneRef) => void;
@@ -172,6 +176,7 @@ export const useSongStore = create<SongState>((set) => ({
   selectedClip: null,
   editingClip: null,
   lastAppend: null,
+  seekRequest: null,
   soloed: Array(SOLOED_LENGTH).fill(false),
 
   reset: () =>
@@ -181,11 +186,12 @@ export const useSongStore = create<SongState>((set) => ({
       selectedClip: null,
       editingClip: null,
       lastAppend: null,
+      seekRequest: null,
       soloed: Array(SOLOED_LENGTH).fill(false),
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
+    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, seekRequest: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -376,6 +382,13 @@ export const useSongStore = create<SongState>((set) => ({
   openClipEditor: (lane, index) => set({ editingClip: { lane, index }, selectedClip: { lane, index } }),
   closeClipEditor: () => set({ editingClip: null }),
   setPlayheadBar: (bar) => set({ playheadBar: bar }),
+  // Déplace le playhead VISUEL et publie une requête de seek que l'engine applique au transport
+  // audio (Tone.position) → le prochain Play repart de là, sans désynchro visuel/audio (#30/#31).
+  seek: (bar) =>
+    set((s) => {
+      const target = clamp(bar, 0, s.song.lengthBars);
+      return { playheadBar: target, seekRequest: { bar: target, seq: (s.seekRequest?.seq ?? 0) + 1 } };
+    }),
   setLoop: (loop) => set((s) => ({ song: { ...s.song, loop } })),
 
   toggleMute: (lane) =>

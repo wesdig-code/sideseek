@@ -70,11 +70,22 @@ export function useAudioEngine() {
       }
     });
 
+    // Requête de seek (clic/scrub sur la règle, retour au début) → positionne le transport (#30/#31).
+    let lastSeekSeq = useSongStore.getState().seekRequest?.seq ?? 0;
+    const unsubSeek = useSongStore.subscribe((s) => {
+      const req = s.seekRequest;
+      if (req && req.seq !== lastSeekSeq) {
+        lastSeekSeq = req.seq;
+        engine.seek(req.bar);
+      }
+    });
+
     return () => {
       unsub();
       unsubView();
       unsubSong();
       unsubSolo();
+      unsubSeek();
       if (meterRafRef.current != null) cancelAnimationFrame(meterRafRef.current);
       engine.dispose();
       engineRef.current = null;

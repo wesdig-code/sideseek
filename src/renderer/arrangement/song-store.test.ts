@@ -210,6 +210,33 @@ describe('songStore', () => {
     useSongStore.getState().toggleMute('lead');
     expect(useSongStore.getState().song.lead?.muted).toBe(true);
   });
+
+  it('seek déplace le playhead visuel et publie une requête de seek incrémentale (#30/#31)', () => {
+    const s = useSongStore.getState();
+    expect(s.seekRequest).toBeNull();
+    s.seek(4);
+    let st = useSongStore.getState();
+    expect(st.playheadBar).toBe(4);
+    expect(st.seekRequest).toMatchObject({ bar: 4, seq: 1 });
+    s.seek(0); // retour au début (#30)
+    st = useSongStore.getState();
+    expect(st.playheadBar).toBe(0);
+    expect(st.seekRequest).toMatchObject({ bar: 0, seq: 2 });
+  });
+
+  it('seek clampe la mesure dans [0, lengthBars] (#31)', () => {
+    const s = useSongStore.getState();
+    s.seek(-5);
+    expect(useSongStore.getState().playheadBar).toBe(0);
+    s.seek(999);
+    expect(useSongStore.getState().playheadBar).toBe(useSongStore.getState().song.lengthBars);
+  });
+
+  it('reset efface la requête de seek', () => {
+    useSongStore.getState().seek(4);
+    useSongStore.getState().reset();
+    expect(useSongStore.getState().seekRequest).toBeNull();
+  });
 });
 
 describe('drawClip (crayon)', () => {

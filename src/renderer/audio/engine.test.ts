@@ -198,6 +198,16 @@ describe('AudioEngine', () => {
     expect(delayInstances[0].feedback.value).toBe(INITIAL_PATTERN.master.delayBus.feedback);
   });
 
+  it('seek(bar) positionne le transport audio à la mesure visée (#30/#31)', async () => {
+    const Tone = await import('tone');
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.seek(4);
+    expect((Tone as any).Transport.position).toBe('4m');
+    engine.seek(0);
+    expect((Tone as any).Transport.position).toBe('0m');
+  });
+
   it('audition() déclenche une voix sans démarrer le transport', async () => {
     const Tone = await import('tone');
     const engine = new AudioEngine();

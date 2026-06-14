@@ -74,6 +74,13 @@ export const IconAuto = (p: IconProps) => (
     <path d="M3 17c4 0 4-10 8-10s4 6 8 6" />
   </Svg>
 );
+// Retour au début (RTZ) : barre verticale + triangle vers la gauche (style transport ⏮).
+export const IconToStart = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M7 5v14" />
+    <path d="M19 6l-9 6 9 6z" fill="currentColor" stroke="none" />
+  </Svg>
+);
 export const IconHand = (p: IconProps) => (
   <Svg {...p}>
     <path d="M8 12V5.5a1.5 1.5 0 013 0V11m0-.5V4.5a1.5 1.5 0 013 0V11m0-1V6a1.5 1.5 0 013 0v8a6 6 0 01-6 6h-1.2a5 5 0 01-3.8-1.8L6 16.3c-.8-1-.6-2 .4-2.6s1.9 0 2.6.9" />

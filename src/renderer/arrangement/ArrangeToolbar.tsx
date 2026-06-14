@@ -2,8 +2,8 @@ import React from 'react';
 import { useSongStore } from './song-store';
 import { usePatternStore } from '../store/pattern-store';
 import { useUiStore } from '../store/ui-store';
-import { IconCursor, IconPencil, IconScissors, IconHand, IconMagnet, IconLoop, IconZoomIn, IconZoomOut } from './icons';
-import { IconChevron } from '../components/icons';
+import { IconCursor, IconPencil, IconScissors, IconHand, IconMagnet, IconLoop, IconZoomIn, IconZoomOut, IconToStart } from './icons';
+import { IconChevron, IconClose } from '../components/icons';
 
 function ToolBtn({ children, active, disabled, title, onClick }: {
   children: React.ReactNode; active?: boolean; disabled?: boolean; title: string; onClick?: () => void;
@@ -29,6 +29,8 @@ function ToolBtn({ children, active, disabled, title, onClick }: {
 export function ArrangeToolbar() {
   const loop = useSongStore((s) => s.song.loop);
   const lengthBars = useSongStore((s) => s.song.lengthBars);
+  const setLoop = useSongStore((s) => s.setLoop);
+  const seek = useSongStore((s) => s.seek);
   const zoom = useUiStore((s) => s.zoom);
   const setZoom = useUiStore((s) => s.setZoom);
   const tool = useUiStore((s) => s.tool);
@@ -41,6 +43,10 @@ export function ArrangeToolbar() {
     useSongStore.getState().appendLoopFromPattern(usePatternStore.getState().pattern);
   };
 
+  // Bouton Loop on/off (#36) : sans région → en crée une par défaut (4 premières mesures,
+  // bornée à la longueur du morceau) ; avec région → l'efface (retour à la boucle du morceau entier).
+  const toggleLoop = () => (loop ? setLoop(null) : setLoop({ start: 0, end: Math.min(4, lengthBars) }));
+
   return (
     <div className="h-12 shrink-0 flex items-center gap-3 px-4 bg-surface/60 border-b border-edge">
       <button
@@ -50,6 +56,15 @@ export function ArrangeToolbar() {
       >
         <IconLoop s={14} />
         Envoyer la boucle
+      </button>
+      {/* retour au début (#30) */}
+      <button
+        onClick={() => seek(0)}
+        className="w-8 h-8 rounded-md grid place-items-center text-muted hover:text-txt hover:bg-elevated transition"
+        title="Revenir au début (mesure 1)"
+        aria-label="Revenir au début"
+      >
+        <IconToStart s={16} />
       </button>
       <div className="w-px h-6 bg-edge"></div>
       {/* outils */}
@@ -65,12 +80,34 @@ export function ArrangeToolbar() {
         <span className="font-mono text-[11px]">{snapBars} mes.</span>
         <IconChevron s={13} className="text-muted" />
       </button>
+      {/* bouton Loop on/off (#36) — découvrable, complète le glisser sur la bande de la règle */}
+      <button
+        onClick={toggleLoop}
+        className={
+          'flex items-center gap-1.5 h-8 px-2.5 rounded-md border transition ' +
+          (loop
+            ? 'bg-acid/15 border-acid/40 text-acid'
+            : 'bg-deep border-edge text-muted hover:text-txt hover:border-acid/40')
+        }
+        title={loop ? 'Désactiver la boucle' : 'Boucler une région (glisser sur la règle pour ajuster)'}
+        aria-pressed={!!loop}
+      >
+        <IconLoop s={15} />
+        <span className="font-mono text-[11px]">Loop</span>
+      </button>
       <div className="w-px h-6 bg-edge"></div>
-      {/* région bouclée */}
+      {/* région bouclée + croix d'effacement */}
       {loop && (
-        <div className="flex items-center gap-2 h-8 px-2.5 rounded-md bg-acid/10 border border-acid/30">
-          <IconLoop s={14} className="text-acid" />
+        <div className="flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-md bg-acid/10 border border-acid/30">
           <span className="font-mono text-[11px] text-acid">Loop {loop.start + 1}–{loop.end}</span>
+          <button
+            onClick={() => setLoop(null)}
+            className="w-5 h-5 grid place-items-center rounded text-acid/80 hover:text-acid hover:bg-acid/15 transition"
+            title="Effacer la boucle"
+            aria-label="Effacer la boucle"
+          >
+            <IconClose s={12} />
+          </button>
         </div>
       )}
       <div className="flex-1"></div>
