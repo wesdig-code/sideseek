@@ -82,7 +82,7 @@ describe('songStore', () => {
     expect(st.lastAppend).toBeNull();
   });
 
-  it('resizeClip étend par la droite : contenu préservé, queue complétée de pas vides', () => {
+  it('resizeClip étend par la droite : le motif se répète en boucle (#33)', () => {
     const st = useSongStore.getState();
     st.addClipsFromPattern(INITIAL_PATTERN, 0); // kick clip 1 mesure (16 pas) à la mesure 0
     st.resizeClip(0, 0, 0, 2); // bord droit → 2 mesures
@@ -90,21 +90,53 @@ describe('songStore', () => {
     expect(clip.lengthBars).toBe(2);
     expect(clip.steps).toHaveLength(32);
     expect(clip.steps.slice(0, 16)).toEqual(INITIAL_PATTERN.tracks[0].steps); // contenu d'origine conservé
-    expect(clip.steps.slice(16)).toEqual(Array(16).fill(false)); // queue vide
+    expect(clip.steps.slice(16)).toEqual(INITIAL_PATTERN.tracks[0].steps); // motif répété sur la mesure ajoutée
     expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
   });
 
-  it('resizeClip par la gauche : contenu ancré à sa position absolue', () => {
+  it('resizeClip par la gauche : motif répété, région d’origine ancrée (#33)', () => {
     const st = useSongStore.getState();
     st.addClipsFromPattern(INITIAL_PATTERN, 2); // clip à la mesure 2
     st.resizeClip(0, 0, 1, 2); // bord gauche tiré à la mesure 1 (le bord droit reste à 4)
     const clip = useSongStore.getState().song.lanes[0].clips[0];
     expect(clip.startBar).toBe(1);
     expect(clip.lengthBars).toBe(2);
-    // les 16 nouveaux pas de tête (mesure 1, hors contenu d'origine) sont vides ;
-    // la 2e moitié (mesure 2) retrouve le contenu d'origine, ancré en absolu.
-    expect(clip.steps.slice(0, 16)).toEqual(Array(16).fill(false));
+    // la 2e moitié (mesure 2) garde le contenu d'origine (ancré en absolu) ;
+    // la mesure ajoutée en tête (mesure 1) répète le motif.
     expect(clip.steps.slice(16)).toEqual(INITIAL_PATTERN.tracks[0].steps);
+    expect(clip.steps.slice(0, 16)).toEqual(INITIAL_PATTERN.tracks[0].steps);
+  });
+
+  it('resizeClip agrandit en longueur non-multiple : répétition tronquée proprement (#33)', () => {
+    const st = useSongStore.getState();
+    st.resizeClip(0, 0, 0, 2); // pas de clip → no-op, on en crée un d'abord
+    st.addClipsFromPattern(INITIAL_PATTERN, 0); // kick 1 mesure
+    st.resizeClip(0, 0, 0, 2); // d'abord 2 mesures (motif × 2)
+    st.resizeClip(0, 0, 0, 3); // puis 3 mesures depuis un clip 2-mesures (16+16) → 48 pas
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps).toHaveLength(48);
+    // origine = 2 mesures [kick, kick] ; la 3e mesure répète la 1re moitié du motif d'origine.
+    expect(clip.steps.slice(32)).toEqual(clip.steps.slice(0, 16));
+  });
+
+  it('resizeClip répète aussi les notes du lead (#33)', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0);
+    st.resizeClip('lead', 0, 0, 2);
+    const clip = useSongStore.getState().song.lead!.clips[0];
+    expect(clip.notes).toHaveLength(32);
+    expect(clip.notes.slice(16)).toEqual(clip.notes.slice(0, 16)); // motif de notes répété
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+
+  it('resizeClip rétrécir tronque sans répéter (inchangé)', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0);
+    st.resizeClip(0, 0, 0, 2); // 2 mesures (motif × 2)
+    st.resizeClip(0, 0, 0, 1); // rétréci à 1 mesure → tronque
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps).toHaveLength(16);
+    expect(clip.steps).toEqual(INITIAL_PATTERN.tracks[0].steps);
   });
 
   it('resizeClip refuse < 1 mesure et le chevauchement', () => {

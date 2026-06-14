@@ -108,8 +108,9 @@ function songEndBar(song: Song): number {
 }
 
 // Redimensionne un clip à [newStartBar, newStartBar+newLen) en gardant son contenu ANCRÉ à sa
-// position absolue : un pas/une note conserve sa place sur la timeline (rétrécir tronque,
-// agrandir complète avec du vide). Pad (accord) / fx (fxKind) : seule la durée change.
+// position absolue : un pas/une note conserve sa place sur la timeline. Rétrécir tronque ;
+// agrandir RÉPÈTE le motif d'origine en boucle (accès modulo sur la longueur d'origine) plutôt
+// que de compléter de vide — #33. Pad (accord) / fx (fxKind) : seule la durée change.
 function resizeClipContent(
   clip: { startBar: number; lengthBars: number; steps?: boolean[]; velocities?: number[]; notes?: string[][] },
   newStartBar: number,
@@ -118,18 +119,23 @@ function resizeClipContent(
   const base = { ...clip, startBar: newStartBar, lengthBars: newLen };
   const n = newLen * STEPS_PER_BAR;
   const shift = (newStartBar - clip.startBar) * STEPS_PER_BAR; // index ancien = index nouveau + shift
+  // Index source bouclé : ramène (j + shift) dans [0, len) → la région d'origine reste ancrée
+  // (identité tant que j + shift ∈ [0, len)) et l'espace ajouté répète le motif cycliquement.
+  const wrap = (j: number, len: number) => ((((j + shift) % len) + len) % len);
   if (clip.steps) {
+    const len = clip.steps.length;
     return {
       ...base,
-      steps: Array.from({ length: n }, (_, j) => clip.steps![j + shift] ?? false),
-      velocities: Array.from({ length: n }, (_, j) => clip.velocities![j + shift] ?? 0.8),
+      steps: Array.from({ length: n }, (_, j) => clip.steps![wrap(j, len)]),
+      velocities: Array.from({ length: n }, (_, j) => clip.velocities![wrap(j, len)]),
     };
   }
   if (clip.notes) {
+    const len = clip.notes.length;
     return {
       ...base,
-      notes: Array.from({ length: n }, (_, j) => clip.notes![j + shift] ?? []),
-      velocities: Array.from({ length: n }, (_, j) => clip.velocities![j + shift] ?? 0.8),
+      notes: Array.from({ length: n }, (_, j) => clip.notes![wrap(j, len)]),
+      velocities: Array.from({ length: n }, (_, j) => clip.velocities![wrap(j, len)]),
     };
   }
   return base; // pad (chord) / fx (fxKind) : contenu inchangé, seule la durée varie
