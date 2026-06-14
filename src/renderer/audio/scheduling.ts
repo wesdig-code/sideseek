@@ -90,8 +90,12 @@ export function songLeadEventAt(song: Song, absStep: number): LeadEvent | null {
   const i = localStep(clip, absStep);
   const notes = clip.notes[i];
   if (!notes || notes.length === 0) return null;
-  return { notes, velocity: clip.velocities[i] ?? 0.8 };
-  // Legato inter-clip hors scope SP1 (durée par défaut de la voix).
+  const ev: LeadEvent = { notes, velocity: clip.velocities[i] ?? 0.8 };
+  // Mode Tenue (legato) du lead, comme en sandbox : tenue de l'accord jusqu'au prochain
+  // pas porteur de notes À L'INTÉRIEUR du clip (le dernier accord se boucle sur la longueur
+  // du clip). Legato inter-clip hors scope (un clip suivant déclenche sa propre note). (#34)
+  if (lead.legato) ev.durationSteps = legatoDurationSteps(clip.notes, i, clip.notes.length);
+  return ev;
 }
 
 export interface AuxStepEvent { auxIndex: number; velocity: number; }

@@ -540,4 +540,40 @@ describe('AudioEngine — mode arrangement', () => {
     // La voix kick (MembraneSynth via createKick909) pousse dans triggers.
     expect(triggers.length).toBeGreaterThan(0);
   });
+
+  it('legato ON du lead song → triggerChord reçoit la durée tenue en arrangement (#34)', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+    const song = makeEmptySong(2, 'hard-techno');
+    song.lead!.legato = true;
+    // clip lead mesure 0 : accords aux pas 0 et 8 → le 1er tient 8 pas.
+    const notes = Array.from({ length: 16 }, (_, i) => (i === 0 ? ['C4'] : i === 8 ? ['E4'] : []));
+    song.lead!.clips = [{ startBar: 0, lengthBars: 1, notes, velocities: Array(16).fill(0.8) }];
+    await eng.start();
+    eng.applySong(song);
+    const arrSeq = seqInstances.at(-1);
+    polyTriggers.length = 0;
+    arrSeq.callback(0, 0); // pas absolu 0
+    expect(polyTriggers.at(-1)[1]).toBeCloseTo(0.125 * 8, 5);
+  });
+
+  it('legato OFF du lead song → triggerChord garde la durée par défaut de la voix (#34)', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+    const song = makeEmptySong(2, 'hard-techno');
+    song.lead!.legato = false;
+    const notes = Array.from({ length: 16 }, (_, i) => (i === 0 ? ['C4'] : i === 8 ? ['E4'] : []));
+    song.lead!.clips = [{ startBar: 0, lengthBars: 1, notes, velocities: Array(16).fill(0.8) }];
+    await eng.start();
+    eng.applySong(song);
+    const arrSeq = seqInstances.at(-1);
+    polyTriggers.length = 0;
+    arrSeq.callback(0, 0);
+    // supersaw : pas de durée legato → triggerChord garde son défaut '16n' (≠ une durée tenue).
+    expect(polyTriggers.at(-1)[1]).toBe('16n');
+  });
 });

@@ -198,6 +198,8 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
       });
       if (lead && song.lead && !overlaps(song.lead.clips, lead.startBar, lead.lengthBars, -1)) {
+        // Reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
+        song = { ...song, lead: { ...song.lead, legato: pattern.lead?.legato ?? song.lead.legato } };
         song = writeClips(song, 'lead', [...song.lead.clips, lead]);
       }
       return { song };
@@ -219,6 +221,8 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
       });
       if (lead && song.lead) {
+        // Reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
+        song = { ...song, lead: { ...song.lead, legato: pattern.lead?.legato ?? song.lead.legato } };
         song = writeClips(song, 'lead', [...song.lead.clips, lead]);
       }
       const newKickIndex = song.lanes[0].clips.length - 1;

@@ -465,7 +465,15 @@ export class AudioEngine {
             if (e.role === 'kick') this.applyDuck(time, s.master.sidechainAmount, s.master.sidechainRelease);
           }
           const leadEv = songLeadEventAt(s, absStep);
-          if (leadEv) this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity);
+          if (leadEv) {
+            // Mode Tenue (legato) du lead song : durée = nb de pas tenus × 16n (cf. applyPattern).
+            // Sinon undefined → la voix garde sa durée par défaut. (#34)
+            const duration =
+              leadEv.durationSteps != null
+                ? Tone.Time('16n').toSeconds() * leadEv.durationSteps
+                : undefined;
+            this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity, duration);
+          }
           // Lanes aux : rumble (step), pad (accord tenu au début de clip), fx (one-shot).
           for (const e of songAuxStepEvents(s, absStep)) {
             (this.auxVoices[e.auxIndex] as Voice).trigger(time, e.velocity);

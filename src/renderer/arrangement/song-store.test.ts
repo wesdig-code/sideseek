@@ -44,6 +44,18 @@ describe('songStore', () => {
     expect(SongSchema.safeParse(st.song).success).toBe(true);
   });
 
+  it('appendLoopFromPattern reporte le legato du pattern sur le lead du song (#34)', () => {
+    const legatoPattern = { ...INITIAL_PATTERN, lead: { ...INITIAL_PATTERN.lead!, legato: true } };
+    useSongStore.getState().appendLoopFromPattern(legatoPattern);
+    expect(useSongStore.getState().song.lead?.legato).toBe(true);
+  });
+
+  it('addClipsFromPattern reporte le legato du pattern sur le lead du song (#34)', () => {
+    const legatoPattern = { ...INITIAL_PATTERN, lead: { ...INITIAL_PATTERN.lead!, legato: true } };
+    useSongStore.getState().addClipsFromPattern(legatoPattern, 0);
+    expect(useSongStore.getState().song.lead?.legato).toBe(true);
+  });
+
   it('appendLoopFromPattern enchaîne les boucles à la suite (pas au playhead)', () => {
     const s = useSongStore.getState();
     s.setPlayheadBar(20); // le playhead a dérivé : il ne doit PAS influencer le placement
