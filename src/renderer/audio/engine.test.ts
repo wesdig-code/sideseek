@@ -53,18 +53,18 @@ vi.mock('tone', () => {
   }
   class MembraneSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
-    set = vi.fn(); triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    set = vi.fn(); triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     oscillator = { frequency: { value: 0 } };
     envelope = { decay: 0 }; octaves = 6;
   }
   class NoiseSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
-    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     envelope = { decay: 0 };
   }
   class MonoSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
-    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     filter = { Q: { value: 0 } };
     filterEnvelope = { baseFrequency: 0, octaves: 0 };
     portamento = 0;
@@ -72,18 +72,19 @@ vi.mock('tone', () => {
   class Synth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     // Le sub de la basse est un Tone.Synth déclenché à chaque pas → expose trigger + portamento.
-    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     portamento = 0;
   }
   class FMSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
   }
-  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
+  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); triggerAttackRelease = vi.fn(); triggerRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
   class Noise { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); start = vi.fn().mockReturnThis(); stop = vi.fn().mockReturnThis(); }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     set = vi.fn();
     triggerAttackRelease = vi.fn((...a: any[]) => polyTriggers.push(a));
+    releaseAll = vi.fn();
     voiceClass: any;
     constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
@@ -163,6 +164,28 @@ describe('AudioEngine', () => {
     expect(delayInstances[0].feedback.value).toBe(0);
     // master reste ouvert pour permettre l'audition à l'arrêt
     expect((engine as any).master.gain.value).toBe(INITIAL_PATTERN.master.level);
+  });
+
+  it('stop() relâche la voix lead pour couper net la traîne (#35)', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(INITIAL_PATTERN);
+    // Espionne directement la voix lead de l'engine (robuste au hot-swap de voiceType).
+    const spy = vi.spyOn((engine as any).leadVoice, 'releaseAll');
+    engine.stop();
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('stop() relâche aussi les voix aux (pad/fx) en mode arrangement (#35)', async () => {
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const engine = new AudioEngine();
+    engine.setMode('arrangement');
+    await engine.start();
+    engine.applySong(makeEmptySong());
+    polyInstances.forEach((p) => p.releaseAll.mockClear());
+    engine.stop();
+    // au moins une voix aux poly (pad) relâchée en plus du lead.
+    expect(polyInstances.some((p) => p.releaseAll.mock.calls.length > 0)).toBe(true);
   });
 
   it('start() restaure le wet FX coupé par un stop précédent', async () => {

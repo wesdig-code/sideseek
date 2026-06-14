@@ -193,10 +193,14 @@ export class AudioEngine {
   stop() {
     Tone.getTransport().stop();
     if (!this.built) return;
-    // Stop = pas d'écho qui traîne. Le transport ne fait que cesser les triggers ; les bus
-    // reverb/delay gardent leurs queues. On coupe leur retour (wet) + le feedback du delay
-    // pour les faire taire net. Le chemin « dry » reste ouvert → l'audition d'un pad à
-    // l'arrêt produit toujours du son (le dernier coup déclenché s'éteint seul, c'est normal).
+    // Stop = coupure nette. Le transport ne fait que cesser les triggers ; les voix déjà
+    // déclenchées (lead/pad à release long, sub du rumble…) et les queues reverb/delay
+    // continuent de sonner. On relâche donc toutes les voix actives (#35) ET on coupe le
+    // retour des bus FX (wet) + le feedback du delay. Une audition ULTÉRIEURE (clic d'un pad
+    // à l'arrêt) reste audible : c'est un nouveau trigger, postérieur à ce relâchement.
+    this.voices.forEach((v) => v.releaseAll());
+    this.leadVoice.releaseAll();
+    this.auxVoices.forEach((v) => v.releaseAll());
     this.reverb.wet.value = 0;
     this.delay.wet.value = 0;
     this.delay.feedback.value = 0;
