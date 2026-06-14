@@ -374,6 +374,27 @@ describe('clips des lanes aux', () => {
     s.addDefaultClip({ aux: 0 }, 0); // même mesure → no-op
     expect(useSongStore.getState().song.aux[0].clips).toHaveLength(1);
   });
+  it('addDefaultClip pose un clip drum vide (1 mesure) sur une lane drum (#32)', () => {
+    useSongStore.getState().addDefaultClip(0, 3);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip).toMatchObject({ startBar: 3, lengthBars: 1 });
+    expect(clip.steps).toHaveLength(16);
+    expect(clip.steps.every((v) => v === false)).toBe(true);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('addDefaultClip pose un clip lead vide sur la lane lead (#32)', () => {
+    useSongStore.getState().addDefaultClip('lead', 2);
+    const clip = useSongStore.getState().song.lead!.clips[0];
+    expect(clip).toMatchObject({ startBar: 2, lengthBars: 1 });
+    expect(clip.notes).toHaveLength(16);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('addDefaultClip refuse le chevauchement sur une lane drum (#32)', () => {
+    const s = useSongStore.getState();
+    s.addDefaultClip(0, 1);
+    s.addDefaultClip(0, 1); // même mesure → no-op
+    expect(useSongStore.getState().song.lanes[0].clips).toHaveLength(1);
+  });
   it('moveClip déplace un clip aux avec snap mesure', () => {
     const s = useSongStore.getState();
     s.addDefaultClip({ aux: 0 }, 0);

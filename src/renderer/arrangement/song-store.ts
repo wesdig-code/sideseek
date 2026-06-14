@@ -30,7 +30,7 @@ interface SongState {
   loadSong: (s: Song) => void;
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
   appendLoopFromPattern: (pattern: Pattern) => void;
-  addDefaultClip: (lane: { aux: number }, atBar: number) => void;
+  addDefaultClip: (lane: LaneRef, atBar: number) => void;
   drawClip: (lane: LaneRef, startBar: number, lengthBars: number) => void;
   splitClip: (lane: LaneRef, index: number, atBar: number) => void;
   moveClip: (lane: LaneRef, index: number, toBar: number) => void;
@@ -198,9 +198,9 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
       });
       if (lead && song.lead && !overlaps(song.lead.clips, lead.startBar, lead.lengthBars, -1)) {
-        // Reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
-        song = { ...song, lead: { ...song.lead, legato: pattern.lead?.legato ?? song.lead.legato } };
-        song = writeClips(song, 'lead', [...song.lead.clips, lead]);
+        // Ajoute le clip lead ET reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
+        const legato = pattern.lead?.legato ?? song.lead.legato;
+        song = { ...song, lead: { ...song.lead, legato, clips: [...song.lead.clips, lead] } };
       }
       return { song };
     }),
@@ -221,9 +221,9 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
       });
       if (lead && song.lead) {
-        // Reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
-        song = { ...song, lead: { ...song.lead, legato: pattern.lead?.legato ?? song.lead.legato } };
-        song = writeClips(song, 'lead', [...song.lead.clips, lead]);
+        // Ajoute le clip lead ET reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
+        const legato = pattern.lead?.legato ?? song.lead.legato;
+        song = { ...song, lead: { ...song.lead, legato, clips: [...song.lead.clips, lead] } };
       }
       const newKickIndex = song.lanes[0].clips.length - 1;
       return {
@@ -235,21 +235,21 @@ export const useSongStore = create<SongState>((set) => ({
 
   addDefaultClip: (lane, atBar) =>
     set((s) => {
-      // double-clic : crée un clip par défaut sur une lane aux (drums/lead via « Envoyer la boucle »)
-      const auxLane = s.song.aux[lane.aux];
-      if (!auxLane) return {};
-      const len = auxLane.kind === 'fx' ? 2 : 1;
+      // double-clic sur une zone vide : crée un clip par défaut sur N'IMPORTE quelle lane (#32).
+      // Aux → clip type (rumble 4-on-floor / pad accord / fx riser, fx = 2 mesures) ; drum/lead → clip vide 1 mesure.
+      const auxKind = isAux(lane) ? s.song.aux[lane.aux]?.kind : undefined;
+      if (isAux(lane) && !auxKind) return {}; // lane aux absente (song partiel) → no-op
+      if (lane === 'lead' && !s.song.lead) return {}; // pas de lead → no-op
+      const len = auxKind === 'fx' ? 2 : 1;
       const bar = clamp(Math.round(atBar), 0, s.song.lengthBars - len);
-      if (overlaps(auxLane.clips, bar, len, -1)) return {};
-      const clip = makeDefaultAuxClip(auxLane.kind, bar, s.song);
-      return {
-        song: {
-          ...s.song,
-          aux: s.song.aux.map((l, i) =>
-            i === lane.aux ? { ...l, clips: [...l.clips, clip] as typeof l.clips } : l,
-          ) as Song['aux'],
-        },
-      };
+      const clips = readClips(s.song, lane);
+      if (overlaps(clips, bar, len, -1)) return {};
+      const clip = isAux(lane)
+        ? makeDefaultAuxClip(auxKind!, bar, s.song)
+        : lane === 'lead'
+          ? makeEmptyLeadClip(bar, len)
+          : makeEmptyDrumClip(bar, len);
+      return { song: writeClips(s.song, lane, [...clips, clip] as typeof clips) };
     }),
 
   drawClip: (lane, startBar, lengthBars) =>

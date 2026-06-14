@@ -107,12 +107,11 @@ export function Lane({ meta }: { meta: (typeof LANES)[number] }) {
   const geom = (index: number, c: { startBar: number; lengthBars: number }) =>
     drag && drag.index === index ? liveGeom(drag, bars) : { startBar: c.startBar, lengthBars: c.lengthBars };
 
-  // Double-clic sur zone vide d'une lane aux → clip par défaut à la mesure cliquée.
+  // Double-clic sur zone vide de N'IMPORTE quelle lane → clip par défaut à la mesure cliquée (#32).
   const onDoubleClick = (e: React.MouseEvent) => {
-    if (!isAux) return; // drums/lead via « Envoyer la boucle »
     const rect = e.currentTarget.getBoundingClientRect();
     const bar = Math.floor((e.clientX - rect.left) / barW);
-    addDefaultClip(ref, bar); // ref narrowed to { aux } by isAux guard
+    addDefaultClip(ref, bar);
   };
 
   // Branchement tool : cut → split au clic, hand → ignore, select/draw → move drag.
