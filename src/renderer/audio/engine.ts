@@ -190,13 +190,25 @@ export class AudioEngine {
     Tone.getTransport().start();
   }
 
+  /**
+   * Positionne le transport audio à la mesure `bar` (seek/scrub + retour au début).
+   * Fonctionne en lecture comme à l'arrêt : la prochaine lecture repart de là. (#30/#31)
+   */
+  seek(bar: number) {
+    Tone.getTransport().position = `${bar}m`;
+  }
+
   stop() {
     Tone.getTransport().stop();
     if (!this.built) return;
-    // Stop = pas d'écho qui traîne. Le transport ne fait que cesser les triggers ; les bus
-    // reverb/delay gardent leurs queues. On coupe leur retour (wet) + le feedback du delay
-    // pour les faire taire net. Le chemin « dry » reste ouvert → l'audition d'un pad à
-    // l'arrêt produit toujours du son (le dernier coup déclenché s'éteint seul, c'est normal).
+    // Stop = coupure nette. Le transport ne fait que cesser les triggers ; les voix déjà
+    // déclenchées (lead/pad à release long, sub du rumble…) et les queues reverb/delay
+    // continuent de sonner. On relâche donc toutes les voix actives (#35) ET on coupe le
+    // retour des bus FX (wet) + le feedback du delay. Une audition ULTÉRIEURE (clic d'un pad
+    // à l'arrêt) reste audible : c'est un nouveau trigger, postérieur à ce relâchement.
+    this.voices.forEach((v) => v.releaseAll());
+    this.leadVoice.releaseAll();
+    this.auxVoices.forEach((v) => v.releaseAll());
     this.reverb.wet.value = 0;
     this.delay.wet.value = 0;
     this.delay.feedback.value = 0;
@@ -465,7 +477,15 @@ export class AudioEngine {
             if (e.role === 'kick') this.applyDuck(time, s.master.sidechainAmount, s.master.sidechainRelease);
           }
           const leadEv = songLeadEventAt(s, absStep);
-          if (leadEv) this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity);
+          if (leadEv) {
+            // Mode Tenue (legato) du lead song : durée = nb de pas tenus × 16n (cf. applyPattern).
+            // Sinon undefined → la voix garde sa durée par défaut. (#34)
+            const duration =
+              leadEv.durationSteps != null
+                ? Tone.Time('16n').toSeconds() * leadEv.durationSteps
+                : undefined;
+            this.leadVoice.triggerChord(leadEv.notes, time, leadEv.velocity, duration);
+          }
           // Lanes aux : rumble (step), pad (accord tenu au début de clip), fx (one-shot).
           for (const e of songAuxStepEvents(s, absStep)) {
             (this.auxVoices[e.auxIndex] as Voice).trigger(time, e.velocity);

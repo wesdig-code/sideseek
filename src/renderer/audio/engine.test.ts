@@ -53,18 +53,18 @@ vi.mock('tone', () => {
   }
   class MembraneSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
-    set = vi.fn(); triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    set = vi.fn(); triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     oscillator = { frequency: { value: 0 } };
     envelope = { decay: 0 }; octaves = 6;
   }
   class NoiseSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
-    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     envelope = { decay: 0 };
   }
   class MonoSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
-    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     filter = { Q: { value: 0 } };
     filterEnvelope = { baseFrequency: 0, octaves: 0 };
     portamento = 0;
@@ -72,18 +72,19 @@ vi.mock('tone', () => {
   class Synth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     // Le sub de la basse est un Tone.Synth déclenché à chaque pas → expose trigger + portamento.
-    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a));
+    triggerAttackRelease = vi.fn((...a: any[]) => triggers.push(a)); triggerRelease = vi.fn();
     portamento = 0;
   }
   class FMSynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
   }
-  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); triggerAttackRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
+  class MetalSynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); triggerAttackRelease = vi.fn(); triggerRelease = vi.fn(); frequency = { value: 0 }; envelope = { decay: 0 }; }
   class Noise { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); start = vi.fn().mockReturnThis(); stop = vi.fn().mockReturnThis(); }
   class PolySynth {
     connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn();
     set = vi.fn();
     triggerAttackRelease = vi.fn((...a: any[]) => polyTriggers.push(a));
+    releaseAll = vi.fn();
     voiceClass: any;
     constructor(voiceClass?: any, ..._args: any[]) { this.voiceClass = voiceClass; polyInstances.push(this); }
   }
@@ -165,6 +166,28 @@ describe('AudioEngine', () => {
     expect((engine as any).master.gain.value).toBe(INITIAL_PATTERN.master.level);
   });
 
+  it('stop() relâche la voix lead pour couper net la traîne (#35)', async () => {
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.applyPattern(INITIAL_PATTERN);
+    // Espionne directement la voix lead de l'engine (robuste au hot-swap de voiceType).
+    const spy = vi.spyOn((engine as any).leadVoice, 'releaseAll');
+    engine.stop();
+    expect(spy).toHaveBeenCalled();
+  });
+
+  it('stop() relâche aussi les voix aux (pad/fx) en mode arrangement (#35)', async () => {
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const engine = new AudioEngine();
+    engine.setMode('arrangement');
+    await engine.start();
+    engine.applySong(makeEmptySong());
+    polyInstances.forEach((p) => p.releaseAll.mockClear());
+    engine.stop();
+    // au moins une voix aux poly (pad) relâchée en plus du lead.
+    expect(polyInstances.some((p) => p.releaseAll.mock.calls.length > 0)).toBe(true);
+  });
+
   it('start() restaure le wet FX coupé par un stop précédent', async () => {
     const engine = new AudioEngine();
     await engine.start();
@@ -173,6 +196,16 @@ describe('AudioEngine', () => {
     await engine.start();
     expect(reverbInstances[0].wet.value).toBe(INITIAL_PATTERN.master.reverbBus.mix);
     expect(delayInstances[0].feedback.value).toBe(INITIAL_PATTERN.master.delayBus.feedback);
+  });
+
+  it('seek(bar) positionne le transport audio à la mesure visée (#30/#31)', async () => {
+    const Tone = await import('tone');
+    const engine = new AudioEngine();
+    await engine.start();
+    engine.seek(4);
+    expect((Tone as any).Transport.position).toBe('4m');
+    engine.seek(0);
+    expect((Tone as any).Transport.position).toBe('0m');
   });
 
   it('audition() déclenche une voix sans démarrer le transport', async () => {
@@ -539,5 +572,41 @@ describe('AudioEngine — mode arrangement', () => {
 
     // La voix kick (MembraneSynth via createKick909) pousse dans triggers.
     expect(triggers.length).toBeGreaterThan(0);
+  });
+
+  it('legato ON du lead song → triggerChord reçoit la durée tenue en arrangement (#34)', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+    const song = makeEmptySong(2, 'hard-techno');
+    song.lead!.legato = true;
+    // clip lead mesure 0 : accords aux pas 0 et 8 → le 1er tient 8 pas.
+    const notes = Array.from({ length: 16 }, (_, i) => (i === 0 ? ['C4'] : i === 8 ? ['E4'] : []));
+    song.lead!.clips = [{ startBar: 0, lengthBars: 1, notes, velocities: Array(16).fill(0.8) }];
+    await eng.start();
+    eng.applySong(song);
+    const arrSeq = seqInstances.at(-1);
+    polyTriggers.length = 0;
+    arrSeq.callback(0, 0); // pas absolu 0
+    expect(polyTriggers.at(-1)[1]).toBeCloseTo(0.125 * 8, 5);
+  });
+
+  it('legato OFF du lead song → triggerChord garde la durée par défaut de la voix (#34)', async () => {
+    const { AudioEngine } = await import('./engine');
+    const { makeEmptySong } = await import('../../shared/song-schema');
+    const eng = new AudioEngine();
+    eng.setMode('arrangement');
+    const song = makeEmptySong(2, 'hard-techno');
+    song.lead!.legato = false;
+    const notes = Array.from({ length: 16 }, (_, i) => (i === 0 ? ['C4'] : i === 8 ? ['E4'] : []));
+    song.lead!.clips = [{ startBar: 0, lengthBars: 1, notes, velocities: Array(16).fill(0.8) }];
+    await eng.start();
+    eng.applySong(song);
+    const arrSeq = seqInstances.at(-1);
+    polyTriggers.length = 0;
+    arrSeq.callback(0, 0);
+    // supersaw : pas de durée legato → triggerChord garde son défaut '16n' (≠ une durée tenue).
+    expect(polyTriggers.at(-1)[1]).toBe('16n');
   });
 });

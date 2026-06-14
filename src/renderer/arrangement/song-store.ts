@@ -23,6 +23,9 @@ interface SongState {
   // Signal transient (hors persistance) : dernier bloc inséré par « Envoyer la boucle »
   // → la vue auto-scrolle et fait clignoter ce bloc. `seq` retrigge l'animation/scroll.
   lastAppend: { bar: number; lengthBars: number; seq: number } | null;
+  // Requête de seek transiente (hors persistance) : déplace la position du transport audio.
+  // `seq` s'incrémente à chaque seek → l'engine (abonné) applique Tone.transport.position. (#30/#31)
+  seekRequest: { bar: number; seq: number } | null;
   // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead + 5-7 = aux[0-2].
   soloed: boolean[];
 
@@ -30,7 +33,7 @@ interface SongState {
   loadSong: (s: Song) => void;
   addClipsFromPattern: (pattern: Pattern, atBar: number) => void;
   appendLoopFromPattern: (pattern: Pattern) => void;
-  addDefaultClip: (lane: { aux: number }, atBar: number) => void;
+  addDefaultClip: (lane: LaneRef, atBar: number) => void;
   drawClip: (lane: LaneRef, startBar: number, lengthBars: number) => void;
   splitClip: (lane: LaneRef, index: number, atBar: number) => void;
   moveClip: (lane: LaneRef, index: number, toBar: number) => void;
@@ -45,6 +48,7 @@ interface SongState {
   openClipEditor: (lane: LaneRef, index: number) => void;
   closeClipEditor: () => void;
   setPlayheadBar: (bar: number) => void;
+  seek: (bar: number) => void;
   setLoop: (loop: Song['loop']) => void;
   toggleMute: (lane: LaneRef) => void;
   toggleSolo: (lane: LaneRef) => void;
@@ -108,8 +112,9 @@ function songEndBar(song: Song): number {
 }
 
 // Redimensionne un clip à [newStartBar, newStartBar+newLen) en gardant son contenu ANCRÉ à sa
-// position absolue : un pas/une note conserve sa place sur la timeline (rétrécir tronque,
-// agrandir complète avec du vide). Pad (accord) / fx (fxKind) : seule la durée change.
+// position absolue : un pas/une note conserve sa place sur la timeline. Rétrécir tronque ;
+// agrandir RÉPÈTE le motif d'origine en boucle (accès modulo sur la longueur d'origine) plutôt
+// que de compléter de vide — #33. Pad (accord) / fx (fxKind) : seule la durée change.
 function resizeClipContent(
   clip: { startBar: number; lengthBars: number; steps?: boolean[]; velocities?: number[]; notes?: string[][] },
   newStartBar: number,
@@ -118,18 +123,23 @@ function resizeClipContent(
   const base = { ...clip, startBar: newStartBar, lengthBars: newLen };
   const n = newLen * STEPS_PER_BAR;
   const shift = (newStartBar - clip.startBar) * STEPS_PER_BAR; // index ancien = index nouveau + shift
+  // Index source bouclé : ramène (j + shift) dans [0, len) → la région d'origine reste ancrée
+  // (identité tant que j + shift ∈ [0, len)) et l'espace ajouté répète le motif cycliquement.
+  const wrap = (j: number, len: number) => ((((j + shift) % len) + len) % len);
   if (clip.steps) {
+    const len = clip.steps.length;
     return {
       ...base,
-      steps: Array.from({ length: n }, (_, j) => clip.steps![j + shift] ?? false),
-      velocities: Array.from({ length: n }, (_, j) => clip.velocities![j + shift] ?? 0.8),
+      steps: Array.from({ length: n }, (_, j) => clip.steps![wrap(j, len)]),
+      velocities: Array.from({ length: n }, (_, j) => clip.velocities![wrap(j, len)]),
     };
   }
   if (clip.notes) {
+    const len = clip.notes.length;
     return {
       ...base,
-      notes: Array.from({ length: n }, (_, j) => clip.notes![j + shift] ?? []),
-      velocities: Array.from({ length: n }, (_, j) => clip.velocities![j + shift] ?? 0.8),
+      notes: Array.from({ length: n }, (_, j) => clip.notes![wrap(j, len)]),
+      velocities: Array.from({ length: n }, (_, j) => clip.velocities![wrap(j, len)]),
     };
   }
   return base; // pad (chord) / fx (fxKind) : contenu inchangé, seule la durée varie
@@ -166,6 +176,7 @@ export const useSongStore = create<SongState>((set) => ({
   selectedClip: null,
   editingClip: null,
   lastAppend: null,
+  seekRequest: null,
   soloed: Array(SOLOED_LENGTH).fill(false),
 
   reset: () =>
@@ -175,11 +186,12 @@ export const useSongStore = create<SongState>((set) => ({
       selectedClip: null,
       editingClip: null,
       lastAppend: null,
+      seekRequest: null,
       soloed: Array(SOLOED_LENGTH).fill(false),
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
+    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, seekRequest: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -192,7 +204,9 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
       });
       if (lead && song.lead && !overlaps(song.lead.clips, lead.startBar, lead.lengthBars, -1)) {
-        song = writeClips(song, 'lead', [...song.lead.clips, lead]);
+        // Ajoute le clip lead ET reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
+        const legato = pattern.lead?.legato ?? song.lead.legato;
+        song = { ...song, lead: { ...song.lead, legato, clips: [...song.lead.clips, lead] } };
       }
       return { song };
     }),
@@ -213,7 +227,9 @@ export const useSongStore = create<SongState>((set) => ({
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
       });
       if (lead && song.lead) {
-        song = writeClips(song, 'lead', [...song.lead.clips, lead]);
+        // Ajoute le clip lead ET reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
+        const legato = pattern.lead?.legato ?? song.lead.legato;
+        song = { ...song, lead: { ...song.lead, legato, clips: [...song.lead.clips, lead] } };
       }
       const newKickIndex = song.lanes[0].clips.length - 1;
       return {
@@ -225,21 +241,21 @@ export const useSongStore = create<SongState>((set) => ({
 
   addDefaultClip: (lane, atBar) =>
     set((s) => {
-      // double-clic : crée un clip par défaut sur une lane aux (drums/lead via « Envoyer la boucle »)
-      const auxLane = s.song.aux[lane.aux];
-      if (!auxLane) return {};
-      const len = auxLane.kind === 'fx' ? 2 : 1;
+      // double-clic sur une zone vide : crée un clip par défaut sur N'IMPORTE quelle lane (#32).
+      // Aux → clip type (rumble 4-on-floor / pad accord / fx riser, fx = 2 mesures) ; drum/lead → clip vide 1 mesure.
+      const auxKind = isAux(lane) ? s.song.aux[lane.aux]?.kind : undefined;
+      if (isAux(lane) && !auxKind) return {}; // lane aux absente (song partiel) → no-op
+      if (lane === 'lead' && !s.song.lead) return {}; // pas de lead → no-op
+      const len = auxKind === 'fx' ? 2 : 1;
       const bar = clamp(Math.round(atBar), 0, s.song.lengthBars - len);
-      if (overlaps(auxLane.clips, bar, len, -1)) return {};
-      const clip = makeDefaultAuxClip(auxLane.kind, bar, s.song);
-      return {
-        song: {
-          ...s.song,
-          aux: s.song.aux.map((l, i) =>
-            i === lane.aux ? { ...l, clips: [...l.clips, clip] as typeof l.clips } : l,
-          ) as Song['aux'],
-        },
-      };
+      const clips = readClips(s.song, lane);
+      if (overlaps(clips, bar, len, -1)) return {};
+      const clip = isAux(lane)
+        ? makeDefaultAuxClip(auxKind!, bar, s.song)
+        : lane === 'lead'
+          ? makeEmptyLeadClip(bar, len)
+          : makeEmptyDrumClip(bar, len);
+      return { song: writeClips(s.song, lane, [...clips, clip] as typeof clips) };
     }),
 
   drawClip: (lane, startBar, lengthBars) =>
@@ -366,6 +382,13 @@ export const useSongStore = create<SongState>((set) => ({
   openClipEditor: (lane, index) => set({ editingClip: { lane, index }, selectedClip: { lane, index } }),
   closeClipEditor: () => set({ editingClip: null }),
   setPlayheadBar: (bar) => set({ playheadBar: bar }),
+  // Déplace le playhead VISUEL et publie une requête de seek que l'engine applique au transport
+  // audio (Tone.position) → le prochain Play repart de là, sans désynchro visuel/audio (#30/#31).
+  seek: (bar) =>
+    set((s) => {
+      const target = clamp(bar, 0, s.song.lengthBars);
+      return { playheadBar: target, seekRequest: { bar: target, seq: (s.seekRequest?.seq ?? 0) + 1 } };
+    }),
   setLoop: (loop) => set((s) => ({ song: { ...s.song, loop } })),
 
   toggleMute: (lane) =>

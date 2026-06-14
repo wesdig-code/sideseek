@@ -125,6 +125,25 @@ describe('songLeadEventAt', () => {
     expect(ev?.notes).toEqual(['C4', 'G4']);
     expect(ev?.velocity).toBeCloseTo(0.7);
   });
+
+  it('omet durationSteps quand le legato du lead est off (#34)', () => {
+    const song = makeEmptySong(4, 'hard-techno');
+    song.lead!.legato = false;
+    const notes: string[][] = Array.from({ length: 16 }, () => []); notes[0] = ['C4']; notes[8] = ['E4'];
+    song.lead!.clips.push({ startBar: 0, lengthBars: 1, notes, velocities: Array(16).fill(0.8) });
+    expect(songLeadEventAt(song, 0)?.durationSteps).toBeUndefined();
+  });
+
+  it('renseigne durationSteps (intra-clip) quand le legato est on (#34)', () => {
+    const song = makeEmptySong(4, 'hard-techno');
+    song.lead!.legato = true;
+    const notes: string[][] = Array.from({ length: 16 }, () => []); notes[0] = ['C4']; notes[8] = ['E4'];
+    song.lead!.clips.push({ startBar: 0, lengthBars: 1, notes, velocities: Array(16).fill(0.8) });
+    // tenue de C4 (pas 0) jusqu'au prochain accord (pas 8) → 8 pas.
+    expect(songLeadEventAt(song, 0)?.durationSteps).toBe(8);
+    // dernier accord (pas 8) : tenu jusqu'à la fin du clip (boucle sur la longueur du clip) → 8 pas.
+    expect(songLeadEventAt(song, 8)?.durationSteps).toBe(8);
+  });
 });
 
 function songWithAuxClips() {

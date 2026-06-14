@@ -7,6 +7,8 @@ export interface Voice {
   out: Tone.ToneAudioNode;
   trigger: (time: number, velocity: number) => void;
   setParam: (key: string, value: number) => void;
+  /** Relâche immédiatement les notes en cours (coupure nette au Stop, #35). */
+  releaseAll: () => void;
   dispose: () => void;
 }
 
@@ -14,6 +16,7 @@ export interface LeadVoice {
   out: Tone.ToneAudioNode;
   triggerChord: (notes: string[], time: number, velocity: number, duration?: Tone.Unit.Time) => void;
   setParam: (key: string, value: number) => void;
+  releaseAll: () => void;
   dispose: () => void;
 }
 
@@ -22,6 +25,7 @@ export interface FxVoice {
   out: Tone.ToneAudioNode;
   triggerFx: (kind: FxKind, time: number, velocity: number, durationSec: number) => void;
   setParam: (key: string, value: number) => void;
+  releaseAll: () => void;
   dispose: () => void;
 }
 
@@ -44,6 +48,7 @@ function createKick909(): Voice {
   return {
     out: dist,
     trigger: (time, vel) => synth.triggerAttackRelease(baseFreq, '8n', time, vel),
+    releaseAll: () => synth.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'tune') baseFreq = lerp(36, 80, v);
       if (key === 'decay') synth.envelope.decay = lerp(0.1, 0.8, v);
@@ -78,6 +83,7 @@ function createClapAnalog(): Voice {
       noises[1].triggerAttackRelease(0.02, time + 0.01 * gap, vel * 0.7);
       noises[2].triggerAttackRelease(0.02, time + 0.02 * gap, vel * 0.5);
     },
+    releaseAll: () => noises.forEach((n) => n.triggerRelease()),
     setParam: (key, v) => {
       if (key === 'tone') filter.frequency.value = lerp(800, 4000, v);
       if (key === 'decay') {
@@ -109,6 +115,7 @@ function createHatClosed(): Voice {
   return {
     out: panner,
     trigger: (time, vel) => noise.triggerAttackRelease(0.03, time, vel),
+    releaseAll: () => noise.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'decay') noise.envelope.decay = lerp(0.02, 0.2, v);
       if (key === 'hpf') filter.frequency.value = lerp(4000, 12000, v);
@@ -162,6 +169,7 @@ function createBassSub(): Voice {
       sub.triggerAttackRelease('C2', '16n', time, vel);
       synth.triggerAttackRelease('C2', '16n', time, vel);
     },
+    releaseAll: () => { sub.triggerRelease(); synth.triggerRelease(); },
     setParam: (key, v) => {
       // Cutoff agit sur la couche de caractère uniquement (le sub reste pur).
       if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(70, 1400, v);
@@ -191,6 +199,7 @@ function createKick808(): Voice {
   return {
     out: dist,
     trigger: (time, vel) => synth.triggerAttackRelease(baseFreq, '4n', time, vel), // '4n' long boom
+    releaseAll: () => synth.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'tune') baseFreq = lerp(28, 55, v);
       if (key === 'decay') synth.envelope.decay = lerp(0.3, 1.4, v);
@@ -214,6 +223,7 @@ function createSnare(): Voice {
       noise.triggerAttackRelease(0.02, time, vel);
       body.triggerAttackRelease('D3', '16n', time, vel);
     },
+    releaseAll: () => { noise.triggerRelease(); body.triggerRelease(); },
     setParam: (key, v) => {
       if (key === 'tone') noiseFilter.frequency.value = lerp(800, 5000, v);
       if (key === 'decay') { noise.envelope.decay = lerp(0.05, 0.4, v); body.envelope.decay = lerp(0.05, 0.35, v); }
@@ -236,6 +246,7 @@ function createHatMetallic(): Voice {
   return {
     out: panner,
     trigger: (time, vel) => metal.triggerAttackRelease('32n', time, vel),
+    releaseAll: () => metal.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'decay') metal.envelope.decay = lerp(0.02, 0.25, v);
       if (key === 'tune') metal.frequency.value = lerp(200, 800, v);
@@ -256,6 +267,7 @@ function createBassReese(): Voice {
   return {
     out: synth,
     trigger: (time, vel) => synth.triggerAttackRelease('C2', '8n', time, vel),
+    releaseAll: () => synth.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(80, 1800, v);
       if (key === 'reso') synth.filter.Q.value = lerp(0.7, 8, v);
@@ -283,6 +295,7 @@ function createAcid303(): LeadVoice {
       if (notes.length === 0) return;
       synth.triggerAttackRelease(notes[0], duration, time, vel); // mono : 1re note
     },
+    releaseAll: () => synth.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'cutoff') synth.filterEnvelope.baseFrequency = lerp(80, 2000, v);
       if (key === 'reso') synth.filter.Q.value = lerp(1, 18, v);
@@ -305,6 +318,7 @@ function createSupersaw(): LeadVoice {
   return {
     out: filter,
     triggerChord: (notes, time, vel, duration = '16n') => synth.triggerAttackRelease(notes, duration, time, vel),
+    releaseAll: () => synth.releaseAll(),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(200, 9000, v);
       if (key === 'reso') filter.Q.value = lerp(0.5, 5, v);
@@ -330,6 +344,7 @@ function createFmPiano(): LeadVoice {
   return {
     out: filter,
     triggerChord: (notes, time, vel, duration = '8n') => synth.triggerAttackRelease(notes, duration, time, vel),
+    releaseAll: () => synth.releaseAll(),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(400, 12000, v);
       if (key === 'brightness') synth.set({ modulationIndex: lerp(1, 18, v) });
@@ -351,6 +366,7 @@ function createSoft(): LeadVoice {
   return {
     out: filter,
     triggerChord: (notes, time, vel, duration = '16n') => synth.triggerAttackRelease(notes, duration, time, vel),
+    releaseAll: () => synth.releaseAll(),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(200, 8000, v);
       if (key === 'reso') filter.Q.value = lerp(0.5, 4, v);
@@ -376,6 +392,7 @@ export function createRumble(): Voice {
     out: dist,
     // Le sub tient pendant rollSec — c'est le roulement grave entre deux kicks.
     trigger: (time, vel) => sub.triggerAttackRelease(baseNote, rollSec, time, vel),
+    releaseAll: () => sub.triggerRelease(),
     setParam: (key, v) => {
       if (key === 'tune') baseNote = Tone.Frequency(lerp(28, 60, v), 'hz').toNote();
       if (key === 'decay') rollSec = lerp(0.2, 1.4, v); // longueur du roulement (durée de la note)
@@ -397,6 +414,7 @@ export function createPad(): LeadVoice {
   return {
     out: filter,
     triggerChord: (notes, time, vel, duration = '1m') => synth.triggerAttackRelease(notes, duration, time, vel * 0.7),
+    releaseAll: () => synth.releaseAll(),
     setParam: (key, v) => {
       if (key === 'cutoff') filter.frequency.value = lerp(300, 6000, v);
       if (key === 'attack') synth.set({ envelope: { attack: lerp(0.1, 1.5, v) } });
@@ -432,6 +450,13 @@ export function createFx(): FxVoice {
         g.setValueAtTime(vel, time); g.exponentialRampToValueAtTime(0.0001, time + dur);
         boom.triggerAttackRelease(50, 0.3, time, vel);
       }
+    },
+    // Coupure nette : ferme l'ampli du balayage (le bruit tourne en continu) et relâche le boom (#35).
+    releaseAll: () => {
+      const now = Tone.now();
+      amp.gain.cancelScheduledValues(now);
+      amp.gain.setValueAtTime(0, now);
+      boom.triggerRelease(now);
     },
     setParam: (key, v) => {
       if (key === 'sweep') sweep = v;

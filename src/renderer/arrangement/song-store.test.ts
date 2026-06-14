@@ -44,6 +44,18 @@ describe('songStore', () => {
     expect(SongSchema.safeParse(st.song).success).toBe(true);
   });
 
+  it('appendLoopFromPattern reporte le legato du pattern sur le lead du song (#34)', () => {
+    const legatoPattern = { ...INITIAL_PATTERN, lead: { ...INITIAL_PATTERN.lead!, legato: true } };
+    useSongStore.getState().appendLoopFromPattern(legatoPattern);
+    expect(useSongStore.getState().song.lead?.legato).toBe(true);
+  });
+
+  it('addClipsFromPattern reporte le legato du pattern sur le lead du song (#34)', () => {
+    const legatoPattern = { ...INITIAL_PATTERN, lead: { ...INITIAL_PATTERN.lead!, legato: true } };
+    useSongStore.getState().addClipsFromPattern(legatoPattern, 0);
+    expect(useSongStore.getState().song.lead?.legato).toBe(true);
+  });
+
   it('appendLoopFromPattern enchaîne les boucles à la suite (pas au playhead)', () => {
     const s = useSongStore.getState();
     s.setPlayheadBar(20); // le playhead a dérivé : il ne doit PAS influencer le placement
@@ -82,7 +94,7 @@ describe('songStore', () => {
     expect(st.lastAppend).toBeNull();
   });
 
-  it('resizeClip étend par la droite : contenu préservé, queue complétée de pas vides', () => {
+  it('resizeClip étend par la droite : le motif se répète en boucle (#33)', () => {
     const st = useSongStore.getState();
     st.addClipsFromPattern(INITIAL_PATTERN, 0); // kick clip 1 mesure (16 pas) à la mesure 0
     st.resizeClip(0, 0, 0, 2); // bord droit → 2 mesures
@@ -90,21 +102,53 @@ describe('songStore', () => {
     expect(clip.lengthBars).toBe(2);
     expect(clip.steps).toHaveLength(32);
     expect(clip.steps.slice(0, 16)).toEqual(INITIAL_PATTERN.tracks[0].steps); // contenu d'origine conservé
-    expect(clip.steps.slice(16)).toEqual(Array(16).fill(false)); // queue vide
+    expect(clip.steps.slice(16)).toEqual(INITIAL_PATTERN.tracks[0].steps); // motif répété sur la mesure ajoutée
     expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
   });
 
-  it('resizeClip par la gauche : contenu ancré à sa position absolue', () => {
+  it('resizeClip par la gauche : motif répété, région d’origine ancrée (#33)', () => {
     const st = useSongStore.getState();
     st.addClipsFromPattern(INITIAL_PATTERN, 2); // clip à la mesure 2
     st.resizeClip(0, 0, 1, 2); // bord gauche tiré à la mesure 1 (le bord droit reste à 4)
     const clip = useSongStore.getState().song.lanes[0].clips[0];
     expect(clip.startBar).toBe(1);
     expect(clip.lengthBars).toBe(2);
-    // les 16 nouveaux pas de tête (mesure 1, hors contenu d'origine) sont vides ;
-    // la 2e moitié (mesure 2) retrouve le contenu d'origine, ancré en absolu.
-    expect(clip.steps.slice(0, 16)).toEqual(Array(16).fill(false));
+    // la 2e moitié (mesure 2) garde le contenu d'origine (ancré en absolu) ;
+    // la mesure ajoutée en tête (mesure 1) répète le motif.
     expect(clip.steps.slice(16)).toEqual(INITIAL_PATTERN.tracks[0].steps);
+    expect(clip.steps.slice(0, 16)).toEqual(INITIAL_PATTERN.tracks[0].steps);
+  });
+
+  it('resizeClip agrandit en longueur non-multiple : répétition tronquée proprement (#33)', () => {
+    const st = useSongStore.getState();
+    st.resizeClip(0, 0, 0, 2); // pas de clip → no-op, on en crée un d'abord
+    st.addClipsFromPattern(INITIAL_PATTERN, 0); // kick 1 mesure
+    st.resizeClip(0, 0, 0, 2); // d'abord 2 mesures (motif × 2)
+    st.resizeClip(0, 0, 0, 3); // puis 3 mesures depuis un clip 2-mesures (16+16) → 48 pas
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps).toHaveLength(48);
+    // origine = 2 mesures [kick, kick] ; la 3e mesure répète la 1re moitié du motif d'origine.
+    expect(clip.steps.slice(32)).toEqual(clip.steps.slice(0, 16));
+  });
+
+  it('resizeClip répète aussi les notes du lead (#33)', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0);
+    st.resizeClip('lead', 0, 0, 2);
+    const clip = useSongStore.getState().song.lead!.clips[0];
+    expect(clip.notes).toHaveLength(32);
+    expect(clip.notes.slice(16)).toEqual(clip.notes.slice(0, 16)); // motif de notes répété
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+
+  it('resizeClip rétrécir tronque sans répéter (inchangé)', () => {
+    const st = useSongStore.getState();
+    st.addClipsFromPattern(INITIAL_PATTERN, 0);
+    st.resizeClip(0, 0, 0, 2); // 2 mesures (motif × 2)
+    st.resizeClip(0, 0, 0, 1); // rétréci à 1 mesure → tronque
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps).toHaveLength(16);
+    expect(clip.steps).toEqual(INITIAL_PATTERN.tracks[0].steps);
   });
 
   it('resizeClip refuse < 1 mesure et le chevauchement', () => {
@@ -165,6 +209,33 @@ describe('songStore', () => {
     expect(useSongStore.getState().song.lead?.muted).toBe(false);
     useSongStore.getState().toggleMute('lead');
     expect(useSongStore.getState().song.lead?.muted).toBe(true);
+  });
+
+  it('seek déplace le playhead visuel et publie une requête de seek incrémentale (#30/#31)', () => {
+    const s = useSongStore.getState();
+    expect(s.seekRequest).toBeNull();
+    s.seek(4);
+    let st = useSongStore.getState();
+    expect(st.playheadBar).toBe(4);
+    expect(st.seekRequest).toMatchObject({ bar: 4, seq: 1 });
+    s.seek(0); // retour au début (#30)
+    st = useSongStore.getState();
+    expect(st.playheadBar).toBe(0);
+    expect(st.seekRequest).toMatchObject({ bar: 0, seq: 2 });
+  });
+
+  it('seek clampe la mesure dans [0, lengthBars] (#31)', () => {
+    const s = useSongStore.getState();
+    s.seek(-5);
+    expect(useSongStore.getState().playheadBar).toBe(0);
+    s.seek(999);
+    expect(useSongStore.getState().playheadBar).toBe(useSongStore.getState().song.lengthBars);
+  });
+
+  it('reset efface la requête de seek', () => {
+    useSongStore.getState().seek(4);
+    useSongStore.getState().reset();
+    expect(useSongStore.getState().seekRequest).toBeNull();
   });
 });
 
@@ -329,6 +400,27 @@ describe('clips des lanes aux', () => {
     s.addDefaultClip({ aux: 0 }, 0);
     s.addDefaultClip({ aux: 0 }, 0); // même mesure → no-op
     expect(useSongStore.getState().song.aux[0].clips).toHaveLength(1);
+  });
+  it('addDefaultClip pose un clip drum vide (1 mesure) sur une lane drum (#32)', () => {
+    useSongStore.getState().addDefaultClip(0, 3);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip).toMatchObject({ startBar: 3, lengthBars: 1 });
+    expect(clip.steps).toHaveLength(16);
+    expect(clip.steps.every((v) => v === false)).toBe(true);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('addDefaultClip pose un clip lead vide sur la lane lead (#32)', () => {
+    useSongStore.getState().addDefaultClip('lead', 2);
+    const clip = useSongStore.getState().song.lead!.clips[0];
+    expect(clip).toMatchObject({ startBar: 2, lengthBars: 1 });
+    expect(clip.notes).toHaveLength(16);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+  it('addDefaultClip refuse le chevauchement sur une lane drum (#32)', () => {
+    const s = useSongStore.getState();
+    s.addDefaultClip(0, 1);
+    s.addDefaultClip(0, 1); // même mesure → no-op
+    expect(useSongStore.getState().song.lanes[0].clips).toHaveLength(1);
   });
   it('moveClip déplace un clip aux avec snap mesure', () => {
     const s = useSongStore.getState();
