@@ -543,3 +543,54 @@ describe('clearClip + fillClipEveryN', () => {
     expect(useSongStore.getState().song.lead!.clips[0].notes.every((c) => c.length === 0)).toBe(true);
   });
 });
+
+describe('copyClip / pasteClip (presse-papier)', () => {
+  beforeEach(() => useSongStore.getState().reset());
+
+  it('copyClip puis pasteClip recopie steps+velocities sur un clip drum de même longueur', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);   // source : kick mesure 0
+    s.drawClip(1, 0, 1);   // cible  : clap mesure 0 (autre lane)
+    s.setClipStep(0, 0, 2, true);
+    s.setClipVelocity(0, 0, 2, 0.33);
+    s.copyClip(0, 0);
+    s.pasteClip(1, 0);
+    const target = useSongStore.getState().song.lanes[1].clips[0];
+    expect(target.steps[2]).toBe(true);
+    expect(target.velocities[2]).toBeCloseTo(0.33);
+  });
+
+  it('pasteClip refuse un coller cross-type (steps → lead)', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);   // source steps
+    s.drawClip('lead', 0, 1);
+    s.copyClip(0, 0);
+    s.pasteClip('lead', 0); // incompatible → no-op
+    expect(useSongStore.getState().song.lead!.clips[0].notes.every((c) => c.length === 0)).toBe(true);
+  });
+
+  it('pasteClip refuse un coller de longueur différente', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);   // 16 steps
+    s.drawClip(1, 0, 2);   // 32 steps
+    s.setClipStep(0, 0, 0, true);
+    s.copyClip(0, 0);
+    s.pasteClip(1, 0);     // longueurs ≠ → no-op
+    expect(useSongStore.getState().song.lanes[1].clips[0].steps.every((x) => x === false)).toBe(true);
+  });
+
+  it('pasteClip est un no-op quand le presse-papier est vide', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);
+    expect(() => s.pasteClip(0, 0)).not.toThrow();
+    expect(useSongStore.getState().clipClipboard).toBeNull();
+  });
+
+  it('reset vide le presse-papier', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);
+    s.copyClip(0, 0);
+    s.reset();
+    expect(useSongStore.getState().clipClipboard).toBeNull();
+  });
+});
