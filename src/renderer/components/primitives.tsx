@@ -140,12 +140,14 @@ export interface StepCellProps {
   color?: string;
   playhead?: boolean;
   dim?: boolean;
+  /** Intensité du pas actif (0..1). 1 = plein. Sans effet sur un pas inactif. */
+  velocity?: number;
   /** Clic gauche : active le pas. */
   onClick?: () => void;
   /** Clic droit : retire le pas (le menu contextuel natif est supprimé). */
   onRemove?: () => void;
 }
-export function StepCell({ active, accent, color = ACID, playhead, dim, onClick, onRemove }: StepCellProps) {
+export function StepCell({ active, accent, color = ACID, playhead, dim, velocity = 1, onClick, onRemove }: StepCellProps) {
   let cls = 'border-edge bg-[#16161f] hover:bg-[#20202c] hover:border-[#3a3a52]';
   let style: React.CSSProperties = {};
   if (active) {
@@ -153,7 +155,7 @@ export function StepCell({ active, accent, color = ACID, playhead, dim, onClick,
     style = {
       background: color,
       boxShadow: `0 0 8px ${color}${accent ? 'cc' : '55'}, inset 0 0 0 1px ${color}`,
-      opacity: dim ? 0.45 : 1,
+      opacity: dim ? 0.45 : 0.4 + 0.6 * velocity,
     };
   }
   return (

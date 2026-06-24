@@ -13,6 +13,12 @@ const SOLOED_LENGTH = 4 /* drums */ + 1 /* lead */ + 3 /* aux */;
 // Cible d'un clip : 0-3 = lanes drum, 'lead', ou { aux: index }.
 export type LaneRef = number | 'lead' | { aux: number };
 
+// Presse-papier de contenu de clip (transient, hors persistance). Copie entre clips de même type.
+export type ClipClipboard =
+  | { kind: 'steps'; steps: boolean[]; velocities: number[] }
+  | { kind: 'lead'; notes: string[][]; velocities: number[] }
+  | null;
+
 const isAux = (l: LaneRef): l is { aux: number } => typeof l === 'object' && l !== null;
 
 interface SongState {
@@ -28,6 +34,8 @@ interface SongState {
   seekRequest: { bar: number; seq: number } | null;
   // Solo transient (hors persistance) : index 0-3 lanes + 4 = lead + 5-7 = aux[0-2].
   soloed: boolean[];
+  // Presse-papier transient (hors persistance) : contenu d'un clip copié, collable sur un clip de même type.
+  clipClipboard: ClipClipboard;
 
   reset: () => void;
   loadSong: (s: Song) => void;
@@ -41,6 +49,11 @@ interface SongState {
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
   setClipStep: (lane: LaneRef, index: number, step: number, on: boolean) => void;
+  setClipVelocity: (lane: LaneRef, index: number, step: number, v: number) => void;
+  clearClip: (lane: LaneRef, index: number) => void;
+  fillClipEveryN: (lane: LaneRef, index: number, n: number) => void;
+  copyClip: (lane: LaneRef, index: number) => void;
+  pasteClip: (lane: LaneRef, index: number) => void;
   setClipNote: (lane: LaneRef, index: number, step: number, pitch: string, on: boolean) => void;
   setClipChord: (lane: LaneRef, index: number, chord: string[]) => void;
   setClipFxKind: (lane: LaneRef, index: number, fxKind: FxKind) => void;
@@ -178,6 +191,7 @@ export const useSongStore = create<SongState>((set) => ({
   lastAppend: null,
   seekRequest: null,
   soloed: Array(SOLOED_LENGTH).fill(false),
+  clipClipboard: null,
 
   reset: () =>
     set({
@@ -188,10 +202,11 @@ export const useSongStore = create<SongState>((set) => ({
       lastAppend: null,
       seekRequest: null,
       soloed: Array(SOLOED_LENGTH).fill(false),
+      clipClipboard: null,
     }),
 
   loadSong: (s) =>
-    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, seekRequest: null, soloed: Array(SOLOED_LENGTH).fill(false) }),
+    set({ song: s, playheadBar: 0, selectedClip: null, editingClip: null, lastAppend: null, seekRequest: null, soloed: Array(SOLOED_LENGTH).fill(false), clipClipboard: null }),
 
   addClipsFromPattern: (pattern, atBar) =>
     set((s) => {
@@ -347,6 +362,69 @@ export const useSongStore = create<SongState>((set) => ({
       if (!clip?.steps || step < 0 || step >= clip.steps.length) return {};
       const steps = clip.steps.map((v, i) => (i === step ? on : v));
       const next = clips.map((c, i) => (i === index ? { ...c, steps } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  setClipVelocity: (lane, index, step, v) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { velocities?: number[] } | undefined;
+      if (!clip?.velocities || step < 0 || step >= clip.velocities.length) return {};
+      const velocities = clip.velocities.map((x, i) => (i === step ? clamp(v, 0, 1) : x));
+      const next = clips.map((c, i) => (i === index ? { ...c, velocities } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  clearClip: (lane, index) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { steps?: boolean[]; notes?: string[][] } | undefined;
+      if (!clip) return {};
+      let patch: object | null = null;
+      if (clip.steps) patch = { steps: clip.steps.map(() => false) };
+      else if (clip.notes) patch = { notes: clip.notes.map(() => [] as string[]) };
+      if (!patch) return {}; // pad/fx : rien à vider
+      const next = clips.map((c, i) => (i === index ? { ...c, ...patch } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  fillClipEveryN: (lane, index, n) =>
+    set((s) => {
+      if (n < 1) return {};
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { steps?: boolean[] } | undefined;
+      if (!clip?.steps) return {}; // lead/pad/fx : pas de steps à remplir
+      const steps = clip.steps.map((_, i) => i % n === 0);
+      const next = clips.map((c, i) => (i === index ? { ...c, steps } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  copyClip: (lane, index) =>
+    set((s) => {
+      const clip = readClips(s.song, lane)[index] as
+        | { steps?: boolean[]; notes?: string[][]; velocities?: number[] }
+        | undefined;
+      if (!clip?.velocities) return {}; // pad/fx : rien à copier
+      if (clip.steps) return { clipClipboard: { kind: 'steps', steps: [...clip.steps], velocities: [...clip.velocities] } };
+      if (clip.notes) return { clipClipboard: { kind: 'lead', notes: clip.notes.map((c) => [...c]), velocities: [...clip.velocities] } };
+      return {};
+    }),
+
+  pasteClip: (lane, index) =>
+    set((s) => {
+      const cb = s.clipClipboard;
+      if (!cb) return {};
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { steps?: boolean[]; notes?: string[][]; velocities?: number[] } | undefined;
+      if (!clip?.velocities) return {};
+      let patch: object | null = null;
+      if (cb.kind === 'steps' && clip.steps && clip.steps.length === cb.steps.length) {
+        patch = { steps: [...cb.steps], velocities: [...cb.velocities] };
+      } else if (cb.kind === 'lead' && clip.notes && clip.notes.length === cb.notes.length) {
+        patch = { notes: cb.notes.map((c) => [...c]), velocities: [...cb.velocities] };
+      }
+      if (!patch) return {}; // type incompatible ou longueur ≠
+      const next = clips.map((c, i) => (i === index ? { ...c, ...patch } : c));
       return { song: writeClips(s.song, lane, next as typeof clips) };
     }),
 

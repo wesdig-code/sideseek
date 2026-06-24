@@ -116,13 +116,18 @@ function ArrangeZone() {
 }
 
 // Vue Arrangement complète : toolbar · zone de travail · barre d'état.
-export default function ArrangementView() {
+interface ArrangementViewProps {
+  audition?: (trackIndex: number, velocity?: number) => void;
+  auditionLead?: (notes: string[], velocity?: number) => void;
+}
+
+export default function ArrangementView({ audition, auditionLead }: ArrangementViewProps = {}) {
   useClipKeyboard();
   return (
     <div className="h-full flex flex-col">
       <ArrangeToolbar />
       <ArrangeZone />
-      <ClipEditor />
+      <ClipEditor audition={audition} auditionLead={auditionLead} />
       <StatusBar />
     </div>
   );

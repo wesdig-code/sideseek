@@ -50,7 +50,7 @@ export default function App() {
         </div>
       ) : view === 'arrangement' ? (
         <div className="flex-1 min-h-0">
-          <ArrangementView />
+          <ArrangementView audition={audition} auditionLead={auditionLead} />
         </div>
       ) : (
         <div className="flex-1 min-h-0">

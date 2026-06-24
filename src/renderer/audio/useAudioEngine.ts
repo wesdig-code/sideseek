@@ -131,18 +131,17 @@ export function useAudioEngine() {
     stopMeterLoop();
   };
 
-  // Audition d'une piste (preview au clic sur un pad). Async côté moteur (init AudioContext) ;
-  // on avale l'erreur ici pour ne pas casser le clic UI.
-  const audition = (trackIndex: number) => {
+  // Audition d'une piste (preview au clic sur un pad), à la vélocité fournie (défaut moteur sinon).
+  const audition = (trackIndex: number, velocity?: number) => {
     engineRef.current
-      ?.audition(trackIndex)
+      ?.audition(trackIndex, velocity)
       .catch((err) => console.error('AudioEngine: échec audition', err));
   };
 
-  // Audition du lead (preview au clic sur une touche/cellule du piano-roll).
-  const auditionLead = (notes: string[]) => {
+  // Audition du lead (preview au clic sur une touche/cellule du piano-roll), à la vélocité fournie.
+  const auditionLead = (notes: string[], velocity?: number) => {
     engineRef.current
-      ?.auditionLead(notes)
+      ?.auditionLead(notes, velocity)
       .catch((err) => console.error('AudioEngine: échec audition lead', err));
   };
 
