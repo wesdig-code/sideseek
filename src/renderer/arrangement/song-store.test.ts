@@ -470,3 +470,36 @@ describe('setMute / setSolo (idempotents, pour le tuteur)', () => {
     expect(useSongStore.getState().soloed[2]).toBe(false);
   });
 });
+
+describe('édition de vélocité', () => {
+  beforeEach(() => useSongStore.getState().reset());
+
+  it('setClipVelocity écrit la vélocité clampée du step ciblé (drum)', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1); // clip kick 1 mesure → 16 steps, vélocités à 0.8
+    s.setClipVelocity(0, 0, 3, 0.42);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.velocities[3]).toBeCloseTo(0.42);
+    expect(clip.velocities[0]).toBeCloseTo(0.8); // les autres inchangés
+  });
+
+  it('setClipVelocity clampe hors [0,1] et reste un song Zod-valide', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);
+    s.setClipVelocity(0, 0, 0, 5);
+    s.setClipVelocity(0, 0, 1, -2);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.velocities[0]).toBe(1);
+    expect(clip.velocities[1]).toBe(0);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+
+  it('setClipVelocity est un no-op sur un clip sans velocities (fx) et hors bornes', () => {
+    const s = useSongStore.getState();
+    s.drawClip({ aux: 2 }, 0, 2); // fx : pas de velocities
+    expect(() => s.setClipVelocity({ aux: 2 }, 0, 0, 0.5)).not.toThrow();
+    s.drawClip(0, 0, 1);
+    s.setClipVelocity(0, 0, 99, 0.5); // step hors bornes
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+});

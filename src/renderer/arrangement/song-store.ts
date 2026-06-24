@@ -41,6 +41,7 @@ interface SongState {
   deleteClip: (lane: LaneRef, index: number) => void;
   duplicateClip: (lane: LaneRef, index: number) => void;
   setClipStep: (lane: LaneRef, index: number, step: number, on: boolean) => void;
+  setClipVelocity: (lane: LaneRef, index: number, step: number, v: number) => void;
   setClipNote: (lane: LaneRef, index: number, step: number, pitch: string, on: boolean) => void;
   setClipChord: (lane: LaneRef, index: number, chord: string[]) => void;
   setClipFxKind: (lane: LaneRef, index: number, fxKind: FxKind) => void;
@@ -347,6 +348,16 @@ export const useSongStore = create<SongState>((set) => ({
       if (!clip?.steps || step < 0 || step >= clip.steps.length) return {};
       const steps = clip.steps.map((v, i) => (i === step ? on : v));
       const next = clips.map((c, i) => (i === index ? { ...c, steps } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  setClipVelocity: (lane, index, step, v) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { velocities?: number[] } | undefined;
+      if (!clip?.velocities || step < 0 || step >= clip.velocities.length) return {};
+      const velocities = clip.velocities.map((x, i) => (i === step ? clamp(v, 0, 1) : x));
+      const next = clips.map((c, i) => (i === index ? { ...c, velocities } : c));
       return { song: writeClips(s.song, lane, next as typeof clips) };
     }),
 
