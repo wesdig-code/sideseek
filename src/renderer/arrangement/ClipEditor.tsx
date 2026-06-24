@@ -1,4 +1,6 @@
 import { useSongStore } from './song-store';
+import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
 import { LANES } from './lanes';
 import { StepCell } from '../components/primitives';
 import { PianoRoll } from '../components/PianoRoll';
@@ -40,6 +42,9 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
   const copyClip = useSongStore((s) => s.copyClip);
   const pasteClip = useSongStore((s) => s.pasteClip);
   const clipClipboard = useSongStore((s) => s.clipClipboard);
+  const playheadBar = useSongStore((s) => s.playheadBar);
+  const isPlaying = usePatternStore((s) => s.isPlaying);
+  const view = useUiStore((s) => s.view);
 
   if (!editingClip) return null;
   const { lane, index } = editingClip;
@@ -64,6 +69,11 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
   const pasteCompatible =
     !!clipClipboard &&
     ((clipClipboard.kind === 'steps' && isStepsClip) || (clipClipboard.kind === 'lead' && isLeadClip));
+
+  const absStep = Math.floor(playheadBar * 16);
+  const localStep = absStep - clip.startBar * 16;
+  const playing = isPlaying && view === 'arrangement' && localStep >= 0 && localStep < clip.lengthBars * 16;
+  const currentStep = playing ? localStep : -1;
 
   return (
     <div className="shrink-0 h-[210px] border-t border-edge bg-surface flex flex-col">
@@ -115,6 +125,7 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
                   active={on}
                   color={color}
                   velocity={(clip as { velocities: number[] }).velocities[i]}
+                  playhead={i === currentStep}
                   onClick={() => {
                     const next = !on;
                     setClipStep(lane, index, i, next);
@@ -142,7 +153,7 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
           <>
             <PianoRoll
               numSteps={(clip as { notes: string[][]; lengthBars: number }).lengthBars * 16}
-              currentStep={-1}
+              currentStep={currentStep}
               notes={(clip as { notes: string[][] }).notes}
               keyInfo={song.lead.key}
               onToggle={(step, pitch, on) => setClipNote(lane, index, step, pitch, on)}

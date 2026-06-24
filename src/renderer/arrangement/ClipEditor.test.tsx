@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { ClipEditor } from './ClipEditor';
 import { useSongStore } from './song-store';
+import { usePatternStore } from '../store/pattern-store';
+import { useUiStore } from '../store/ui-store';
 
 afterEach(() => cleanup());
 
@@ -112,5 +114,32 @@ describe('ClipEditor', () => {
     s.openClipEditor(0, 0);
     const { getByText } = render(<ClipEditor />);
     expect((getByText('Paste') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('affiche le playhead sur le bon step pendant la lecture en arrangement', () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 1, 1);              // clip kick à la mesure 1 (steps 16..31)
+    s.openClipEditor(0, 0);
+    s.setPlayheadBar(1 + 2 / 16);     // step absolu 18 → step local 2
+    usePatternStore.getState().setPlaying(true);
+    useUiStore.setState({ view: 'arrangement' });
+    const { container } = render(<ClipEditor />);
+    const cells = container.querySelectorAll('.aspect-square');
+    const dot = cells[2].querySelector('.rounded-full');
+    expect(dot).not.toBeNull();
+    usePatternStore.getState().setPlaying(false);
+    useUiStore.setState({ view: 'sandbox' });
+  });
+
+  it("n'affiche aucun playhead à l'arrêt", () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 0, 1);
+    s.openClipEditor(0, 0);
+    s.setPlayheadBar(0);
+    usePatternStore.getState().setPlaying(false);
+    const { container } = render(<ClipEditor />);
+    expect(container.querySelector('.aspect-square .rounded-full')).toBeNull();
   });
 });
