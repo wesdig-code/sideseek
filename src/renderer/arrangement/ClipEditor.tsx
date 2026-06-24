@@ -35,6 +35,11 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
   const setClipChord = useSongStore((s) => s.setClipChord);
   const setClipFxKind = useSongStore((s) => s.setClipFxKind);
   const setClipVelocity = useSongStore((s) => s.setClipVelocity);
+  const clearClip = useSongStore((s) => s.clearClip);
+  const fillClipEveryN = useSongStore((s) => s.fillClipEveryN);
+  const copyClip = useSongStore((s) => s.copyClip);
+  const pasteClip = useSongStore((s) => s.pasteClip);
+  const clipClipboard = useSongStore((s) => s.clipClipboard);
 
   if (!editingClip) return null;
   const { lane, index } = editingClip;
@@ -53,11 +58,35 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
   const color = meta.color;
   const headerLabel = `${meta.name} · mesures ${clip.startBar + 1}–${clip.startBar + clip.lengthBars}`;
   const steps = 'steps' in clip ? (clip as { steps: boolean[] }).steps : null;
+  const isStepsClip = steps !== null;
+  const isLeadClip = 'notes' in clip;
+  const hasHelpers = isStepsClip || isLeadClip; // pad/fx : pas de helpers
+  const pasteCompatible =
+    !!clipClipboard &&
+    ((clipClipboard.kind === 'steps' && isStepsClip) || (clipClipboard.kind === 'lead' && isLeadClip));
 
   return (
     <div className="shrink-0 h-[210px] border-t border-edge bg-surface flex flex-col">
       <div className="h-9 shrink-0 flex items-center justify-between px-4 border-b border-edge">
-        <span className="font-mono text-[11px] tracking-wide" style={{ color }}>{headerLabel}</span>
+        <div className="flex items-center gap-3">
+          <span className="font-mono text-[11px] tracking-wide" style={{ color }}>{headerLabel}</span>
+          {hasHelpers && (
+            <div className="flex items-center gap-1.5">
+              <button onClick={() => clearClip(lane, index)} className="px-2 h-6 rounded font-mono text-[10px] border border-edge text-muted hover:text-txt transition">Clear</button>
+              {isStepsClip && (
+                <button onClick={() => fillClipEveryN(lane, index, 4)} className="px-2 h-6 rounded font-mono text-[10px] border border-edge text-muted hover:text-txt transition">Fill /4</button>
+              )}
+              <button onClick={() => copyClip(lane, index)} className="px-2 h-6 rounded font-mono text-[10px] border border-edge text-muted hover:text-txt transition">Copy</button>
+              <button
+                onClick={() => pasteClip(lane, index)}
+                disabled={!pasteCompatible}
+                className="px-2 h-6 rounded font-mono text-[10px] border border-edge text-muted hover:text-txt transition disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Paste
+              </button>
+            </div>
+          )}
+        </div>
         <button
           onClick={close}
           className="text-muted hover:text-txt text-[13px]"

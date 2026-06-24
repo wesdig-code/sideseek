@@ -83,4 +83,34 @@ describe('ClipEditor', () => {
     const { container } = render(<ClipEditor />);
     expect(container.querySelectorAll('[data-testid^="velbar-"]').length).toBe(16);
   });
+
+  it('affiche Clear/Fill/Copy/Paste pour un clip drum et exécute Clear', () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 0, 1);
+    s.setClipStep(0, 0, 0, true);
+    s.openClipEditor(0, 0);
+    const { getByText } = render(<ClipEditor />);
+    ['Clear', 'Fill /4', 'Copy', 'Paste'].forEach((t) => expect(getByText(t)).toBeTruthy());
+    fireEvent.click(getByText('Clear'));
+    expect(useSongStore.getState().song.lanes[0].clips[0].steps.every((x) => !x)).toBe(true);
+  });
+
+  it("n'affiche pas Fill pour un clip lead", () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip('lead', 0, 1);
+    s.openClipEditor('lead', 0);
+    const { queryByText } = render(<ClipEditor />);
+    expect(queryByText('Fill /4')).toBeNull();
+  });
+
+  it('Paste est désactivé tant que le presse-papier est vide', () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 0, 1);
+    s.openClipEditor(0, 0);
+    const { getByText } = render(<ClipEditor />);
+    expect((getByText('Paste') as HTMLButtonElement).disabled).toBe(true);
+  });
 });
