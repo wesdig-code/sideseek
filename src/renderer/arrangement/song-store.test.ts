@@ -503,3 +503,43 @@ describe('édition de vélocité', () => {
     expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
   });
 });
+
+describe('clearClip + fillClipEveryN', () => {
+  beforeEach(() => useSongStore.getState().reset());
+
+  it("clearClip éteint tous les steps d'un clip drum (vélocités conservées)", () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);
+    s.setClipStep(0, 0, 0, true);
+    s.setClipStep(0, 0, 4, true);
+    s.clearClip(0, 0);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps.every((x) => x === false)).toBe(true);
+    expect(clip.velocities).toHaveLength(16);
+    expect(SongSchema.safeParse(useSongStore.getState().song).success).toBe(true);
+  });
+
+  it("clearClip vide les notes d'un clip lead", () => {
+    const s = useSongStore.getState();
+    s.drawClip('lead', 0, 1);
+    s.setClipNote('lead', 0, 0, 'C3', true);
+    s.clearClip('lead', 0);
+    const clip = useSongStore.getState().song.lead!.clips[0];
+    expect(clip.notes.every((cell) => cell.length === 0)).toBe(true);
+  });
+
+  it('fillClipEveryN active 1 step sur 4 (kick four-on-the-floor)', () => {
+    const s = useSongStore.getState();
+    s.drawClip(0, 0, 1);
+    s.fillClipEveryN(0, 0, 4);
+    const clip = useSongStore.getState().song.lanes[0].clips[0];
+    expect(clip.steps.map((on, i) => (on ? i : -1)).filter((i) => i >= 0)).toEqual([0, 4, 8, 12]);
+  });
+
+  it("fillClipEveryN est un no-op sur un clip lead", () => {
+    const s = useSongStore.getState();
+    s.drawClip('lead', 0, 1);
+    expect(() => s.fillClipEveryN('lead', 0, 4)).not.toThrow();
+    expect(useSongStore.getState().song.lead!.clips[0].notes.every((c) => c.length === 0)).toBe(true);
+  });
+});

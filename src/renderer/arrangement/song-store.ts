@@ -42,6 +42,8 @@ interface SongState {
   duplicateClip: (lane: LaneRef, index: number) => void;
   setClipStep: (lane: LaneRef, index: number, step: number, on: boolean) => void;
   setClipVelocity: (lane: LaneRef, index: number, step: number, v: number) => void;
+  clearClip: (lane: LaneRef, index: number) => void;
+  fillClipEveryN: (lane: LaneRef, index: number, n: number) => void;
   setClipNote: (lane: LaneRef, index: number, step: number, pitch: string, on: boolean) => void;
   setClipChord: (lane: LaneRef, index: number, chord: string[]) => void;
   setClipFxKind: (lane: LaneRef, index: number, fxKind: FxKind) => void;
@@ -358,6 +360,30 @@ export const useSongStore = create<SongState>((set) => ({
       if (!clip?.velocities || step < 0 || step >= clip.velocities.length) return {};
       const velocities = clip.velocities.map((x, i) => (i === step ? clamp(v, 0, 1) : x));
       const next = clips.map((c, i) => (i === index ? { ...c, velocities } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  clearClip: (lane, index) =>
+    set((s) => {
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { steps?: boolean[]; notes?: string[][] } | undefined;
+      if (!clip) return {};
+      let patch: object | null = null;
+      if (clip.steps) patch = { steps: clip.steps.map(() => false) };
+      else if (clip.notes) patch = { notes: clip.notes.map(() => [] as string[]) };
+      if (!patch) return {}; // pad/fx : rien à vider
+      const next = clips.map((c, i) => (i === index ? { ...c, ...patch } : c));
+      return { song: writeClips(s.song, lane, next as typeof clips) };
+    }),
+
+  fillClipEveryN: (lane, index, n) =>
+    set((s) => {
+      if (n < 1) return {};
+      const clips = readClips(s.song, lane);
+      const clip = clips[index] as { steps?: boolean[] } | undefined;
+      if (!clip?.steps) return {}; // lead/pad/fx : pas de steps à remplir
+      const steps = clip.steps.map((_, i) => i % n === 0);
+      const next = clips.map((c, i) => (i === index ? { ...c, steps } : c));
       return { song: writeClips(s.song, lane, next as typeof clips) };
     }),
 
