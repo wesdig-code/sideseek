@@ -65,4 +65,22 @@ describe('ClipEditor', () => {
     fireEvent.click(firstCell); // passe à OFF
     expect(audition).not.toHaveBeenCalled();
   });
+
+  it('rend une velocity lane (1 barre par step) pour un clip drum', () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 0, 1);
+    s.openClipEditor(0, 0);
+    const { container } = render(<ClipEditor />);
+    expect(container.querySelectorAll('[data-testid^="velbar-"]').length).toBe(16);
+  });
+
+  it('rend une velocity lane pour un clip lead', () => {
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip('lead', 0, 1);
+    s.openClipEditor('lead', 0);
+    const { container } = render(<ClipEditor />);
+    expect(container.querySelectorAll('[data-testid^="velbar-"]').length).toBe(16);
+  });
 });

@@ -2,6 +2,7 @@ import { useSongStore } from './song-store';
 import { LANES } from './lanes';
 import { StepCell } from '../components/primitives';
 import { PianoRoll } from '../components/PianoRoll';
+import { VelocityLane } from './VelocityLane';
 import { pitchRange } from '../../shared/scales';
 import { FX_KINDS } from '../../shared/song-schema';
 import type { FxKind } from '../audio/voices';
@@ -33,6 +34,7 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
   const setClipNote = useSongStore((s) => s.setClipNote);
   const setClipChord = useSongStore((s) => s.setClipChord);
   const setClipFxKind = useSongStore((s) => s.setClipFxKind);
+  const setClipVelocity = useSongStore((s) => s.setClipVelocity);
 
   if (!editingClip) return null;
   const { lane, index } = editingClip;
@@ -83,6 +85,7 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
                 <StepCell
                   active={on}
                   color={color}
+                  velocity={(clip as { velocities: number[] }).velocities[i]}
                   onClick={() => {
                     const next = !on;
                     setClipStep(lane, index, i, next);
@@ -95,16 +98,37 @@ export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
             ))}
           </div>
         )}
+        {steps && (
+          <VelocityLane
+            velocities={(clip as { velocities: number[] }).velocities}
+            color={color}
+            onChange={(step, v) => setClipVelocity(lane, index, step, v)}
+            onCommit={(_step, v) => {
+              if (typeof lane === 'number') audition?.(lane, v);
+            }}
+          />
+        )}
         {/* song.lead garanti non-null ici (le clip vient de song.lead.clips) ; garde défensive pour le typage */}
         {'notes' in clip && song.lead && (
-          <PianoRoll
-            numSteps={(clip as { notes: string[][]; lengthBars: number }).lengthBars * 16}
-            currentStep={-1}
-            notes={(clip as { notes: string[][] }).notes}
-            keyInfo={song.lead.key}
-            onToggle={(step, pitch, on) => setClipNote(lane, index, step, pitch, on)}
-            onAudition={(pitch) => auditionLead?.([pitch])}
-          />
+          <>
+            <PianoRoll
+              numSteps={(clip as { notes: string[][]; lengthBars: number }).lengthBars * 16}
+              currentStep={-1}
+              notes={(clip as { notes: string[][] }).notes}
+              keyInfo={song.lead.key}
+              onToggle={(step, pitch, on) => setClipNote(lane, index, step, pitch, on)}
+              onAudition={(pitch) => auditionLead?.([pitch])}
+            />
+            <VelocityLane
+              velocities={(clip as { velocities: number[] }).velocities}
+              color={color}
+              onChange={(step, v) => setClipVelocity(lane, index, step, v)}
+              onCommit={(step, v) => {
+                const cell = (clip as { notes: string[][] }).notes[step];
+                if (cell && cell.length) auditionLead?.(cell, v);
+              }}
+            />
+          </>
         )}
         {'chord' in clip && (
           <div>
