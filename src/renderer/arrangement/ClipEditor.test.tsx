@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { render, cleanup, fireEvent } from '@testing-library/react';
 import { ClipEditor } from './ClipEditor';
 import { useSongStore } from './song-store';
 
@@ -38,5 +38,31 @@ describe('ClipEditor', () => {
     expect(document.body.textContent).toMatch(/Accord/);
     // au moins une note de l'accord par défaut (triade mineure de C) est affichée
     expect(document.body.textContent).toMatch(/C3/);
+  });
+
+  it('auditionne la lane drum à la vélocité du step quand on active un pas', () => {
+    const audition = vi.fn();
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 0, 1);
+    s.setClipVelocity(0, 0, 0, 0.6);
+    s.openClipEditor(0, 0);
+    const { container } = render(<ClipEditor audition={audition} />);
+    const firstCell = container.querySelector('.aspect-square') as HTMLElement;
+    fireEvent.click(firstCell);
+    expect(audition).toHaveBeenCalledWith(0, 0.6);
+  });
+
+  it("n'auditionne pas en désactivant un pas déjà actif", () => {
+    const audition = vi.fn();
+    const s = useSongStore.getState();
+    s.reset();
+    s.drawClip(0, 0, 1);
+    s.setClipStep(0, 0, 0, true);
+    s.openClipEditor(0, 0);
+    const { container } = render(<ClipEditor audition={audition} />);
+    const firstCell = container.querySelector('.aspect-square') as HTMLElement;
+    fireEvent.click(firstCell); // passe à OFF
+    expect(audition).not.toHaveBeenCalled();
   });
 });

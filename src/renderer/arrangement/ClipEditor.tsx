@@ -20,7 +20,12 @@ function findMeta(lane: LaneRef) {
   });
 }
 
-export function ClipEditor() {
+interface ClipEditorProps {
+  audition?: (trackIndex: number, velocity?: number) => void;
+  auditionLead?: (notes: string[], velocity?: number) => void;
+}
+
+export function ClipEditor({ audition, auditionLead }: ClipEditorProps = {}) {
   const editingClip = useSongStore((s) => s.editingClip);
   const song = useSongStore((s) => s.song);
   const close = useSongStore((s) => s.closeClipEditor);
@@ -78,7 +83,13 @@ export function ClipEditor() {
                 <StepCell
                   active={on}
                   color={color}
-                  onClick={() => setClipStep(lane, index, i, !on)}
+                  onClick={() => {
+                    const next = !on;
+                    setClipStep(lane, index, i, next);
+                    if (next && typeof lane === 'number') {
+                      audition?.(lane, (clip as { velocities: number[] }).velocities[i]);
+                    }
+                  }}
                 />
               </div>
             ))}
@@ -92,7 +103,7 @@ export function ClipEditor() {
             notes={(clip as { notes: string[][] }).notes}
             keyInfo={song.lead.key}
             onToggle={(step, pitch, on) => setClipNote(lane, index, step, pitch, on)}
-            onAudition={() => {}}
+            onAudition={(pitch) => auditionLead?.([pitch])}
           />
         )}
         {'chord' in clip && (
