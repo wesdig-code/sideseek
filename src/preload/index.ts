@@ -53,6 +53,12 @@ const api = {
     load: (): Promise<Session | null> => ipcRenderer.invoke('session:load'),
     save: (session: Session): Promise<void> => ipcRenderer.invoke('session:save', session),
   },
+  export: {
+    saveWav: (
+      payload: { bytes: Uint8Array; defaultName: string },
+    ): Promise<{ ok: true; path: string } | { canceled: true } | { error: string }> =>
+      ipcRenderer.invoke('export:saveWav', payload),
+  },
 } as const;
 
 contextBridge.exposeInMainWorld('sideseek', api);
