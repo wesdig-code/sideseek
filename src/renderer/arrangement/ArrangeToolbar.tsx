@@ -4,6 +4,7 @@ import { usePatternStore } from '../store/pattern-store';
 import { useUiStore } from '../store/ui-store';
 import { IconCursor, IconPencil, IconScissors, IconHand, IconMagnet, IconLoop, IconZoomIn, IconZoomOut, IconToStart } from './icons';
 import { IconChevron, IconClose } from '../components/icons';
+import { ExportButton } from './ExportButton';
 
 function ToolBtn({ children, active, disabled, title, onClick }: {
   children: React.ReactNode; active?: boolean; disabled?: boolean; title: string; onClick?: () => void;
@@ -111,6 +112,9 @@ export function ArrangeToolbar() {
         </div>
       )}
       <div className="flex-1"></div>
+      {/* export audio (#38) */}
+      <ExportButton />
+      <div className="w-px h-6 bg-edge"></div>
       {/* longueur projet */}
       <span className="font-mono text-[11px] text-muted">{lengthBars} mesures</span>
       <div className="w-px h-6 bg-edge"></div>
