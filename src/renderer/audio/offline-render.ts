@@ -6,6 +6,8 @@ import { songStepEvents, songLeadEventAt, songAuxStepEvents, songAuxClipStart } 
 import { encodeWav, type AudioLike } from './wav';
 
 const BEATS_PER_BAR = 4;
+/** Fréquence d'échantillonnage forcée du rendu — sortie WAV déterministe (indépendante du device). */
+const EXPORT_SAMPLE_RATE = 44100;
 
 /**
  * Durée totale du rendu offline, en secondes : le corps du morceau (mesures × 4 temps au BPM)
@@ -156,7 +158,7 @@ export async function renderSongToWav(song: Song): Promise<Uint8Array> {
     // lancer le transport, sinon la reverb serait absente/incomplète dans le rendu offline.
     await reverb.ready;
     transport.start(0);
-  }, songDurationSec(song), 2);
+  }, songDurationSec(song), 2, EXPORT_SAMPLE_RATE);
 
   return encodeWav(rendered.get() as unknown as AudioLike);
 }

@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Ordonnancement observé (pour vérifier que reverb.ready est attendu AVANT le démarrage du transport).
 const order: string[] = [];
 const seqInstances: any[] = [];
-const offlineCalls: { duration: number; channels: number }[] = [];
+const offlineCalls: { duration: number; channels: number; sampleRate: number }[] = [];
 
 vi.mock('tone', () => {
   const node = () => ({ connect: vi.fn().mockReturnThis(), dispose: vi.fn(), chain: vi.fn() });
@@ -38,8 +38,8 @@ vi.mock('tone', () => {
   class Noise { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); start = vi.fn().mockReturnThis(); stop = vi.fn().mockReturnThis(); }
   class PolySynth { connect = vi.fn().mockReturnThis(); dispose = vi.fn(); chain = vi.fn(); set = vi.fn(); triggerAttackRelease = vi.fn(); releaseAll = vi.fn(); constructor(_v?: any, ..._a: any[]) {} }
   const Transport = { bpm: { value: 120 }, swing: 0, swingSubdivision: '16n', position: 0, loop: false, loopStart: 0, loopEnd: 0, start: vi.fn(() => { order.push('transport-start'); }), stop: vi.fn(), cancel: vi.fn() };
-  const Offline = vi.fn(async (cb: any, duration: number, channels: number) => {
-    offlineCalls.push({ duration, channels });
+  const Offline = vi.fn(async (cb: any, duration: number, channels: number, sampleRate: number) => {
+    offlineCalls.push({ duration, channels, sampleRate });
     await cb({});
     return { get: () => ({ numberOfChannels: 2, sampleRate: 44100, length: 4, getChannelData: () => new Float32Array(4) }) };
   });
@@ -120,6 +120,7 @@ describe('renderSongToWav', () => {
     expect(offlineCalls).toHaveLength(1);
     expect(offlineCalls[0].duration).toBeCloseTo(songDurationSec(song), 5);
     expect(offlineCalls[0].channels).toBe(2);
+    expect(offlineCalls[0].sampleRate).toBe(44100); // rendu déterministe, indépendant du device
   });
 
   it('désactive la boucle du transport pour rendre une passe complète', async () => {
