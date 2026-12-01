@@ -54,6 +54,10 @@ const api = {
     save: (session: Session): Promise<void> => ipcRenderer.invoke('session:save', session),
     saveSync: (session: Session): { ok: true } | { error: string } => ipcRenderer.sendSync('session:saveSync', session),
   },
+  samples: {
+    import: (): Promise<{ id: string; name: string } | null> => ipcRenderer.invoke('samples:import'),
+    read: (id: string): Promise<Uint8Array> => ipcRenderer.invoke('samples:read', id),
+  },
   export: {
     saveWav: (
       payload: { bytes: Uint8Array; defaultName: string },

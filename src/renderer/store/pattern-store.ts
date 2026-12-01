@@ -37,6 +37,7 @@ interface PatternState {
   setNumSteps: (n: 16 | 32) => void;
   setSynthParam: (track: number, key: string, v: number) => void;
   setTrackVoiceType: (track: number, voiceType: string) => void;
+  setTrackSample: (track: number, sample: NonNullable<Track['sample']>) => void;
   setFilter: (track: number, patch: Partial<Track['filter']>) => void;
   setSend: (track: number, kind: 'reverb' | 'delay', v: number) => void;
   setLevel: (track: number, v: number) => void;
@@ -167,6 +168,7 @@ export const usePatternStore = create<PatternState>((set) => ({
         pattern: mutTrack(s.pattern, track, (t) => ({
           ...t,
           voiceType,
+          sample: null,
           // Les clés de synthParams dépendent du moteur → defaults du nouveau (mirroir setLeadVoiceType).
           synthParams: Object.fromEntries(trackParamKeys(t.role, voiceType).map((k) => [k, 0.5])),
         })),
@@ -174,6 +176,11 @@ export const usePatternStore = create<PatternState>((set) => ({
         selectedPreset: { ...s.selectedPreset, [role]: null },
       };
     }),
+
+  setTrackSample: (track, sample) => set((s) => ({
+    pattern: mutTrack(s.pattern, track, (t) => ({ ...t, sample })),
+    selectedPreset: { ...s.selectedPreset, [s.pattern.tracks[track].role]: null },
+  })),
 
   setFilter: (track, patch) =>
     set((s) => ({
@@ -245,6 +252,7 @@ export const usePatternStore = create<PatternState>((set) => ({
           // Les presets de son sont écrits pour le moteur par défaut du rôle → on y revient,
           // sinon les clés de synthParams (moteur par défaut) seraient invalides sur un moteur alternatif.
           voiceType: TRACK_VOICE_TYPES[role][0],
+          sample: null,
           synthParams: { ...sound.synthParams },
           level: sound.level,
           filter: { ...sound.filter },

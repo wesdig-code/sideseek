@@ -3,6 +3,7 @@ import type { Role, LeadVoiceType } from '../../shared/schema';
 import type { FX_KINDS } from '../../shared/song-schema';
 
 export interface Voice {
+  ready?: Promise<void>;
   /** Nœud de sortie de la voix (à connecter au filtre de piste). */
   out: Tone.ToneAudioNode;
   trigger: (time: number, velocity: number) => void;

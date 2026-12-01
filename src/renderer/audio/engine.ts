@@ -5,6 +5,7 @@ import { createVoice, createLeadVoice, createRumble, createPad, createFx, type V
 import { stepEvents, leadEventsAt, songStepEvents, songLeadEventAt, songAuxStepEvents, songAuxClipStart } from './scheduling';
 import type { Song, AuxLane, AuxKind } from '../../shared/song-schema';
 import { dbToNorm } from './meters';
+import { createSampleVoice } from './sample-voice';
 
 export class AudioEngine {
   private voices: Voice[] = [];
@@ -187,6 +188,7 @@ export class AudioEngine {
     await this.ensureGraph();
     if (this.mode === 'arrangement' && this.song) this.applySong(this.song);
     else if (this.pattern) this.applyPattern(this.pattern);
+    await Promise.all(this.voices.map((voice) => voice.ready));
     Tone.getTransport().start();
   }
 
@@ -220,6 +222,7 @@ export class AudioEngine {
    */
   async audition(trackIndex: number, velocity = 0.9) {
     await this.ensureGraph();
+    await this.voices[trackIndex]?.ready;
     this.voices[trackIndex]?.trigger(Tone.now(), velocity);
   }
 
@@ -246,10 +249,10 @@ export class AudioEngine {
     if (!this.built) return;
 
     pattern.tracks.forEach((t, i) => {
-      const vt = trackVoiceType(t);
+      const vt = t.sample ? `sample:${t.sample.id}` : trackVoiceType(t);
       if (vt !== this.trackVoiceTypes[i]) {
         this.voices[i].dispose();
-        this.voices[i] = createVoice(t.role, vt);
+        this.voices[i] = t.sample ? createSampleVoice(t.sample) : createVoice(t.role, vt);
         this.voices[i].out.connect(this.filters[i]); // réutilise filtre → gain → master/duck + sends
         this.trackVoiceTypes[i] = vt;
       }
@@ -385,10 +388,10 @@ export class AudioEngine {
 
     // Sound-design par lane (hot-swap voiceType identique à applyPattern).
     song.lanes.forEach((lane, i) => {
-      const vt = trackVoiceType(lane);
+      const vt = lane.sample ? `sample:${lane.sample.id}` : trackVoiceType(lane);
       if (vt !== this.trackVoiceTypes[i]) {
         this.voices[i].dispose();
-        this.voices[i] = createVoice(lane.role, vt);
+        this.voices[i] = lane.sample ? createSampleVoice(lane.sample) : createVoice(lane.role, vt);
         this.voices[i].out.connect(this.filters[i]);
         this.trackVoiceTypes[i] = vt;
       }

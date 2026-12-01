@@ -22,7 +22,7 @@ interface DismissableOptions {
  */
 export function useDismissable<T extends HTMLElement = HTMLElement>(
   opts: DismissableOptions,
-): RefObject<T> {
+): RefObject<T | null> {
   const { enabled = true, onDismiss, escape = true, outsideClick = true } = opts;
   const ref = useRef<T>(null);
 

@@ -39,12 +39,15 @@ améliorations ouvertes : voir les [issues GitHub](https://github.com/wesdig-cod
 
 ## Prérequis
 
-> ⚠️ Le projet vit sur le FS WSL et **doit** utiliser le node de WSL (nvm, v24.x).
-> npm/node Windows échouent sur le chemin UNC `\\wsl.localhost\…`.
+Node.js 24.15 ou plus récent dans la branche 24, ou Node.js 26 et plus.
+Sur Windows, depuis un terminal PowerShell :
 
-```sh
-cd ~/dev/sideseek   # depuis WSL (shell zsh, nvm chargé via ~/.zshrc)
+```powershell
+cd C:\Project-Other\sideseek
+npm ci
 ```
+
+Le premier lancement télécharge le binaire Electron si nécessaire.
 
 ## Commandes
 

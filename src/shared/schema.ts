@@ -75,6 +75,7 @@ export function validateSynthParamKeys(
 // Sound-design d'une voix drum (sans contenu rythmique). Base non raffinée → extensible.
 export const DrumVoiceSchema = z.object({
   role: z.enum(ROLES),
+  sample: z.object({ id: z.string().regex(/^[a-f0-9]{64}$/), name: z.string().min(1) }).nullable().optional(),
   synthParams: z.record(z.string(), z.number().min(0).max(1)),
   voiceType: z.string().optional(),
   level: z.number().min(0).max(1),

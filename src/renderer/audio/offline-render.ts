@@ -4,6 +4,8 @@ import { STEPS_PER_BAR, trackVoiceType } from '../../shared/schema';
 import { createVoice, createLeadVoice, createRumble, createPad, createFx, type Voice, type LeadVoice, type FxVoice } from './voices';
 import { songStepEvents, songLeadEventAt, songAuxStepEvents, songAuxClipStart } from './scheduling';
 import { encodeWav, type AudioLike } from './wav';
+import { loadSampleBuffer } from './sample-cache';
+import { createSampleVoice } from './sample-voice';
 
 const BEATS_PER_BAR = 4;
 /** Fréquence d'échantillonnage forcée du rendu — sortie WAV déterministe (indépendante du device). */
@@ -44,6 +46,7 @@ export function songHasContent(song: Song): boolean {
  * pas de meters (inutiles offline) et **mute/solo ignorés** (outils d'édition, pas de mixdown).
  */
 export async function renderSongToWav(song: Song): Promise<Uint8Array> {
+  const samples = await Promise.all(song.lanes.map((lane) => lane.sample ? loadSampleBuffer(lane.sample.id) : null));
   const rendered = await Tone.Offline(async () => {
     const transport = Tone.getTransport();
     transport.bpm.value = song.bpm;
@@ -73,7 +76,9 @@ export async function renderSongToWav(song: Song): Promise<Uint8Array> {
     // Pistes drums : kick → master direct, autres → duck ; sends reverb/delay parallèles.
     const voices: Voice[] = [];
     song.lanes.forEach((lane, i) => {
-      const voice = createVoice(lane.role, trackVoiceType(lane));
+      const voice = lane.sample && samples[i]
+        ? createSampleVoice(lane.sample, samples[i])
+        : createVoice(lane.role, trackVoiceType(lane));
       const filter = new Tone.Filter(20000, 'lowpass');
       const gain = new Tone.Gain(lane.level);
       voice.out.connect(filter);
@@ -156,7 +161,7 @@ export async function renderSongToWav(song: Song): Promise<Uint8Array> {
 
     // ⚠ L'IR de la reverb est générée de façon asynchrone (Tone.Reverb) — l'attendre AVANT de
     // lancer le transport, sinon la reverb serait absente/incomplète dans le rendu offline.
-    await reverb.ready;
+    await Promise.all([reverb.ready, ...voices.map((voice) => voice.ready)]);
     transport.start(0);
   }, songDurationSec(song), 2, EXPORT_SAMPLE_RATE);
 

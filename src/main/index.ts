@@ -5,6 +5,7 @@ import { registerChatHandlers } from './ipc/chat-handler';
 import { registerSettingsHandlers } from './ipc/settings-handler';
 import { registerStorageHandlers } from './ipc/storage-handler';
 import { registerExportHandlers } from './ipc/export-handler';
+import { registerSampleHandlers } from './ipc/sample-handler';
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -44,6 +45,7 @@ app.whenReady().then(() => {
   registerSettingsHandlers();
   registerStorageHandlers();
   registerExportHandlers();
+  registerSampleHandlers();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

@@ -217,6 +217,7 @@ export const useSongStore = create<SongState>((set) => ({
       lanes.forEach((clip, i) => {
         if (overlaps(song.lanes[i].clips, clip.startBar, clip.lengthBars, -1)) return;
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
+        song = { ...song, lanes: song.lanes.map((lane, index) => index === i ? { ...lane, sample: pattern.tracks[i].sample ?? null } : lane) as Song['lanes'] };
       });
       if (lead && song.lead && !overlaps(song.lead.clips, lead.startBar, lead.lengthBars, -1)) {
         // Ajoute le clip lead ET reporte le mode Tenue (legato) du pattern sur le lead du song (#34).
@@ -240,6 +241,7 @@ export const useSongStore = create<SongState>((set) => ({
       let song: Song = { ...s.song, lengthBars };
       lanes.forEach((clip, i) => {
         song = writeClips(song, i, [...song.lanes[i].clips, clip]);
+        song = { ...song, lanes: song.lanes.map((lane, index) => index === i ? { ...lane, sample: pattern.tracks[i].sample ?? null } : lane) as Song['lanes'] };
       });
       if (lead && song.lead) {
         // Ajoute le clip lead ET reporte le mode Tenue (legato) du pattern sur le lead du song (#34).

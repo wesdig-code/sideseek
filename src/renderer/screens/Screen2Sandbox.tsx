@@ -10,6 +10,8 @@ import type { LoadedPreset } from '../../shared/preset-schema';
 import { useVoiceCatalog } from '../presets/useVoiceCatalog';
 import { voiceOptionsForRole } from '../presets/voiceOptions';
 import { MelodyEditor } from '../components/MelodyEditor';
+import { loadSampleBuffer } from '../audio/sample-cache';
+import { useSampleStatus } from '../store/sample-status';
 
 /* ---- Maps rôle → affichage ---- */
 const ROLE_META: Record<Role, { name: string; color: string; synth: string }> = {
@@ -291,6 +293,10 @@ function StepGrid({ audition }: { audition?: (trackIndex: number) => void }) {
 /* ============ PANNEAU PAR PISTE ============ */
 function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: LoadedPreset[] | null }) {
   const track = usePatternStore((s) => s.pattern.tracks[trackIndex]);
+  const setTrackSample = usePatternStore((s) => s.setTrackSample);
+  const sampleError = useSampleStatus((s) => track.sample ? s.errors[track.sample.id] : undefined);
+  const [importing, setImporting] = useState(false);
+  const [importError, setImportError] = useState<string | null>(null);
   const setSynthParam = usePatternStore((s) => s.setSynthParam);
   const setSend = usePatternStore((s) => s.setSend);
   const setLevel = usePatternStore((s) => s.setLevel);
@@ -315,6 +321,22 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
     applyVoiceSound(track.role, opt.voice, opt.id);
   };
 
+  const importWav = async () => {
+    setImporting(true);
+    setImportError(null);
+    try {
+      if (!window.sideseek?.samples) throw new Error('Import WAV disponible dans l’application.');
+      const sample = await window.sideseek.samples.import();
+      if (!sample) return;
+      await loadSampleBuffer(sample.id);
+      setTrackSample(trackIndex, sample);
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <div className="flex-1 min-w-0 rounded-2xl bg-surface border border-edge hover:border-edge/80 transition-colors p-4 flex flex-col gap-3">
       {/* header */}
@@ -323,7 +345,7 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
         <div className="flex-1 min-w-0 leading-none">
           <div className="font-mono text-[14px] font-semibold tracking-wide">{meta.name}</div>
           {/* libellé instrument (moteur de synthèse), distinct du preset choisi dans la dropdown */}
-          <div className="font-mono text-[10px] mt-1 text-muted truncate">{meta.synth}</div>
+          <div className="font-mono text-[10px] mt-1 text-muted truncate">{track.sample ? 'WAV' : meta.synth}</div>
         </div>
         <div className="flex gap-1">
           <button
@@ -360,7 +382,7 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
       {/* sélecteur de moteur (instrument) */}
       <div role="group" aria-label={`Moteur ${meta.name}`} className="flex gap-1">
         {TRACK_VOICE_TYPES[track.role].map((vt) => {
-          const active = vt === voiceType;
+          const active = !track.sample && vt === voiceType;
           return (
             <button
               key={vt}
@@ -387,8 +409,19 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
         onSelect={onSelectVoice}
       />
 
+      <button
+        onClick={() => void importWav()}
+        disabled={importing}
+        aria-label={`Importer un WAV pour ${meta.name}`}
+        className="h-8 rounded-md border border-edge bg-deep px-2 text-xs text-txt hover:border-acid/50 disabled:opacity-50"
+      >
+        {importing ? 'Chargement…' : track.sample ? 'Changer de WAV' : 'Importer un WAV'}
+      </button>
+      {track.sample && <div title={track.sample.name} className="truncate text-xs text-acid">{track.sample.name}</div>}
+      {(importError || sampleError) && <div role="alert" className="text-xs text-danger">Impossible de charger le WAV : {importError || sampleError}</div>}
+
       {/* knobs synthé 2x2 */}
-      <div className="grid grid-cols-2 gap-y-3 gap-x-1 py-1.5 px-1 rounded-xl bg-deep/50 border border-edge/50">
+      {!track.sample && <div className="grid grid-cols-2 gap-y-3 gap-x-1 py-1.5 px-1 rounded-xl bg-deep/50 border border-edge/50">
         {synthKeys.map((key) => {
           const v = track.synthParams[key] ?? 0.5;
           return (
@@ -405,7 +438,7 @@ function TrackPanel({ trackIndex, presets }: { trackIndex: number; presets: Load
             </div>
           );
         })}
-      </div>
+      </div>}
 
       {/* sends + volume + VU */}
       <div className="flex items-stretch justify-between gap-2 pt-1">
