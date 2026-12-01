@@ -7,10 +7,13 @@ vi.mock('./audio/useAudioEngine', () => ({
 }));
 vi.mock('./projects/useProjectPersistence', () => ({
   useProjectPersistence: () => {},
+  saveCurrentSession: vi.fn(),
 }));
 
 import App from './App';
 import { usePatternStore } from './store/pattern-store';
+import { useProjectStore } from './store/project-store';
+import { saveCurrentSession } from './projects/useProjectPersistence';
 
 beforeEach(() => usePatternStore.getState().reset());
 afterEach(() => cleanup());
@@ -46,5 +49,14 @@ describe('App shell', () => {
     fireEvent.click(screen.getByLabelText('Basculer le panneau presets'));
     fireEvent.click(screen.getByLabelText('Basculer le panneau tuteur'));
     expect(screen.getByText('Droit')).toBeTruthy(); // Sandbox (centre) toujours montée
+  });
+
+  it('affiche une erreur de sauvegarde et permet de réessayer', () => {
+    useProjectStore.getState().setSessionError('disque plein');
+    render(<App />);
+    expect(screen.getByRole('alert')).toHaveTextContent('disque plein');
+    fireEvent.click(screen.getByRole('button', { name: /réessayer la sauvegarde/i }));
+    expect(saveCurrentSession).toHaveBeenCalledOnce();
+    useProjectStore.getState().setSessionError(null);
   });
 });

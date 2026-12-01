@@ -52,6 +52,7 @@ const api = {
   session: {
     load: (): Promise<Session | null> => ipcRenderer.invoke('session:load'),
     save: (session: Session): Promise<void> => ipcRenderer.invoke('session:save', session),
+    saveSync: (session: Session): { ok: true } | { error: string } => ipcRenderer.sendSync('session:saveSync', session),
   },
   export: {
     saveWav: (

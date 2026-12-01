@@ -8,6 +8,8 @@ export interface ProjectRef {
 interface ProjectState {
   currentProject: ProjectRef | null;
   isDirty: boolean;
+  sessionError: string | null;
+  setSessionError: (error: string | null) => void;
   markDirty: () => void;
   setSaved: (project: ProjectRef) => void;
   newProject: () => void;
@@ -17,6 +19,8 @@ interface ProjectState {
 export const useProjectStore = create<ProjectState>((set) => ({
   currentProject: null,
   isDirty: false,
+  sessionError: null,
+  setSessionError: (sessionError) => set({ sessionError }),
   markDirty: () => set({ isDirty: true }),
   setSaved: (project) => set({ currentProject: project, isDirty: false }),
   newProject: () => set({ currentProject: null, isDirty: false }),

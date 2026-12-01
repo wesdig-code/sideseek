@@ -8,8 +8,9 @@ import Screen3ChatTutor from './screens/Screen3ChatTutor';
 import Screen4PresetBrowser from './screens/Screen4PresetBrowser';
 import Screen5Settings from './screens/Screen5Settings';
 import { useAudioEngine } from './audio/useAudioEngine';
-import { useProjectPersistence } from './projects/useProjectPersistence';
+import { saveCurrentSession, useProjectPersistence } from './projects/useProjectPersistence';
 import { useUiStore } from './store/ui-store';
+import { useProjectStore } from './store/project-store';
 import ArrangementView from './arrangement/ArrangementView';
 import MixerView from './arrangement/MixerView';
 
@@ -17,6 +18,7 @@ export default function App() {
   const { play, stop, audition, auditionLead } = useAudioEngine();
   useProjectPersistence();
   const view = useUiStore((s) => s.view);
+  const sessionError = useProjectStore((s) => s.sessionError);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(true);
@@ -32,6 +34,12 @@ export default function App() {
         onToggleLeft={() => setLeftOpen((v) => !v)}
         onToggleRight={() => setRightOpen((v) => !v)}
       />
+      {sessionError && (
+        <div role="alert" className="shrink-0 flex items-center gap-3 bg-danger/10 border-b border-danger/30 px-4 py-2 text-sm text-danger">
+          <span className="flex-1">La sauvegarde automatique a échoué : {sessionError}</span>
+          <button onClick={() => void saveCurrentSession()} className="underline">Réessayer la sauvegarde</button>
+        </div>
+      )}
       {view === 'sandbox' ? (
         <div className="flex flex-1 min-h-0">
           {leftOpen && (

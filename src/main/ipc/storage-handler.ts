@@ -70,12 +70,16 @@ export function registerStorageHandlers(): void {
     }
   });
 
-  // Best-effort : ne jamais remonter d'exception au renderer (autosave silencieux mais logué).
   ipcMain.handle('session:save', (_e, raw: unknown): void => {
+    writeSession(sessionPath(), SessionSchema.parse(raw));
+  });
+
+  ipcMain.on('session:saveSync', (event, raw: unknown) => {
     try {
       writeSession(sessionPath(), SessionSchema.parse(raw));
+      event.returnValue = { ok: true };
     } catch (e) {
-      console.error('session:save', e);
+      event.returnValue = { error: e instanceof Error ? e.message : String(e) };
     }
   });
 }

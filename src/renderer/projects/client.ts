@@ -24,3 +24,4 @@ export const saveProject = async (
 export const deleteProject = async (id: string): Promise<{ ok: true } | { error: string }> => bridge().delete(id);
 export const loadSession = async (): Promise<Session | null> => sessionBridge().load();
 export const saveSession = async (s: Session): Promise<void> => sessionBridge().save(s);
+export const saveSessionSync = (s: Session): { ok: true } | { error: string } => sessionBridge().saveSync(s);

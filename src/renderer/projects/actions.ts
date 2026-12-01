@@ -67,7 +67,7 @@ export function newProject(): void {
   useProjectStore.getState().newProject();
 }
 
-export async function restoreSession(): Promise<void> {
+export async function restoreSession(shouldRestore: () => boolean = () => true): Promise<void> {
   let session;
   try {
     session = await client.loadSession();
@@ -75,7 +75,7 @@ export async function restoreSession(): Promise<void> {
     console.error('restoreSession', e);
     return;
   }
-  if (!session) return;
+  if (!session || !shouldRestore()) return;
   suppressNext = true;
   usePatternStore.getState().loadPattern(session.pattern);
   // Charger le song dans la même fenêtre de suppression : on réarme suppressNext pour que
